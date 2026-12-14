@@ -1,0 +1,59 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "SI: Executar arquivo .si atual (simple)",
+            "type": "shell",
+            "command": "${workspaceFolder}/simple.exe",
+            "args": [
+                "${file}"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "SI: Executar arquivo .si no Motor 3D (motor_si)",
+            "type": "shell",
+            "command": "${workspaceFolder}/motor_si.exe",
+            "args": [
+                "${file}"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "SI: Gerar executavel 2 cliques (simple build)",
+            "type": "shell",
+            "command": "${workspaceFolder}/simple.exe",
+            "args": [
+                "build",
+                "${file}"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "SI: Compilar simple.exe + motor_si.exe",
+            "type": "shell",
+            "command": "gcc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 -Iinclude src/main.c src/si_lexer.c src/si_compiler.c src/si_vm.c src/si_stdlib.c src/si_physics_default.c src/si_scheduler.c src/si_events.c src/si_disasm.c src/si_package.c -o simple.exe -lm; gcc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 -Iinclude src/motor_raylib.c src/si_lexer.c src/si_compiler.c src/si_vm.c src/si_stdlib.c src/si_physics_default.c src/si_scheduler.c src/si_events.c src/si_disasm.c src/si_package.c -o motor_si.exe -lraylib -lopengl32 -lgdi32 -lwinmm -lm",
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared"
+            },
+            "problemMatcher": []
+        }
+    ]
+}

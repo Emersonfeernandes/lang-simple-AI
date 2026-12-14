@@ -1,0 +1,22 @@
+# Exemplo de missao 3D para rodar no motor_si.exe (Raylib + SiScheduler)
+debug_log("[Missao] Guarda inicial posicionado.")
+entity jogador = entity_find("Player")
+entity guarda = entity_spawn("Guarda", vec3(4.0, 0.5, -4.0), quat_euler(0.0, 0.0, 0.0))
+
+while entity_is_valid(guarda) {
+    vec3 pos_jog = transform_get_pos(jogador)
+    vec3 pos_grd = transform_get_pos(guarda)
+    float dist = vec3_distance(pos_jog, pos_grd)
+
+    transform_look_at(guarda, pos_jog)
+
+    if dist < 5.0 {
+        entity_set_color(guarda, color(1.0, 0.45, 0.0, 1.0))
+        debug_draw_line(pos_grd, pos_jog, color(1.0, 0.0, 0.0, 1.0), 0.03)
+    } else {
+        entity_set_color(guarda, color(0.85, 0.15, 0.15, 1.0))
+        debug_draw_line(pos_grd, pos_jog, color(0.15, 0.8, 0.2, 1.0), 0.03)
+    }
+
+    wait(0.0)
+}

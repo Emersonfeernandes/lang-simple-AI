@@ -1,0 +1,22 @@
+# Exemplo de IA de inimigo usando a Runtime API completa (.si)
+entity jogador = entity_find("Player")
+entity inimigo = entity_spawn("Soldado", vec3(10.0, 0.0, 25.0), quat_euler(0.0, 180.0, 0.0))
+
+while entity_is_valid(inimigo) {
+    vec3 pos_jog = transform_get_pos(jogador)
+    vec3 pos_ini = transform_get_pos(inimigo)
+    float dist = vec3_distance(pos_jog, pos_ini)
+
+    if dist < 15.0 {
+        transform_look_at(inimigo, pos_jog)
+        vec3 dir = transform_get_forward(inimigo)
+
+        if physics_raycast(pos_ini, dir, 15.0) {
+            debug_draw_line(pos_ini, pos_jog, color(1.0, 0.0, 0.0, 1.0), 0.2)
+            audio_play_3d("tiro.wav", pos_ini, 0.8)
+            wait(1.0)
+        }
+    }
+
+    wait(0.0)
+}

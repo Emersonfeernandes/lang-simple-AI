@@ -1,0 +1,303 @@
+#include "si_common.h"
+#include "si_compiler.h"
+#include "si_vm.h"
+#include "si_stdlib.h"
+#include "si_scheduler.h"
+#include "si_events.h"
+#include "si_disasm.h"
+#include "si_package.h"
+
+#include <stdio.h>
+#include <string.h>
+
+static bool has_extension(const char* path, const char* ext) {
+    size_t plen = strlen(path);
+    size_t elen = strlen(ext);
+    return plen >= elen && strcmp(path + plen - elen, ext) == 0;
+}
+
+static void make_bytecode_path(const char* source_path, char* out_buf, size_t out_size) {
+    size_t len = strlen(source_path);
+    if (len >= 3 && strcmp(source_path + len - 3, ".si") == 0) {
+        size_t base_len = len - 3;
+        if (base_len + 5 > out_size) base_len = out_size - 5;
+        memcpy(out_buf, source_path, base_len);
+        memcpy(out_buf + base_len, ".sic", 5);
+    } else {
+        snprintf(out_buf, out_size, "%s.sic", source_path);
+    }
+}
+
+/* Extrai "missao.exe" de "examples/missao.si" ou "examples\\missao.si" */
+static void make_exe_name_from_source(const char* source_path, char* out_buf, size_t out_size) {
+    const char* base = source_path;
+    for (const char* p = source_path; *p; p++) {
+        if (*p == '/' || *p == '\\') base = p + 1;
+    }
+
+    size_t len = strlen(base);
+    if (len >= 3 && strcmp(base + len - 3, ".si") == 0) {
+        len -= 3;
+    } else if (len >= 4 && strcmp(base + len - 4, ".sic") == 0) {
+        len -= 4;
+    }
+
+    if (len + 5 > out_size) len = out_size - 5;
+    memcpy(out_buf, base, len);
+#ifdef _WIN32
+    memcpy(out_buf + len, ".exe", 5);
+#else
+    out_buf[len] = '\0';
+#endif
+}
+
+/* Localiza motor_si.exe na mesma pasta de simple.exe */
+static bool find_sibling_exe(const char* self_path, const char* sibling_name,
+                             char* out_buf, size_t out_size) {
+    const char* last_sep = NULL;
+    for (const char* p = self_path; *p; p++) {
+        if (*p == '/' || *p == '\\') last_sep = p;
+    }
+
+    if (last_sep) {
+        size_t dir_len = (size_t)(last_sep - self_path + 1);
+        snprintf(out_buf, out_size, "%.*s%s", (int)dir_len, self_path, sibling_name);
+    } else {
+        snprintf(out_buf, out_size, "%s", sibling_name);
+    }
+
+    FILE* f = fopen(out_buf, "rb");
+    if (f) {
+        fclose(f);
+        return true;
+    }
+    return false;
+}
+
+static int run_chunk_headless(SiChunk chunk, bool is_packaged, bool no_pause) {
+    static SiEngineContext engine;
+    si_engine_init(&engine);
+
+    si_engine_create_entity(&engine, "Player", "jogador",
+                            (SiVec3){ 10.0f, 0.0f, 15.0f },
+                            (SiQuat){ 0.0f, 0.0f, 0.0f, 1.0f });
+
+    static SiEventBus event_bus;
+    si_event_bus_init(&event_bus);
+
+    static SiScheduler scheduler;
+    si_scheduler_init(&scheduler, &engine);
+    si_scheduler_set_event_bus(&scheduler, &event_bus);
+
+    int slot = si_scheduler_run_chunk(&scheduler, "main", chunk);
+    if (slot < 0) {
+        si_scheduler_free(&scheduler);
+        return 1;
+    }
+
+    if (!is_packaged) {
+        printf("[SI] Iniciando simulacao de Game Loop a 60 FPS (dt = 0.016s)...\n\n");
+    }
+
+    const float raw_dt = 0.016f;
+    const uint32_t max_frames = 300;
+    uint32_t frame = 0;
+
+    while (scheduler.active_count > 0 && frame < max_frames) {
+        frame++;
+        si_engine_update(&engine, raw_dt);
+        si_event_bus_dispatch(&event_bus, &scheduler);
+        si_scheduler_update(&scheduler, engine.delta_time);
+    }
+
+    bool had_error = (scheduler.slots[slot].vm.state == SI_VM_ERROR);
+    if (!is_packaged) {
+        const char* status_str = "RUNNING (limite de demonstracao atingido)";
+        if (scheduler.active_count == 0) {
+            status_str = had_error ? "ERROR" : "FINISHED";
+        }
+        printf("\n[SI] Execucao encerrada no frame %u (tempo simulado: %.3fs) - Status: %s\n",
+               frame, engine.elapsed_time, status_str);
+    } else if (!no_pause) {
+        printf("\nPressione ENTER para sair...");
+        fflush(stdout);
+        (void)getchar();
+    }
+
+    si_scheduler_free(&scheduler);
+    return had_error ? 1 : 0;
+}
+
+static int handle_build_command(int argc, char** argv) {
+    const char* input_path = NULL;
+    const char* custom_out = NULL;
+    bool console_mode = false;
+
+    for (int i = 2; i < argc; i++) {
+        if (strcmp(argv[i], "--console") == 0 || strcmp(argv[i], "-c") == 0) {
+            console_mode = true;
+        } else if ((strcmp(argv[i], "-o") == 0 || strcmp(argv[i], "--out") == 0) && i + 1 < argc) {
+            custom_out = argv[++i];
+        } else if (!input_path) {
+            input_path = argv[i];
+        } else if (!custom_out) {
+            custom_out = argv[i];
+        }
+    }
+
+    if (!input_path) {
+        fprintf(stderr, "Uso: simple build <arquivo.si> [-o saida.exe] [--console]\n");
+        return 1;
+    }
+
+    char out_exe[512];
+    if (custom_out) {
+        snprintf(out_exe, sizeof(out_exe), "%s", custom_out);
+    } else {
+        make_exe_name_from_source(input_path, out_exe, sizeof(out_exe));
+    }
+
+    /* 1. Compila o .si (ou carrega se já for .sic) para um arquivo temporário */
+    char temp_sic[540];
+    snprintf(temp_sic, sizeof(temp_sic), "%s.tmp.sic", out_exe);
+
+    SiChunk compiled_chunk;
+    if (has_extension(input_path, ".sic")) {
+        if (!si_chunk_load(&compiled_chunk, input_path)) {
+            return 1;
+        }
+    } else {
+        printf("[Build] Compilando '%s'...\n", input_path);
+        if (!si_compile_file(input_path, &compiled_chunk)) {
+            fprintf(stderr, "[Build] Falha na compilacao.\n");
+            return 1;
+        }
+    }
+
+    if (!si_chunk_save(&compiled_chunk, temp_sic)) {
+        si_chunk_free(&compiled_chunk);
+        return 1;
+    }
+    si_chunk_free(&compiled_chunk);
+
+    /* 2. Seleciona o runtime base: motor_si.exe (3D Raylib) ou simple.exe (--console) */
+    char self_path[1024];
+    if (!si_get_self_exe_path(argv[0], self_path, sizeof(self_path))) {
+        remove(temp_sic);
+        fprintf(stderr, "[Build] Nao foi possivel localizar o executavel atual.\n");
+        return 1;
+    }
+
+    char stub_path[1024];
+    const char* mode_label = "Console";
+    if (console_mode) {
+        snprintf(stub_path, sizeof(stub_path), "%s", self_path);
+    } else {
+#ifdef _WIN32
+        const char* motor_name = "motor_si.exe";
+#else
+        const char* motor_name = "motor_si";
+#endif
+        if (find_sibling_exe(self_path, motor_name, stub_path, sizeof(stub_path))) {
+            mode_label = "Motor 3D (Raylib)";
+        } else {
+            fprintf(stderr, "[Build] Aviso: '%s' nao encontrado; empacotando em modo Console.\n", motor_name);
+            snprintf(stub_path, sizeof(stub_path), "%s", self_path);
+        }
+    }
+
+    /* 3. Empacota stub + bytecode em um único executável pronto para 2 cliques */
+    bool ok = si_package_build_exe(stub_path, temp_sic, out_exe);
+    remove(temp_sic);
+
+    if (!ok) {
+        return 1;
+    }
+
+    printf("[Build] Executavel gerado com sucesso: '%s' (modo: %s)\n", out_exe, mode_label);
+    printf("[Build] Voce ja pode abrir '%s' com dois cliques!\n", out_exe);
+    return 0;
+}
+
+int main(int argc, char** argv) {
+    /* Modo 0: Se este executável foi gerado por 'simple build --console', executa o script embutido */
+    SiChunk embedded;
+    if (si_package_load_self(argv[0], &embedded)) {
+        bool no_pause = (argc > 1 && strcmp(argv[1], "--no-pause") == 0);
+        return run_chunk_headless(embedded, true, no_pause);
+    }
+
+    /* Modo 1: 'simple build <arquivo.si> [-o saida.exe] [--console]' */
+    if (argc >= 2 && strcmp(argv[1], "build") == 0) {
+        return handle_build_command(argc, argv);
+    }
+
+    const char* input_path = NULL;
+    const char* custom_out = NULL;
+    bool disasm_mode = false;
+
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--disasm") == 0 || strcmp(argv[i], "-d") == 0) {
+            disasm_mode = true;
+        } else if (!input_path) {
+            input_path = argv[i];
+        } else if (!custom_out) {
+            custom_out = argv[i];
+        }
+    }
+
+    if (!input_path) {
+        fprintf(stderr, "Uso:\n");
+        fprintf(stderr, "  simple <arquivo.si> [saida.sic] [--disasm]\n");
+        fprintf(stderr, "  simple build <arquivo.si> [-o saida.exe] [--console]\n");
+        fprintf(stderr, "  simple --disasm <arquivo.sic>\n");
+        return 1;
+    }
+
+    /* Modo 2: Inspeção direta de binário .sic */
+    if (has_extension(input_path, ".sic")) {
+        SiChunk loaded;
+        if (!si_chunk_load(&loaded, input_path)) {
+            return 1;
+        }
+        si_disassemble_chunk(&loaded, input_path);
+        si_chunk_free(&loaded);
+        return 0;
+    }
+
+    char auto_bytecode_path[512];
+    const char* bytecode_path = custom_out;
+    if (!bytecode_path) {
+        make_bytecode_path(input_path, auto_bytecode_path, sizeof(auto_bytecode_path));
+        bytecode_path = auto_bytecode_path;
+    }
+
+    /* Modo 3: Compilar .si -> .sic e executar no simulador headless */
+    printf("[SI] Compilando '%s' -> '%s'...\n", input_path, bytecode_path);
+    SiChunk compiled_chunk;
+    if (!si_compile_file(input_path, &compiled_chunk)) {
+        fprintf(stderr, "[SI] Falha na compilacao.\n");
+        return 1;
+    }
+
+    if (!si_chunk_save(&compiled_chunk, bytecode_path)) {
+        si_chunk_free(&compiled_chunk);
+        return 1;
+    }
+    printf("[SI] Bytecode salvo (%u bytes, %u constantes, %u funcoes, %u structs).\n",
+           compiled_chunk.code_count, compiled_chunk.const_count,
+           compiled_chunk.function_count, compiled_chunk.struct_count);
+
+    if (disasm_mode) {
+        si_disassemble_chunk(&compiled_chunk, bytecode_path);
+    }
+
+    si_chunk_free(&compiled_chunk);
+
+    SiChunk runtime_chunk;
+    if (!si_chunk_load(&runtime_chunk, bytecode_path)) {
+        return 1;
+    }
+
+    return run_chunk_headless(runtime_chunk, false, true);
+}
