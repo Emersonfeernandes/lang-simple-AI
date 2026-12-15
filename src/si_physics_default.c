@@ -32,7 +32,7 @@ static inline SiHandle p_make_handle(uint16_t idx, uint16_t gen) {
 }
 
 /* ============================================================================
- * Backend Padrão de Física em C Puro (Zero Dependências / Zero malloc)
+ * Default Pure-C Physics Backend (Zero Dependencies / Zero malloc)
  * ============================================================================ */
 
 static void default_step(SiEngineContext* ctx, void* user_data, float dt) {
@@ -54,7 +54,7 @@ static void default_add_force(SiEngineContext* ctx, void* user_data,
     SiEntitySlot* e = si_engine_get_entity(ctx, handle);
     if (!e) return;
 
-    /* mode == 1: impulso instantâneo; mode == 0: força contínua (* dt) */
+    /* mode == 1: instant impulse; mode == 0: continuous force (* dt) */
     float scale = (mode == 1) ? 1.0f : (ctx ? ctx->delta_time : 0.016f);
     e->velocity.x += force.x * scale;
     e->velocity.y += force.y * scale;
@@ -93,7 +93,7 @@ static bool default_raycast(SiEngineContext* ctx, void* user_data,
         SiEntitySlot* e = &ctx->entities[i];
         if (!e->occupied || !e->active) continue;
 
-        /* Interseção Raio vs Esfera */
+        /* Ray vs Sphere intersection */
         SiVec3 oc = pv3_sub(origin, e->pos);
         float b = pv3_dot(oc, d);
         float c = pv3_dot(oc, oc) - e->radius * e->radius;

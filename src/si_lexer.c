@@ -71,7 +71,7 @@ static void skip_whitespace_and_comments(SiLexer* lexer) {
                 advance(lexer);
                 break;
             case '#':
-                /* Comentário estilo Python até o fim da linha */
+                /* Python-style comment until end of line */
                 while (peek(lexer) != '\n' && !is_at_end(lexer)) {
                     advance(lexer);
                 }
@@ -133,6 +133,7 @@ static SiTokenType identifier_type(const SiLexer* lexer) {
                     case 'l': return check_keyword(lexer, 2, 3, "oat", TOKEN_KW_FLOAT);
                     case 'n': return check_keyword(lexer, 2, 0, "",    TOKEN_KW_FN);
                     case 'o': return check_keyword(lexer, 2, 1, "r",   TOKEN_KW_FOR);
+                    case 'r': return check_keyword(lexer, 2, 2, "om",  TOKEN_KW_FROM);
                 }
             }
             break;
@@ -162,6 +163,7 @@ static SiTokenType identifier_type(const SiLexer* lexer) {
             }
             break;
         case 't': return check_keyword(lexer, 1, 3, "rue",   TOKEN_KW_TRUE);
+        case 'u': return check_keyword(lexer, 1, 2, "se",    TOKEN_KW_USE);
         case 'v':
             if (lexer->current - lexer->start == 4 &&
                 memcmp(lexer->start + 1, "ec", 2) == 0) {
@@ -190,7 +192,7 @@ static SiToken scan_number(SiLexer* lexer) {
 
     if (peek(lexer) == '.' && is_digit(peek_next(lexer))) {
         is_float = true;
-        advance(lexer); /* consome '.' */
+        advance(lexer); /* consume '.' */
         while (is_digit(peek(lexer))) {
             advance(lexer);
         }
@@ -205,7 +207,7 @@ static SiToken scan_string(SiLexer* lexer) {
             return error_token(lexer, "String literal nao terminada na linha.");
         }
         if (peek(lexer) == '\\' && peek_next(lexer) != '\0') {
-            advance(lexer); /* pula barra de escape */
+            advance(lexer); /* skip escape backslash */
         }
         advance(lexer);
     }
@@ -214,7 +216,7 @@ static SiToken scan_string(SiLexer* lexer) {
         return error_token(lexer, "String literal nao terminada antes do fim do arquivo.");
     }
 
-    advance(lexer); /* fecha aspas '"' */
+    advance(lexer); /* closing quote '"' */
     return make_token(lexer, TOKEN_STRING_LIT);
 }
 
@@ -249,8 +251,12 @@ SiToken si_lexer_next_token(SiLexer* lexer) {
         case ',': return make_token(lexer, TOKEN_COMMA);
         case '.': return make_token(lexer, TOKEN_DOT);
         case ';': return make_token(lexer, TOKEN_SEMICOLON);
-        case '+': return make_token(lexer, match(lexer, '=') ? TOKEN_PLUS_EQUAL  : TOKEN_PLUS);
-        case '-': return make_token(lexer, match(lexer, '=') ? TOKEN_MINUS_EQUAL : TOKEN_MINUS);
+        case '+':
+            if (match(lexer, '+')) return make_token(lexer, TOKEN_PLUS_PLUS);
+            return make_token(lexer, match(lexer, '=') ? TOKEN_PLUS_EQUAL  : TOKEN_PLUS);
+        case '-':
+            if (match(lexer, '-')) return make_token(lexer, TOKEN_MINUS_MINUS);
+            return make_token(lexer, match(lexer, '=') ? TOKEN_MINUS_EQUAL : TOKEN_MINUS);
         case '*': return make_token(lexer, match(lexer, '=') ? TOKEN_STAR_EQUAL  : TOKEN_STAR);
         case '/': return make_token(lexer, match(lexer, '=') ? TOKEN_SLASH_EQUAL : TOKEN_SLASH);
         case '!':

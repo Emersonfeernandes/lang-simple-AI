@@ -8,13 +8,13 @@
 #define SI_BUNDLE_MAGIC   0x45584553U /* "SEXE" */
 #define SI_BUNDLE_VERSION 1U
 
-/* Obtém o caminho absoluto do executável atual (Windows/POSIX) */
+/* Gets the absolute path of the currently running executable (Windows/POSIX) */
 bool si_get_self_exe_path(const char* argv0, char* out_buf, size_t out_size);
 
-/* Empacota stub_exe + bytecode .sic em um executável autônomo (2 cliques) */
+/* Bundles stub_exe + .sic bytecode into a standalone double-click executable */
 bool si_package_build_exe(const char* stub_exe_path, const char* sic_path, const char* out_exe_path);
 
-/* Verifica se o executável atual contém um bytecode .sic embutido e o carrega */
+/* Checks whether the current executable contains embedded .sic bytecode and loads it */
 bool si_package_load_self(const char* argv0, SiChunk* out_chunk);
 
 #endif /* SI_PACKAGE_H */

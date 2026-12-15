@@ -13,11 +13,11 @@ HEADERS      = $(INC_DIR)/si_common.h $(INC_DIR)/si_lexer.h $(INC_DIR)/si_compil
 
 all: simple motor_si
 
-# 1. CLI Headless (compila .si -> .sic, disassembler --disasm e simula 60 FPS)
+# 1. Headless CLI (compiles .si -> .sic, --disasm, simple build, and 60 FPS sim)
 simple: $(CORE_OBJS) $(BLD_DIR)/main.o
 	$(CC) $(CFLAGS) -o $@ $(CORE_OBJS) $(BLD_DIR)/main.o $(LDFLAGS)
 
-# 2. Motor 3D com Raylib + Scheduler Multi-Script + Event Bus
+# 2. 3D Engine with Raylib + Multi-Script Scheduler + Event Bus
 motor_si: $(CORE_OBJS) $(BLD_DIR)/motor_raylib.o
 	$(CC) $(CFLAGS) -o $@ $(CORE_OBJS) $(BLD_DIR)/motor_raylib.o $(RAYLIB_FLAGS)
 

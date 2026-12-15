@@ -6,7 +6,7 @@
 #include <stddef.h>
 
 typedef enum {
-    /* Delimitadores */
+    /* Delimiters */
     TOKEN_LBRACE = 0,       /* { */
     TOKEN_RBRACE,           /* } */
     TOKEN_LPAREN,           /* ( */
@@ -15,12 +15,14 @@ typedef enum {
     TOKEN_RBRACKET,         /* ] */
     TOKEN_COMMA,            /* , */
     TOKEN_DOT,              /* . */
-    TOKEN_SEMICOLON,        /* ; (opcional) */
+    TOKEN_SEMICOLON,        /* ; (optional) */
 
-    /* Operadores aritméticos, atribuição composta e lógicos */
+    /* Arithmetic, compound assignment, and logical operators */
     TOKEN_PLUS,             /* + */
+    TOKEN_PLUS_PLUS,        /* ++ */
     TOKEN_PLUS_EQUAL,       /* += */
     TOKEN_MINUS,            /* - */
+    TOKEN_MINUS_MINUS,      /* -- */
     TOKEN_MINUS_EQUAL,      /* -= */
     TOKEN_STAR,             /* * */
     TOKEN_STAR_EQUAL,       /* *= */
@@ -37,13 +39,13 @@ typedef enum {
     TOKEN_AND_AND,          /* && */
     TOKEN_OR_OR,            /* || */
 
-    /* Literais e identificadores */
+    /* Literals and identifiers */
     TOKEN_IDENTIFIER,
     TOKEN_INT_LIT,
     TOKEN_FLOAT_LIT,
     TOKEN_STRING_LIT,
 
-    /* Palavras-chave de tipos */
+    /* Type keywords */
     TOKEN_KW_INT,
     TOKEN_KW_FLOAT,
     TOKEN_KW_BOOL,
@@ -56,7 +58,7 @@ typedef enum {
     TOKEN_KW_CLIP,
     TOKEN_KW_SCENE,
 
-    /* Palavras-chave de controle, funções, structs e lógica */
+    /* Control flow, function, struct, and logic keywords */
     TOKEN_KW_IF,
     TOKEN_KW_ELSE,
     TOKEN_KW_WHILE,
@@ -66,13 +68,15 @@ typedef enum {
     TOKEN_KW_FN,
     TOKEN_KW_RETURN,
     TOKEN_KW_STRUCT,
+    TOKEN_KW_USE,
+    TOKEN_KW_FROM,
     TOKEN_KW_TRUE,
     TOKEN_KW_FALSE,
     TOKEN_KW_AND,
     TOKEN_KW_OR,
     TOKEN_KW_NOT,
 
-    /* Controle */
+    /* Control */
     TOKEN_EOF,
     TOKEN_ERROR
 } SiTokenType;

@@ -5,7 +5,7 @@
 #include <stdarg.h>
 
 /* ============================================================================
- * Helpers Internos da VM (sem alocação dinâmica)
+ * Internal VM Helpers (zero dynamic allocation)
  * ============================================================================ */
 
 static void vm_runtime_error(SiVM* vm, const char* fmt, ...) {
@@ -144,7 +144,7 @@ static bool set_target_field(SiVM* vm, SiValue* target, uint8_t field, SiValue v
 }
 
 /* ============================================================================
- * Funções Nativas Pré-Registradas: print() e wait()
+ * Pre-Registered Built-in Natives: print() and wait()
  * ============================================================================ */
 
 static SiValue native_print(SiVM* vm, int arg_count, SiValue* args) {
@@ -212,14 +212,14 @@ static SiValue native_wait(SiVM* vm, int arg_count, SiValue* args) {
 
     float seconds = (float)as_number(args[0]);
     if (seconds < 0.0f) seconds = 0.0f;
-    /* wait(0.0) cede o controle por 1 frame; wait(N) pausa por N segundos */
+    /* wait(0.0) yields for 1 frame; wait(N) pauses for N seconds */
     vm->wait_timer = seconds;
     vm->state = SI_VM_WAITING;
     return si_val_void();
 }
 
 /* ============================================================================
- * API Pública da VM
+ * Public VM API
  * ============================================================================ */
 
 void si_vm_init(SiVM* vm) {
@@ -266,7 +266,7 @@ bool si_vm_load(SiVM* vm, const SiChunk* chunk) {
     vm->error_msg[0] = '\0';
     memset(vm->bound_natives, 0, sizeof(vm->bound_natives));
 
-    /* Frame 0 representa o escopo raiz (top-level) do script */
+    /* Frame 0 represents the script's top-level (root) scope */
     vm->frame_count = 1;
     vm->frames[0].return_ip = 0;
     vm->frames[0].base_sp = 0;
@@ -314,7 +314,7 @@ bool si_vm_invoke_callback(SiVM* vm, int func_idx, SiValue payload, bool has_pay
     SiCallFrame* frame = &vm->frames[vm->frame_count++];
     frame->return_ip = vm->ip;
     frame->base_sp = base_sp;
-    frame->discard_return = true; /* Callback de evento não deixa retorno na pilha do chamador */
+    frame->discard_return = true; /* Event callbacks do not push a return value onto caller stack */
 
     vm->ip = fn->entry_ip;
     vm->wait_timer = 0.0f;
@@ -323,8 +323,8 @@ bool si_vm_invoke_callback(SiVM* vm, int func_idx, SiValue payload, bool has_pay
 }
 
 /* ============================================================================
- * Loop Principal de Execução (Dispatch da Stack-based VM v0.2)
- * ZERO malloc, Call Stack O(1), Arrays/Structs/Strings pré-alocados.
+ * Main Execution Loop (Stack-Based VM v0.2 Dispatch)
+ * ZERO malloc, O(1) Call Stack, pre-allocated Arrays/Structs/Strings.
  * ============================================================================ */
 
 #define READ_BYTE()  (code[vm->ip++])

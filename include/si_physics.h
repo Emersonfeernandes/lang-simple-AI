@@ -3,28 +3,28 @@
 
 #include "si_common.h"
 
-/* Forward declaration para evitar dependência circular */
+/* Forward declaration to avoid circular dependency */
 typedef struct SiEngineContext SiEngineContext;
 
 /*
- * Interface plugável de Física (vtable em C puro — zero malloc em runtime).
+ * Pluggable Physics Interface (pure-C vtable — zero malloc at runtime).
  *
- * Por padrão, SiEngineContext usa si_physics_default_backend() (cinemática +
- * raycast raio-vs-esfera sem dependências externas).
+ * By default, SiEngineContext uses si_physics_default_backend() (kinematics +
+ * ray-vs-sphere raycast with zero external dependencies).
  *
- * Para acoplar JoltC (3D), ODE (3D) ou Box2D (2D), basta preencher os ponteiros
- * desta struct e registrar via si_engine_set_physics(&engine, backend).
- * Nenhum script .si, compilador ou instrução da VM precisa ser alterado.
+ * To integrate JoltC (3D), ODE (3D), or Box2D (2D), populate the function
+ * pointers in this struct and register via si_engine_set_physics(&engine, backend).
+ * No .si scripts, compiler code, or VM instructions need to change.
  */
 typedef struct {
-    void* user_data; /* Contexto do motor externo (ex: JPH_PhysicsSystem*, dWorldID, b2WorldId*) */
+    void* user_data; /* External physics world context (e.g. JPH_PhysicsSystem*, dWorldID, b2WorldId*) */
 
-    /* Sincronização automática de ciclo de vida e passo da simulação */
+    /* Automatic lifecycle synchronization and simulation step */
     void   (*step)(SiEngineContext* ctx, void* user_data, float dt);
     void   (*on_entity_spawn)(SiEngineContext* ctx, void* user_data, SiHandle handle);
     void   (*on_entity_destroy)(SiEngineContext* ctx, void* user_data, SiHandle handle);
 
-    /* Operações chamadas pelas nativas physics_* da linguagem .si */
+    /* Operations invoked by .si physics_* natives */
     void   (*add_force)(SiEngineContext* ctx, void* user_data, SiHandle handle, SiVec3 force, int mode);
     void   (*set_velocity)(SiEngineContext* ctx, void* user_data, SiHandle handle, SiVec3 vel);
     SiVec3 (*get_velocity)(SiEngineContext* ctx, void* user_data, SiHandle handle);
@@ -33,7 +33,7 @@ typedef struct {
     int    (*overlap_sphere)(SiEngineContext* ctx, void* user_data, SiVec3 center, float radius);
 } SiPhysicsBackend;
 
-/* Retorna o backend padrão em C puro (zero dependências externas) */
+/* Returns the default pure-C physics backend (zero external dependencies) */
 SiPhysicsBackend si_physics_default_backend(void);
 
 #endif /* SI_PHYSICS_H */

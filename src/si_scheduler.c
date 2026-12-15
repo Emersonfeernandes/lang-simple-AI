@@ -179,7 +179,7 @@ void si_scheduler_update(SiScheduler* sched, float delta_time) {
 }
 
 /* ============================================================================
- * Funções Nativas de Controle de Scripts (.si)
+ * Script Control Native Functions (.si)
  * ============================================================================ */
 
 static SiValue nat_script_run(SiVM* vm, int argc, SiValue* argv) {

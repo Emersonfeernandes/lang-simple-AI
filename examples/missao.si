@@ -1,4 +1,4 @@
-# Exemplo de missao 3D para rodar no motor_si.exe (Raylib + SiScheduler)
+# 3D mission example for motor_si.exe (Raylib + SiScheduler)
 debug_log("[Missao] Guarda inicial posicionado.")
 entity jogador = entity_find("Player")
 entity guarda = entity_spawn("Guarda", vec3(4.0, 0.5, -4.0), quat_euler(0.0, 0.0, 0.0))

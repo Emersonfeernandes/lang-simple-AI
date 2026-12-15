@@ -4,7 +4,7 @@
 #include "si_common.h"
 #include "si_vm.h"
 
-/* Forward declaration para evitar dependência circular */
+/* Forward declaration to avoid circular dependency */
 typedef struct SiScheduler SiScheduler;
 
 #define SI_MAX_EVENT_LISTENERS 64
@@ -12,9 +12,9 @@ typedef struct SiScheduler SiScheduler;
 
 typedef struct {
     bool active;
-    int  slot_idx;       /* Índice da VM ouvinte no SiScheduler */
+    int  slot_idx;       /* Listening VM slot index in SiScheduler */
     char event_name[64];
-    int  func_idx;       /* Índice O(1) da 'fn' no SiChunk      */
+    int  func_idx;       /* O(1) 'fn' index in the listener's SiChunk */
 } SiEventListener;
 
 typedef struct {
@@ -36,7 +36,7 @@ void si_event_bus_emit(SiEventBus* bus, const char* event_name, SiValue payload,
 void si_event_bus_dispatch(SiEventBus* bus, SiScheduler* sched);
 void si_event_bus_remove_slot(SiEventBus* bus, int slot_idx);
 
-/* Registra event_on(), event_off(), event_emit() em uma VM */
+/* Registers event_on(), event_off(), and event_emit() on a VM */
 void si_event_bus_register_natives(SiEventBus* bus, SiScheduler* sched, SiVM* vm);
 
 #endif /* SI_EVENTS_H */

@@ -7,7 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
-/* Script 1: Missao principal — guarda observa o jogador e muda cor/linha por distancia */
+/* Script 1: Main mission — guard tracks player and changes color/line by distance */
 static const char* SCRIPT_MISSAO =
     "debug_log(\"[Missao] Guarda inicial posicionado.\")\n"
     "entity jogador = entity_find(\"Player\")\n"
@@ -31,7 +31,7 @@ static const char* SCRIPT_MISSAO =
     "    wait(0.0)\n"
     "}\n";
 
-/* Script 2: Evento paralelo — spawna drone temporario por 4 segundos e se autodestroi */
+/* Script 2: Parallel event — spawns a temporary drone for 4 seconds then destroys it */
 static const char* SCRIPT_EVENTO_REFORCO =
     "debug_log(\"[Evento] Reforco acionado! Dura 4 segundos.\")\n"
     "entity jogador = entity_find(\"Player\")\n"
@@ -87,7 +87,7 @@ static void sync_raylib_input(SiEngineContext* engine) {
     engine->axis_horizontal = h;
     engine->axis_vertical = v;
 
-    /* Sincroniza teclas comuns */
+    /* Sync common keyboard keys */
     for (int k = 32; k < 350 && k < SI_ENGINE_MAX_KEYS; k++) {
         engine->keys_down[k]     = IsKeyDown(k);
         engine->keys_pressed[k]  = IsKeyPressed(k);
@@ -118,7 +118,7 @@ static void render_engine_3d(SiEngineContext* engine) {
             DrawCubeV(rl_pos, rl_scale, to_rl_color(e->tint));
             DrawCubeWiresV(rl_pos, rl_scale, BLACK);
 
-            /* Vetor frontal local em amarelo para visualizar rotacao/look_at */
+            /* Local forward vector in yellow to visualize rotation / look_at */
             SiVec3 fwd = si_quat_rotate_vec3(e->rot, (SiVec3){ 0.0f, 0.0f, 1.0f });
             Vector3 tip = {
                 rl_pos.x + fwd.x * 1.2f,
@@ -136,7 +136,7 @@ static void render_engine_3d(SiEngineContext* engine) {
 }
 
 int main(int argc, char** argv) {
-    /* Detecta se este executável foi empacotado com 'simple build <script.si>' */
+    /* Detect whether this executable was bundled with 'simple build <script.si>' */
     SiChunk embedded_chunk;
     bool is_packaged = si_package_load_self(argv[0], &embedded_chunk);
 
@@ -155,12 +155,12 @@ int main(int argc, char** argv) {
     InitWindow(1280, 720, window_title);
     SetTargetFPS(60);
 
-    /* 1. Inicializa o contexto da engine em memoria estatica (.bss — zero malloc) */
+    /* 1. Initialize engine context in static memory (.bss — zero malloc) */
     static SiEngineContext engine;
     si_engine_init(&engine);
-    engine.headless_log = false; /* Desenha linhas em 3D sem poluir o terminal */
+    engine.headless_log = false; /* Draw lines in 3D without spamming the terminal */
 
-    /* Cria o Player azul controlavel com WASD */
+    /* Spawn the blue Player controllable with WASD */
     SiHandle player = si_engine_create_entity(&engine, "Player", "jogador",
                                               (SiVec3){ 0.0f, 0.5f, 0.0f },
                                               (SiQuat){ 0.0f, 0.0f, 0.0f, 1.0f });
@@ -169,7 +169,7 @@ int main(int argc, char** argv) {
         player_ptr->tint = (SiColor){ 0.0f, 0.47f, 0.95f, 1.0f };
     }
 
-    /* 2. Inicializa o Event Bus e o Scheduler multi-script com cache de bytecode */
+    /* 2. Initialize Event Bus and multi-script Scheduler with bytecode cache */
     static SiEventBus event_bus;
     si_event_bus_init(&event_bus);
 
@@ -185,13 +185,13 @@ int main(int argc, char** argv) {
         si_scheduler_run_source(&scheduler, "missao_principal", SCRIPT_MISSAO);
     }
 
-    /* 3. Game Loop 60 FPS */
+    /* 3. 60 FPS Game Loop */
     while (!WindowShouldClose()) {
         float dt = GetFrameTime();
 
         sync_raylib_input(&engine);
 
-        /* Movimento do Player via WASD */
+        /* Player movement via WASD */
         SiEntitySlot* p = si_engine_get_entity(&engine, player);
         if (p) {
             if (IsKeyDown(KEY_W)) p->pos.z -= 5.0f * dt;
@@ -200,12 +200,12 @@ int main(int argc, char** argv) {
             if (IsKeyDown(KEY_D)) p->pos.x += 5.0f * dt;
         }
 
-        /* Disparo de evento paralelo em C: cada ESPACO inicia outro drone .si usando o cache! */
+        /* Parallel C event trigger: each SPACE spawns another .si drone reusing cache */
         if (IsKeyPressed(KEY_SPACE)) {
             si_scheduler_run_source(&scheduler, "evento_reforco", SCRIPT_EVENTO_REFORCO);
         }
 
-        /* Avanca timers/entidades, despacha Event Bus e executa todas as VMs em paralelo */
+        /* Advance timers/entities, dispatch Event Bus, and step all VMs in parallel */
         si_engine_update(&engine, dt);
         si_event_bus_dispatch(&event_bus, &scheduler);
         si_scheduler_update(&scheduler, engine.delta_time);

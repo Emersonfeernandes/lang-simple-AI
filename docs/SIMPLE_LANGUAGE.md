@@ -1,0 +1,818 @@
+# Simple (`.si`) — Complete Language Documentation
+
+**Simple** is a lightweight, statically typed scripting language written in pure C11 and designed to be embedded in game engines (e.g., Raylib). `.si` scripts compile to **binary bytecode (`.sic`)** and run on a **stack-based Virtual Machine** with **cooperative coroutines** (`wait`), **no Garbage Collector**, and **zero `malloc` during the game loop**.
+
+- Source extension: `.si` — compiled bytecode: `.sic` (format v3)
+- Executables: `simple` / `simple.exe` (headless CLI & packager) and `motor_si` / `motor_si.exe` (3D Raylib engine)
+
+---
+
+## Table of Contents
+
+1. [Getting Started](#1-getting-started)
+2. [Basic Syntax](#2-basic-syntax)
+3. [Data Types](#3-data-types)
+4. [Variables, Arrays, and Structs](#4-variables-arrays-and-structs)
+5. [Operators](#5-operators)
+6. [Control Flow](#6-control-flow)
+7. [Functions (`fn`)](#7-functions-fn)
+8. [Coroutines: `wait()`](#8-coroutines-wait)
+9. [Standard Library — All 94 Built-in Functions](#9-standard-library--all-94-built-in-functions)
+10. [Event Bus](#10-event-bus)
+11. [Multi-Script Execution (Scheduler)](#11-multi-script-execution-scheduler)
+12. [Tools: CLI, Packager, Disassembler, and 3D Engine](#12-tools-cli-packager-disassembler-and-3d-engine)
+13. [Error Messages](#13-error-messages)
+14. [VM Limits](#14-vm-limits)
+15. [Embedding Simple in C](#15-embedding-simple-in-c)
+16. [Known Limitations and Caveats](#16-known-limitations-and-caveats)
+17. [Quick Grammar Reference](#17-quick-grammar-reference)
+
+---
+
+## 1. Getting Started
+
+### Building the Project
+
+```powershell
+# Headless CLI (pure C11, zero external dependencies)
+gcc -std=c11 -Wall -Wextra -Wpedantic -O2 -Iinclude src/main.c src/si_lexer.c src/si_compiler.c src/si_vm.c src/si_stdlib.c src/si_physics_default.c src/si_scheduler.c src/si_events.c src/si_disasm.c src/si_package.c -o simple.exe -lm
+
+# 3D Engine with Raylib
+gcc -std=c11 -Wall -Wextra -Wpedantic -O2 -Iinclude src/motor_raylib.c src/si_lexer.c src/si_compiler.c src/si_vm.c src/si_stdlib.c src/si_physics_default.c src/si_scheduler.c src/si_events.c src/si_disasm.c src/si_package.c -o motor_si.exe -lraylib -lopengl32 -lgdi32 -lwinmm -lm
+```
+
+You can also use the included `Makefile` (`make simple`, `make motor_si`, `make all`) or the VS Code build task (`Ctrl+Shift+B`).
+
+### Your First Script
+
+```c
+# hello.si
+int counter = 0
+
+while counter < 3 {
+    print("Counter:", counter)
+    counter += 1
+    wait(0.5)
+}
+
+print("Done!")
+```
+
+```cmd
+simple hello.si
+```
+
+---
+
+## 2. Basic Syntax
+
+| Rule | Description |
+|---|---|
+| **Comments** | Start with `#` and run until the end of the line. |
+| **Blocks** | Explicitly delimited by curly braces `{ ... }`. |
+| **Semicolons** | **Optional** (ignored if present). |
+| **Condition parentheses** | **Not required** in `if` / `while` / `for`: `if x > 3 { ... }`. |
+| **Newlines** | End a statement. Binary `+`/`-`, call `(`, index `[`, and field `.` **must stay on the same line** as the preceding operand. |
+| **Strings** | Double-quoted, supporting `\n \t \r \" \\`. Cannot span multiple lines. |
+| **Numbers** | `42` (`int`) and `3.14` (`float`). Floats require digits on both sides of `.` (`1.0`, not `1.` or `.5`). |
+| **Identifiers** | Letters, digits, and `_`, not starting with a digit (max 63 characters). |
+
+**Reserved keywords:**
+`int float bool str vec2 vec3 quat color entity clip scene if else while for break continue fn return struct use from true false and or not`
+
+---
+
+## 3. Data Types
+
+Every value fits inline inside a tagged union — **no dynamic heap allocation per value**.
+
+| Type | Description | Example |
+|---|---|---|
+| `int` | 64-bit signed integer | `int lives = 3` |
+| `float` | Floating-point (`double` internally) | `float t = 0.5` |
+| `bool` | `true` / `false` | `bool alive = true` |
+| `str` | String (literal in arena or concatenated temp) | `str name = "Alex"` |
+| `vec2` | 2D vector `(x, y)` | `vec2 p = vec2(1.0, 2.0)` |
+| `vec3` | 3D vector `(x, y, z)` | `vec3 p = vec3(0.0, 1.0, 0.0)` |
+| `quat` | Quaternion `(x, y, z, w)` | `quat r = quat_euler(0.0, 90.0, 0.0)` |
+| `color` | Normalized RGBA (`0.0`–`1.0`) | `color c = color(1.0, 0.0, 0.0, 1.0)` |
+| `entity` | Generational entity handle (`uint32_t`) | `entity e = entity_find("Player")` |
+| `clip` / `scene` | Reserved engine handle types | — |
+| array | Fixed-size array (1–64 elements) | `int scores[8]` |
+| `struct` | User-defined composite type | see [§4](#4-variables-arrays-and-structs) |
+
+### Conversions
+
+- `int` → `float` is promoted **automatically**. `float` → `int` is **not** implicit.
+- No implicit conversions between other types; mismatches fail at compile time.
+- Mixed `int` ⊕ `float` arithmetic yields `float`. `int / int` performs **integer division**.
+
+### Vector and Color Fields
+
+```c
+vec3 p = vec3(1.0, 2.0, 3.0)
+p.x += 4.0
+float height = p.y
+
+color c = color(0.2, 0.8, 0.2, 1.0)
+c.r = 1.0           # r, g, b, a (aliases for x, y, z, w)
+```
+
+| Type | Valid Fields |
+|---|---|
+| `vec2` | `.x .y` |
+| `vec3` | `.x .y .z` |
+| `quat` | `.x .y .z .w` |
+| `color` | `.r .g .b .a` (or `.x .y .z .w`) — written values are clamped to `0.0`–`1.0` |
+
+Chained postfix field reads on function returns also work: `transform_get_pos(ent).y`.
+
+---
+
+## 4. Variables, Arrays, and Structs
+
+### Variables
+
+Every scalar variable requires an **explicit type and initializer**:
+
+```c
+int x = 10
+float speed = 2.5
+vec3 pos = vec3(0.0, 0.0, 0.0)
+```
+
+- Block-scoped `{ }`: inner blocks may shadow outer variables, but redeclaring in the same block is a compile error.
+- Using an undeclared variable or assigning an incompatible type is a **compile-time error** with exact line number.
+- Variables map to fixed stack slots — `O(1)` access with zero string lookup at runtime.
+
+### Assignment and Compound Assignment
+
+```c
+x = 5
+x += 2    x -= 1    x *= 3    x /= 2
+x++       x--
+p.x += 1.0
+p.y++
+scores[2] += 5
+scores[2]++
+```
+
+### Fixed-Size Arrays
+
+```c
+entity squad[4]     # 4 slots, initialized to void
+squad[0] = entity_spawn("Soldier", vec3(0.0, 0.0, 0.0), quat_euler(0.0, 0.0, 0.0))
+int i = 2
+squad[i] = squad[0]
+```
+
+- Size must be a **constant integer literal from 1 to 64**.
+- Index must be `int`; out-of-range access triggers a safe **runtime error** (`Out of Bounds`).
+- Arrays live in a pre-allocated VM pool (max **32 arrays per script**) and are **not freed** until the script ends — avoid declaring arrays inside long loops.
+- Arrays can hold any type, including structs.
+
+### Structs
+
+```c
+struct Soldier {
+    entity ent
+    float hp
+    bool alerted
+}
+
+Soldier s1                 # auto-instantiated (fields start as void)
+s1.hp = 100.0
+s1.alerted = false
+s1.hp -= 35.0
+```
+
+- Declared at **top level** before use. Up to 16 fields per struct; fields may be built-in types or previously declared structs.
+- Structs have **reference semantics**: passing `s1` to a `fn` allows mutating the original instance's fields.
+- **Initialize fields before reading** — unassigned fields hold `void`.
+- VM pool: max **64 struct instances** per script.
+
+---
+
+## 5. Operators
+
+From **lowest** to **highest** precedence:
+
+| Level | Operators | Notes |
+|---|---|---|
+| 1 | `or` `\|\|` | Short-circuit; `bool` operands |
+| 2 | `and` `&&` | Short-circuit; `bool` operands |
+| 3 | `==` `!=` | Matching types or numeric; works on `vec`, `quat`, `color`, `str`, `entity`... |
+| 4 | `<` `<=` `>` `>=` | `int` / `float` only |
+| 5 | `+` `-` | Numeric, `vec2 ± vec2`, `vec3 ± vec3`, and `str` concatenation |
+| 6 | `*` `/` | `int` / `float` only (division by zero = runtime error) |
+| 7 (unary) | `-x` `!x` `not x` | `!` / `not` require `bool` |
+| 8 (postfix) | `.field` `[index]` `f(args)` | |
+
+### String Concatenation
+
+`+` with at least one `str` operand converts the other operand (`int`, `float` to 2 decimal places, `bool`, `vec`, `entity`...) and concatenates them:
+
+```c
+debug_log("HP: " + s1.hp + " | Pos: " + transform_get_pos(ent))
+```
+
+> Concatenated strings live in a temporary ring buffer (32 slots × 256 chars) with zero `malloc`. Use them immediately (logging, `print`, arguments); storing a concatenated string across many later concatenations may overwrite its slot. Strings longer than 255 characters are truncated.
+
+---
+
+## 6. Control Flow
+
+### `if` / `else if` / `else`
+
+```c
+if hp <= 0 {
+    print("Dead")
+} else if hp < 30 {
+    print("Critical")
+} else {
+    print("OK")
+}
+```
+
+Conditions **must evaluate to `bool`**.
+
+### `while`
+
+```c
+while entity_is_valid(enemy) {
+    # ...
+    wait(0.0)      # yield 1 frame — required in continuous loops!
+}
+```
+
+### `for`
+
+The three clauses are separated by **commas**:
+
+```c
+for int i = 0, i < 10, i++ {
+    print(i)
+}
+
+# Compound step also works (i += 1, i += 2, i--, etc.)
+for int i = 0, i < 10, i += 2 {
+    print(i)
+}
+```
+
+The initializer may be a typed variable declaration or an expression. The loop variable is scoped to the `for` loop.
+
+### `break` and `continue`
+
+```c
+for int i = 0, i < 4, i += 1 {
+    if i == 1 { continue }
+    if i == 3 { break }
+}
+```
+
+In `for`, `continue` jumps to the increment clause. Using `break`/`continue` outside a loop is a compile error.
+
+### Infinite-Loop Protection
+
+Each script has a **per-frame budget of 10,000 instructions** (without `wait`). Exceeding it cleanly stops that script with a runtime error so a runaway loop can never freeze the game.
+
+---
+
+## 7. Functions (`fn`)
+
+```c
+fn factorial(int n) {
+    if n <= 1 {
+        return 1
+    }
+    return n * factorial(n - 1)
+}
+
+fn apply_damage(Soldier s, float dmg) {
+    s.hp -= dmg
+    wait(0.05)               # wait() works inside nested functions!
+}
+
+int f5 = factorial(5)        # 120
+```
+
+Rules:
+
+- Declared at **top level** before being called. Recursion is supported.
+- Parameters: any built-in type or **struct** (arrays cannot be passed as parameters).
+- Return type is **inferred from the first `return expr`** (or `void` if omitted).
+- **Top-level globals** declared *before* a function can be read and mutated inside it in `O(1)`:
+
+  ```c
+  str last_event = "none"
+  fn on_alert(str s) { last_event = s }
+  ```
+- Arity is checked at compile time.
+- Max call depth: **64 frames** (`Call stack overflow` if exceeded).
+
+### Importing Modules (`use`)
+
+All 94 built-in Runtime API functions are available automatically without any import. When you want to **reuse custom `struct`s and `fn` functions** across multiple `.si` files, use the top-level `use` statement (resolved entirely at compile time with zero runtime overhead and automatically bundled by `simple build`):
+
+```c
+# Import everything (structs, fn functions, and top-level declarations)
+use "combate_lib.si"
+
+# Import only struct definitions from a module
+use structs from "combate_lib.si"
+
+# Import only fn functions from a module
+use fns from "combate_lib.si"
+
+# Import specific named symbols (structs and/or fn functions)
+use Soldado, aplicar_dano from "combate_lib.si"
+```
+
+Rules for `use`:
+- Relative paths resolve against the directory of the current `.si` file first (falling back to the current working directory).
+- Repeated or circular imports are automatically deduplicated (max nesting depth: 16).
+- Must be declared at the top level of the script.
+
+---
+
+## 8. Coroutines: `wait()`
+
+```c
+wait(1.5)    # pause THIS script for 1.5 game seconds
+wait(0.0)    # yield control for exactly 1 frame
+```
+
+- Preserves `IP`, `SP`, call stack, and remaining timer, returning control immediately to the C game loop.
+- Accepts `int` or `float` (negative values behave as `0.0`).
+- Respects `time_scale(...)`: `0.0` pauses all `wait` timers, `0.5` runs in slow motion.
+- Each script runs as an independent cooperative coroutine.
+
+---
+
+## 9. Standard Library — All 94 Built-in Functions
+
+All **94 built-in functions** have arity and argument types **validated at compile time** and `O(1)` function-pointer dispatch in the VM. Angles for `quat_euler`, `quat_to_euler`, `transform_rotate`, and `camera_set_fov` are in **degrees**; `math_sin`, `math_cos`, and `math_atan2` use **radians**. Entity forward is **+Z** and up is **+Y**.
+
+### Core (2)
+
+| Function | Returns | Description |
+|---|---|---|
+| `print(...)` | `void` | Prints any number of values separated by spaces to stdout |
+| `wait(float seconds)` | `void` | Pauses the coroutine for `seconds` (`0.0` = yield 1 frame) |
+
+### A. Vectors, Quaternions, and Colors (25)
+
+| Function | Returns | Description |
+|---|---|---|
+| `vec2(float x, float y)` | `vec2` | Constructs a 2D vector |
+| `vec2_add(vec2 a, vec2 b)` | `vec2` | Adds `a + b` |
+| `vec2_sub(vec2 a, vec2 b)` | `vec2` | Subtracts `a - b` |
+| `vec2_scale(vec2 v, float s)` | `vec2` | Scales `v` by `s` |
+| `vec2_length(vec2 v)` | `float` | Magnitude of 2D vector |
+| `vec2_normalize(vec2 v)` | `vec2` | Unit vector in same direction (zero vector if null) |
+| `vec2_distance(vec2 a, vec2 b)` | `float` | Euclidean distance between `a` and `b` |
+| `vec2_dot(vec2 a, vec2 b)` | `float` | Dot product of `a` and `b` |
+| `vec3(float x, float y, float z)` | `vec3` | Constructs a 3D vector |
+| `vec3_add(vec3 a, vec3 b)` | `vec3` | Adds `a + b` |
+| `vec3_sub(vec3 a, vec3 b)` | `vec3` | Subtracts `a - b` |
+| `vec3_scale(vec3 v, float s)` | `vec3` | Scales `v` by `s` |
+| `vec3_length(vec3 v)` | `float` | Magnitude of 3D vector |
+| `vec3_normalize(vec3 v)` | `vec3` | Unit vector in same direction (zero vector if null) |
+| `vec3_distance(vec3 a, vec3 b)` | `float` | 3D Euclidean distance between `a` and `b` |
+| `vec3_dot(vec3 a, vec3 b)` | `float` | Dot product of `a` and `b` |
+| `vec3_cross(vec3 a, vec3 b)` | `vec3` | Cross product of `a` and `b` |
+| `vec3_lerp(vec3 a, vec3 b, float t)` | `vec3` | Linear interpolation between `a` and `b` by `t` |
+| `quat(float x, float y, float z, float w)` | `quat` | Constructs a quaternion directly |
+| `quat_euler(float pitch, float yaw, float roll)` | `quat` | Creates a quaternion from Euler angles in degrees |
+| `quat_to_euler(quat q)` | `vec3` | Converts a quaternion to Euler `(pitch, yaw, roll)` in degrees |
+| `quat_slerp(quat a, quat b, float t)` | `quat` | Spherical linear interpolation between rotations `a` and `b` |
+| `quat_look_rotation(vec3 forward, vec3 up)` | `quat` | Computes rotation orienting `+Z` along `forward` with `up` |
+| `color(float r, float g, float b, float a)` | `color` | Constructs a normalized RGBA color (`0.0`–`1.0`) |
+| `color_lerp(color a, color b, float t)` | `color` | Linear interpolation between colors `a` and `b` |
+
+> `+` and `-` also work directly on `vec2` and `vec3` operands.
+
+### B. Math Utilities (10)
+
+| Function | Returns | Description |
+|---|---|---|
+| `math_clamp(float val, float min, float max)` | `float` | Clamps `val` to `[min, max]` |
+| `math_lerp(float a, float b, float t)` | `float` | Linear interpolation `a + (b - a) * t` |
+| `math_sin(float rad)` | `float` | Sine of `rad` (radians) |
+| `math_cos(float rad)` | `float` | Cosine of `rad` (radians) |
+| `math_atan2(float y, float x)` | `float` | Arc tangent of `y / x` in radians (`[-π, π]`) |
+| `math_abs(float val)` | `float` | Absolute value of `val` |
+| `math_sqrt(float val)` | `float` | Square root (`0.0` if `val <= 0`) |
+| `math_min(float a, float b)` | `float` | Minimum of `a` and `b` |
+| `math_max(float a, float b)` | `float` | Maximum of `a` and `b` |
+| `math_random_range(float min, float max)` | `float` | Pseudo-random float in `[min, max)` (deterministic xorshift32) |
+
+### C. Time (3)
+
+| Function | Returns | Description |
+|---|---|---|
+| `time_delta()` | `float` | Frame delta time in seconds (scaled by `time_scale`) |
+| `time_elapsed()` | `float` | Total elapsed game time in seconds |
+| `time_scale(float scale)` | `void` | Sets global time scale (`1.0` normal, `0.5` slow-mo, `0.0` paused) |
+
+### D. Entities & Lifecycle (8)
+
+| Function | Returns | Description |
+|---|---|---|
+| `entity_spawn(str prefab, vec3 pos, quat rot)` | `entity` | Spawns an entity (name & tag = `prefab`); returns null handle if pool (256) is full |
+| `entity_destroy(entity target, float delay)` | `void` | Destroys entity after `delay` seconds (`0.0` = immediate) |
+| `entity_find(str name)` | `entity` | Finds first **active** entity with matching name (or null handle) |
+| `entity_is_valid(entity target)` | `bool` | Returns `true` if the generational handle is still alive |
+| `entity_set_active(entity target, bool state)` | `void` | Enables or disables an entity |
+| `entity_set_color(entity target, color col)` | `void` | Sets entity tint color (rendered by `motor_si`) |
+| `entity_get_tag(entity target)` | `str` | Returns entity tag (`""` if invalid) |
+| `entity_has_tag(entity target, str tag)` | `bool` | Returns `true` if entity matches `tag` |
+
+> Operations on invalid handles **never crash**: they safely return neutral values (`vec3(0,0,0)`, `""`, `false`).
+
+### E. Spatial Transform & Hierarchy (12)
+
+| Function | Returns | Description |
+|---|---|---|
+| `transform_get_pos(entity target)` | `vec3` | Gets entity position |
+| `transform_set_pos(entity target, vec3 pos)` | `void` | Sets entity position |
+| `transform_get_rot(entity target)` | `quat` | Gets entity rotation |
+| `transform_set_rot(entity target, quat rot)` | `void` | Sets entity rotation (auto-normalized) |
+| `transform_get_scale(entity target)` | `vec3` | Gets local scale |
+| `transform_set_scale(entity target, vec3 scale)` | `void` | Sets local scale |
+| `transform_translate(entity target, vec3 delta)` | `void` | Adds `delta` to current position |
+| `transform_rotate(entity target, vec3 euler_deg)` | `void` | Applies incremental rotation in degrees `(pitch, yaw, roll)` |
+| `transform_look_at(entity target, vec3 world_target)` | `void` | Orients `+Z` axis toward `world_target` |
+| `transform_get_forward(entity target)` | `vec3` | Normalized local forward (`+Z`) vector |
+| `transform_get_right(entity target)` | `vec3` | Normalized local right (`+X`) vector |
+| `transform_set_parent(entity child, entity parent)` | `void` | Attaches `child` to `parent` in spatial hierarchy |
+
+### F. Physics, Collision & Raycasting (7)
+
+Dispatched through the pluggable `SiPhysicsBackend` (see §15). The built-in C backend provides linear kinematics and ray-vs-sphere intersection (ignoring any sphere containing the ray origin).
+
+| Function | Returns | Description |
+|---|---|---|
+| `physics_add_force(entity target, vec3 force, int mode)` | `void` | Applies force (`mode = 0`: continuous × dt; `mode = 1`: instant impulse) |
+| `physics_set_velocity(entity target, vec3 vel)` | `void` | Sets linear velocity |
+| `physics_get_velocity(entity target)` | `vec3` | Gets current linear velocity |
+| `physics_raycast(vec3 origin, vec3 dir, float max_dist)` | `bool` | Casts a ray and returns `true` on hit within `max_dist` |
+| `physics_raycast_entity(vec3 origin, vec3 dir, float max_dist)` | `entity` | Returns handle of first hit entity (or null handle) |
+| `physics_raycast_point(vec3 origin, vec3 dir, float max_dist)` | `vec3` | Returns exact 3D hit coordinates |
+| `physics_overlap_sphere(vec3 center, float radius)` | `int` | Counts active entities intersecting the sphere |
+
+### G. Input (6)
+
+`key_code` uses Raylib key codes (e.g., `W` = `87`, `SPACE` = `32`). In headless `simple`, inputs return `false` / `0`.
+
+| Function | Returns | Description |
+|---|---|---|
+| `input_key_down(int key_code)` | `bool` | `true` while key is held down |
+| `input_key_pressed(int key_code)` | `bool` | `true` only on the frame the key was pressed |
+| `input_key_released(int key_code)` | `bool` | `true` only on the frame the key was released |
+| `input_get_axis(str axis_name)` | `float` | Returns `-1.0` to `1.0` for `"Horizontal"` or `"Vertical"` |
+| `input_mouse_pos()` | `vec2` | Mouse cursor position in pixels |
+| `input_mouse_button(int button)` | `bool` | `true` if mouse button is down (`0` left, `1` right, `2` middle) |
+
+### H. Camera & Projection (5)
+
+| Function | Returns | Description |
+|---|---|---|
+| `camera_set_pos(vec3 pos)` | `void` | Sets active camera position |
+| `camera_set_target(vec3 target)` | `void` | Sets camera look-at target |
+| `camera_set_fov(float fov)` | `void` | Sets field of view in degrees (clamped to `10.0`–`170.0`) |
+| `camera_screen_to_world_ray(vec2 screen_pos)` | `vec3` | Converts 2D screen coordinates into a normalized 3D world ray |
+| `camera_world_to_screen(vec3 world_pos)` | `vec2` | Projects 3D world position to 2D pixels (`(-1, -1)` if behind camera) |
+
+### I. Audio (4)
+
+| Function | Returns | Description |
+|---|---|---|
+| `audio_play_2d(str sound_id, float volume, float pitch)` | `void` | Plays a global 2D sound effect (UI / narration) |
+| `audio_play_3d(str sound_id, vec3 pos, float volume)` | `void` | Plays a spatialized 3D sound at `pos` |
+| `audio_play_music(str track_id, float volume, bool loop)` | `void` | Starts background music playback |
+| `audio_stop_music()` | `void` | Stops the active music track |
+
+> In the reference implementation these functions log calls to stdout (`[AUDIO 3D] ...`); hook them to your audio backend in `src/si_stdlib.c`.
+
+### J. Scenes & Diagnostics (6)
+
+| Function | Returns | Description |
+|---|---|---|
+| `scene_load(str scene_name)` | `void` | Loads / switches the active scene |
+| `scene_get_current()` | `str` | Returns the active scene name |
+| `debug_log(str msg)` | `void` | Prints `[LOG]` message to stdout |
+| `debug_warn(str msg)` | `void` | Prints `[WARN]` message to stdout |
+| `debug_error(str msg)` | `void` | Prints `[ERROR]` message to stderr |
+| `debug_draw_line(vec3 start, vec3 end, color col, float duration)` | `void` | Draws a 3D debug line in `motor_si` (or logs in headless `simple`) |
+
+### K. Script Control — Scheduler (3)
+
+| Function | Returns | Description |
+|---|---|---|
+| `script_run(str filepath)` | `int` | Compiles (or reuses cache) and spawns a `.si`/`.sic` script in parallel; returns slot or `-1` |
+| `script_stop(str tag)` | `void` | Stops all active scripts matching `tag` / filepath |
+| `script_count()` | `int` | Returns the number of currently active scripts in `SiScheduler` |
+
+### L. Event Bus (3)
+
+| Function | Returns | Description |
+|---|---|---|
+| `event_on(str event_name, str fn_name)` | `bool` | Subscribes a local `fn` in this script to `event_name` |
+| `event_off(str event_name)` | `void` | Unsubscribes this script from `event_name` |
+| `event_emit(str event_name, [payload])` | `void` | Enqueues a global event with an optional payload of any type |
+
+---
+
+## 10. Event Bus
+
+Decoupled communication between scripts (and between C engine code and scripts):
+
+```c
+str last_sector = "none"
+
+fn on_alert(str sector) {
+    last_sector = sector
+    debug_log("Alert in: " + sector)
+}
+
+event_on("sector_alert", "on_alert")
+event_emit("sector_alert", "North Sector")
+wait(0.0)
+```
+
+Behavior:
+
+- Events are **dispatched once per frame** before scripts step (`si_event_bus_dispatch`).
+- Callbacks run inside the subscribing script's VM; if the `fn` has ≥ 1 parameter, the first receives the payload.
+- Callbacks may call `wait()` and access top-level globals.
+- Invoking a callback **wakes a waiting listener** (it resumes where it left off once the callback returns).
+- Listeners belonging to finished scripts are cleaned up automatically.
+- C code can emit events directly via `si_event_bus_emit(&bus, "name", payload, has_payload)`.
+
+---
+
+## 11. Multi-Script Execution (Scheduler)
+
+`SiScheduler` runs up to **32 concurrent scripts**, each with an isolated `SiVM` and coroutine timer, backed by a **32-chunk bytecode cache** (each file is compiled/loaded once and shared across instances).
+
+```c
+int slot = script_run("examples/missao.si")
+script_stop("examples/missao.si")
+int active = script_count()
+```
+
+- `script_run` accepts both `.si` (compiles) and `.sic` (loads binary directly).
+- A runtime error in one script stops only that script without affecting others.
+
+---
+
+## 12. Tools: CLI, Packager, Disassembler, and 3D Engine
+
+### `simple` — compile, inspect, package, and run
+
+```cmd
+simple <file.si> [output.sic] [--disasm]
+simple build <file.si> [-o output.exe] [--console]
+simple --disasm <file.sic>
+```
+
+- **`simple <file.si>`**: compiles `file.si` → `file.sic`, reloads it from disk, and runs a 60 FPS headless simulation (`dt = 0.016`).
+- **`simple build <file.si>`**: compiles and bundles the script into a **standalone double-click `.exe`** (uses the 3D Raylib runtime `motor_si.exe` by default; pass `--console` for a console executable that waits for `ENTER` before closing).
+- **`--disasm` / `-d`**: prints constants, natives, structs, functions, and human-readable bytecode.
+
+Packaging examples (`simple build`):
+
+```cmd
+:: Generates missao.exe (opens the 3D Raylib window on double-click!)
+simple build examples\missao.si
+
+:: Generates teste.exe in console mode (waits for ENTER when double-clicked)
+simple build examples\teste.si --console
+
+:: Choose a custom output path:
+simple build examples\missao.si -o my_game.exe
+```
+
+Sample disassembler output:
+
+```text
+0006 [L5  ] OP_GET_LOCAL         slot=0
+0011 [L5  ] OP_LESS
+0012 [L5  ] OP_JUMP_IF_FALSE     0012 -> 0058 (+43)
+0027 [L7  ] OP_CALL_NATIVE       nat[0] 'print' (argc=1)
+```
+
+### `motor_si` — 3D Raylib Engine
+
+```cmd
+motor_si                       # runs the embedded patrol mission
+motor_si examples\missao.si    # runs an external .si or .sic script
+```
+
+- `WASD`: moves the blue `"Player"` cube.
+- `SPACE`: spawns a parallel drone script via `SiScheduler` (reusing cached bytecode).
+- Renders entities (`entity_set_color`), yellow forward direction vectors, and `debug_draw_line` segments.
+
+---
+
+## 13. Error Messages
+
+All errors report the **exact `.si` line number** and never cause a segmentation fault.
+
+- **Compile errors**: `[Erro Linha N] em 'token': ...` (missing `}`, undeclared variable, type mismatch, wrong native argument type/arity, non-bool condition, invalid struct field, `break`/`continue` outside loop). No `.sic` is emitted if any error occurs.
+- **Runtime errors**: `[Erro Runtime Linha N] ...` (frame instruction budget exceeded, array `Out of Bounds`, division by zero, stack/call-stack overflow, pool exhausted, unregistered native on load).
+
+---
+
+## 14. VM Limits
+
+All structures are pre-allocated — nothing grows at runtime.
+
+| Resource | Limit |
+|---|---|
+| Value stack | 512 |
+| Call stack frames | 64 |
+| Variables per function / root scope | 256 |
+| `fn` functions per script | 64 |
+| Distinct natives per script | 256 |
+| Constants | 1,024 |
+| Bytecode size | 65,536 bytes (jump offsets up to 65,535) |
+| String literal arena | 64 KB |
+| Arrays per script / max array length | 32 / 64 |
+| Struct definitions / fields / instances | 32 / 16 / 64 |
+| Temp string ring buffer (concat) | 32 × 256 chars |
+| Arguments per call | 16 |
+| Nested loops / `break`s per loop | 16 / 32 |
+| Instructions per frame (without `wait`) | 10,000 |
+| Concurrent scripts / bytecode cache | 32 / 32 |
+| Entities / 3D debug lines | 256 / 256 |
+| Event Bus listeners / queue | 64 / 64 |
+
+---
+
+## 15. Embedding Simple in C
+
+### Architecture
+
+```text
+include/                         src/
+  si_common.h     Value, OpCode    si_lexer.c            Lexer
+  si_lexer.h                       si_compiler.c         Parser + codegen + .sic
+  si_compiler.h                    si_vm.c               Stack VM dispatch loop
+  si_vm.h                          si_stdlib.c           94 Natives + EngineContext
+  si_stdlib.h                      si_physics_default.c  Default pure-C physics
+  si_physics.h    Physics vtable   si_scheduler.c        Multi-script + cache
+  si_scheduler.h                   si_events.c           Event Bus
+  si_events.h                      si_disasm.c           Bytecode disassembler
+  si_disasm.h                      si_package.c          Standalone .exe packager
+  si_package.h                     main.c / motor_raylib.c  Executables
+```
+
+### Minimal VM Integration
+
+```c
+#include "si_compiler.h"
+#include "si_vm.h"
+#include "si_stdlib.h"
+
+static SiEngineContext engine;   // large static pools: keep in .bss, not on the C stack
+static SiVM vm;
+
+int main(void) {
+    SiChunk chunk;
+    if (!si_compile_file("script.si", &chunk)) return 1;
+
+    si_engine_init(&engine);
+    si_vm_init(&vm);                 // pre-registers print and wait
+    vm.user_data = &engine;          // accessible to native functions
+    si_stdlib_register_all(&vm);     // registers all Runtime API natives
+    si_vm_load(&vm, &chunk);         // resolves native pointers in O(1)
+
+    SiVMState st = SI_VM_READY;
+    while (st != SI_VM_FINISHED && st != SI_VM_ERROR) {
+        si_engine_update(&engine, 0.016f);
+        st = si_vm_step(&vm, engine.delta_time);
+    }
+    si_chunk_free(&chunk);
+}
+```
+
+### Registering Custom C Natives
+
+```c
+SiValue my_double(SiVM* vm, int argc, SiValue* argv) {
+    (void)vm; (void)argc;
+    return si_val_int(argv[0].as.i * 2);
+}
+
+si_register_native(&vm, "my_double", my_double);
+```
+
+### Pluggable Physics Backend
+
+```c
+SiPhysicsBackend jolt = {
+    .user_data = my_jolt_world,
+    .step = cb_step, .on_entity_spawn = cb_spawn, .on_entity_destroy = cb_destroy,
+    .add_force = cb_force, .set_velocity = cb_setvel, .get_velocity = cb_getvel,
+    .raycast = cb_raycast, .overlap_sphere = cb_overlap
+};
+si_engine_set_physics(&engine, jolt);   // JoltC / ODE / Box2D — .si scripts stay unchanged
+```
+
+---
+
+## 16. Known Limitations and Caveats
+
+- Explicit types and initializers are required for scalar variables (structs and arrays auto-initialize).
+- No nested functions, closures, forward declarations, or overloading; functions only see globals declared *above* them.
+- Arrays and structs are allocated from fixed per-script pools and are not freed until the script finishes.
+- Arrays cannot be passed as function parameters or compared by value.
+- No string indexing/slicing; concatenated strings live in a 32-slot temporary ring buffer.
+- Conditions must be strictly `bool`.
+- Continuous loops must call `wait(0.0)` to avoid exceeding the 10,000-instruction frame budget.
+- Newlines terminate statements (`+`, `-`, `(`, `[`, `.` must stay on the same line).
+- Audio and scene natives are console stubs in the reference runtime.
+- `.sic` bytecode is versioned (currently v3); older binaries must be recompiled.
+
+---
+
+## 17. Quick Grammar Reference
+
+```ebnf
+program      = { declaration } ;
+declaration  = struct_decl | fn_decl | var_decl | statement ;
+
+struct_decl  = "struct" ID "{" { type ID [","|";"] } "}" ;
+fn_decl      = "fn" ID "(" [ type ID { "," type ID } ] ")" block ;
+var_decl     = type ID "=" expr
+             | type ID "[" INT "]"            (* fixed array *)
+             | STRUCT_ID ID ;                 (* struct instance *)
+
+statement    = if | while | for | "break" | "continue"
+             | "return" [ expr ] | block | expr ;
+if           = "if" expr block [ "else" ( if | block ) ] ;
+while        = "while" expr block ;
+for          = "for" ( var_decl | expr ) "," expr "," expr block ;
+block        = "{" { declaration } "}" ;
+
+expr         = or ;
+or           = and { ("or" | "||") and } ;
+and          = equality { ("and" | "&&") equality } ;
+equality     = comparison { ("==" | "!=") comparison } ;
+comparison   = term { ("<" | "<=" | ">" | ">=") term } ;
+term         = factor { ("+" | "-") factor } ;
+factor       = unary { ("*" | "/") unary } ;
+unary        = ("-" | "!" | "not") unary | postfix ;
+postfix      = primary { "." ID | "[" expr "]" } ;
+primary      = INT | FLOAT | STRING | "true" | "false" | "(" expr ")"
+             | ID [ "(" [ expr { "," expr } ] ")" ]
+               [ ("=" | "+=" | "-=" | "*=" | "/=") expr ] ;
+type         = "int" | "float" | "bool" | "str" | "vec2" | "vec3" | "quat"
+             | "color" | "entity" | "clip" | "scene" ;
+```
+
+---
+
+### Complete Example
+
+```c
+struct Soldier {
+    entity ent
+    float hp
+}
+
+fn damage(Soldier s, float amount) {
+    s.hp -= amount
+    debug_log("HP: " + s.hp)
+}
+
+entity player = entity_find("Player")
+Soldier s
+s.ent = entity_spawn("Soldier", vec3(10.0, 0.0, 25.0), quat_euler(0.0, 180.0, 0.0))
+s.hp = 100.0
+
+while entity_is_valid(s.ent) {
+    vec3 pp = transform_get_pos(player)
+    vec3 sp = transform_get_pos(s.ent)
+
+    if vec3_distance(pp, sp) < 15.0 {
+        transform_look_at(s.ent, pp)
+        if physics_raycast(sp, transform_get_forward(s.ent), 15.0) {
+            debug_draw_line(sp, pp, color(1.0, 0.0, 0.0, 1.0), 0.2)
+            audio_play_3d("shot.wav", sp, 0.8)
+            damage(s, 10.0)
+            wait(1.0)
+        }
+    }
+
+    if s.hp <= 0.0 {
+        entity_destroy(s.ent, 0.0)
+    }
+    wait(0.0)
+}
+```
+
+*Simple v0.2 — compiler & VM source in `src/`, example scripts in `examples/`.*

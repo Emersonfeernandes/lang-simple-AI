@@ -1,4 +1,4 @@
-# Exemplo de script de missao/entidade em .si
+# Example mission/entity script in .si
 int contador = 0
 float intervalo = 0.5
 

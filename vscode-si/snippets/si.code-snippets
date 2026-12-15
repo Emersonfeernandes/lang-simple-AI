@@ -1,0 +1,649 @@
+﻿{
+    "use": {
+        "scope": "si",
+        "prefix": "use",
+        "body": "use \"${1:module.si}\"",
+        "description": "Importa todas as structs e funÃ§Ãµes de outro arquivo .si"
+    },
+    "use_structs": {
+        "scope": "si",
+        "prefix": "use structs",
+        "body": "use structs from \"${1:module.si}\"",
+        "description": "Importa apenas as structs de outro arquivo .si"
+    },
+    "use_from": {
+        "scope": "si",
+        "prefix": "use from",
+        "body": "use ${1:Simbolo} from \"${2:module.si}\"",
+        "description": "Importa sÃ­mbolos especÃ­ficos (structs ou fn) de outro arquivo .si"
+    },
+    "fn": {
+        "scope": "si",
+        "prefix": "fn",
+        "body": [
+            "fn ${1:nome}(${2:int param}) {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Declara uma funÃ§Ã£o interna (.si)"
+    },
+    "struct": {
+        "scope": "si",
+        "prefix": "struct",
+        "body": [
+            "struct ${1:Nome} {",
+            "\t${2:entity ent}",
+            "\t${3:float vida}",
+            "}"
+        ],
+        "description": "Declara uma struct customizada (zero malloc)"
+    },
+    "while": {
+        "scope": "si",
+        "prefix": "while",
+        "body": [
+            "while ${1:condicao} {",
+            "\t$0",
+            "\twait(0.0)",
+            "}"
+        ],
+        "description": "LaÃ§o while cooperativo com wait(0.0)"
+    },
+    "for": {
+        "scope": "si",
+        "prefix": "for",
+        "body": [
+            "for int ${1:i} = 0, ${1:i} < ${2:10}, ${1:i} += 1 {",
+            "\t$0",
+            "}"
+        ],
+        "description": "LaÃ§o for (.si)"
+    },
+    "if": {
+        "scope": "si",
+        "prefix": "if",
+        "body": [
+            "if ${1:condicao} {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Condicional if"
+    },
+    "ifelse": {
+        "scope": "si",
+        "prefix": "ifelse",
+        "body": [
+            "if ${1:condicao} {",
+            "\t$2",
+            "} else {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Condicional if / else"
+    },
+    "wait": {
+        "scope": "si",
+        "prefix": "wait",
+        "body": "wait(${1:0.0})",
+        "description": "wait(float seconds) -> void â€” Pausa a corrotina (0.0 = 1 frame)"
+    },
+    "print": {
+        "scope": "si",
+        "prefix": "print",
+        "body": "print(${1:valor})",
+        "description": "print(...) -> void â€” Imprime valores no console"
+    },
+    "vec2": {
+        "scope": "si",
+        "prefix": "vec2",
+        "body": "vec2(${1:0.0}, ${2:0.0})",
+        "description": "vec2(float x, float y) -> vec2"
+    },
+    "vec2_add": {
+        "scope": "si",
+        "prefix": "vec2_add",
+        "body": "vec2_add(${1:a}, ${2:b})",
+        "description": "vec2_add(vec2 a, vec2 b) -> vec2"
+    },
+    "vec2_sub": {
+        "scope": "si",
+        "prefix": "vec2_sub",
+        "body": "vec2_sub(${1:a}, ${2:b})",
+        "description": "vec2_sub(vec2 a, vec2 b) -> vec2"
+    },
+    "vec2_scale": {
+        "scope": "si",
+        "prefix": "vec2_scale",
+        "body": "vec2_scale(${1:v}, ${2:1.0})",
+        "description": "vec2_scale(vec2 v, float s) -> vec2"
+    },
+    "vec2_length": {
+        "scope": "si",
+        "prefix": "vec2_length",
+        "body": "vec2_length(${1:v})",
+        "description": "vec2_length(vec2 v) -> float"
+    },
+    "vec2_normalize": {
+        "scope": "si",
+        "prefix": "vec2_normalize",
+        "body": "vec2_normalize(${1:v})",
+        "description": "vec2_normalize(vec2 v) -> vec2"
+    },
+    "vec2_distance": {
+        "scope": "si",
+        "prefix": "vec2_distance",
+        "body": "vec2_distance(${1:a}, ${2:b})",
+        "description": "vec2_distance(vec2 a, vec2 b) -> float"
+    },
+    "vec2_dot": {
+        "scope": "si",
+        "prefix": "vec2_dot",
+        "body": "vec2_dot(${1:a}, ${2:b})",
+        "description": "vec2_dot(vec2 a, vec2 b) -> float"
+    },
+    "vec3": {
+        "scope": "si",
+        "prefix": "vec3",
+        "body": "vec3(${1:0.0}, ${2:0.0}, ${3:0.0})",
+        "description": "vec3(float x, float y, float z) -> vec3"
+    },
+    "vec3_add": {
+        "scope": "si",
+        "prefix": "vec3_add",
+        "body": "vec3_add(${1:a}, ${2:b})",
+        "description": "vec3_add(vec3 a, vec3 b) -> vec3"
+    },
+    "vec3_sub": {
+        "scope": "si",
+        "prefix": "vec3_sub",
+        "body": "vec3_sub(${1:a}, ${2:b})",
+        "description": "vec3_sub(vec3 a, vec3 b) -> vec3"
+    },
+    "vec3_scale": {
+        "scope": "si",
+        "prefix": "vec3_scale",
+        "body": "vec3_scale(${1:v}, ${2:1.0})",
+        "description": "vec3_scale(vec3 v, float s) -> vec3"
+    },
+    "vec3_length": {
+        "scope": "si",
+        "prefix": "vec3_length",
+        "body": "vec3_length(${1:v})",
+        "description": "vec3_length(vec3 v) -> float"
+    },
+    "vec3_normalize": {
+        "scope": "si",
+        "prefix": "vec3_normalize",
+        "body": "vec3_normalize(${1:v})",
+        "description": "vec3_normalize(vec3 v) -> vec3"
+    },
+    "vec3_distance": {
+        "scope": "si",
+        "prefix": "vec3_distance",
+        "body": "vec3_distance(${1:a}, ${2:b})",
+        "description": "vec3_distance(vec3 a, vec3 b) -> float"
+    },
+    "vec3_dot": {
+        "scope": "si",
+        "prefix": "vec3_dot",
+        "body": "vec3_dot(${1:a}, ${2:b})",
+        "description": "vec3_dot(vec3 a, vec3 b) -> float"
+    },
+    "vec3_cross": {
+        "scope": "si",
+        "prefix": "vec3_cross",
+        "body": "vec3_cross(${1:a}, ${2:b})",
+        "description": "vec3_cross(vec3 a, vec3 b) -> vec3"
+    },
+    "vec3_lerp": {
+        "scope": "si",
+        "prefix": "vec3_lerp",
+        "body": "vec3_lerp(${1:a}, ${2:b}, ${3:t})",
+        "description": "vec3_lerp(vec3 a, vec3 b, float t) -> vec3"
+    },
+    "quat": {
+        "scope": "si",
+        "prefix": "quat",
+        "body": "quat(${1:0.0}, ${2:0.0}, ${3:0.0}, ${4:1.0})",
+        "description": "quat(float x, float y, float z, float w) -> quat"
+    },
+    "quat_euler": {
+        "scope": "si",
+        "prefix": "quat_euler",
+        "body": "quat_euler(${1:0.0}, ${2:0.0}, ${3:0.0})",
+        "description": "quat_euler(float pitch, float yaw, float roll) -> quat"
+    },
+    "quat_to_euler": {
+        "scope": "si",
+        "prefix": "quat_to_euler",
+        "body": "quat_to_euler(${1:q})",
+        "description": "quat_to_euler(quat q) -> vec3"
+    },
+    "quat_slerp": {
+        "scope": "si",
+        "prefix": "quat_slerp",
+        "body": "quat_slerp(${1:a}, ${2:b}, ${3:t})",
+        "description": "quat_slerp(quat a, quat b, float t) -> quat"
+    },
+    "quat_look_rotation": {
+        "scope": "si",
+        "prefix": "quat_look_rotation",
+        "body": "quat_look_rotation(${1:forward}, ${2:up})",
+        "description": "quat_look_rotation(vec3 forward, vec3 up) -> quat"
+    },
+    "color": {
+        "scope": "si",
+        "prefix": "color",
+        "body": "color(${1:1.0}, ${2:1.0}, ${3:1.0}, ${4:1.0})",
+        "description": "color(float r, float g, float b, float a) -> color"
+    },
+    "color_lerp": {
+        "scope": "si",
+        "prefix": "color_lerp",
+        "body": "color_lerp(${1:a}, ${2:b}, ${3:t})",
+        "description": "color_lerp(color a, color b, float t) -> color"
+    },
+    "math_clamp": {
+        "scope": "si",
+        "prefix": "math_clamp",
+        "body": "math_clamp(${1:val}, ${2:min}, ${3:max})",
+        "description": "math_clamp(float val, float min, float max) -> float"
+    },
+    "math_lerp": {
+        "scope": "si",
+        "prefix": "math_lerp",
+        "body": "math_lerp(${1:a}, ${2:b}, ${3:t})",
+        "description": "math_lerp(float a, float b, float t) -> float"
+    },
+    "math_sin": {
+        "scope": "si",
+        "prefix": "math_sin",
+        "body": "math_sin(${1:rad})",
+        "description": "math_sin(float rad) -> float"
+    },
+    "math_cos": {
+        "scope": "si",
+        "prefix": "math_cos",
+        "body": "math_cos(${1:rad})",
+        "description": "math_cos(float rad) -> float"
+    },
+    "math_atan2": {
+        "scope": "si",
+        "prefix": "math_atan2",
+        "body": "math_atan2(${1:y}, ${2:x})",
+        "description": "math_atan2(float y, float x) -> float"
+    },
+    "math_abs": {
+        "scope": "si",
+        "prefix": "math_abs",
+        "body": "math_abs(${1:val})",
+        "description": "math_abs(float val) -> float"
+    },
+    "math_sqrt": {
+        "scope": "si",
+        "prefix": "math_sqrt",
+        "body": "math_sqrt(${1:val})",
+        "description": "math_sqrt(float val) -> float"
+    },
+    "math_min": {
+        "scope": "si",
+        "prefix": "math_min",
+        "body": "math_min(${1:a}, ${2:b})",
+        "description": "math_min(float a, float b) -> float"
+    },
+    "math_max": {
+        "scope": "si",
+        "prefix": "math_max",
+        "body": "math_max(${1:a}, ${2:b})",
+        "description": "math_max(float a, float b) -> float"
+    },
+    "math_random_range": {
+        "scope": "si",
+        "prefix": "math_random_range",
+        "body": "math_random_range(${1:min}, ${2:max})",
+        "description": "math_random_range(float min, float max) -> float"
+    },
+    "time_delta": {
+        "scope": "si",
+        "prefix": "time_delta",
+        "body": "time_delta()",
+        "description": "time_delta() -> float â€” Delta time do frame atual"
+    },
+    "time_elapsed": {
+        "scope": "si",
+        "prefix": "time_elapsed",
+        "body": "time_elapsed()",
+        "description": "time_elapsed() -> float â€” Tempo total decorrido em segundos"
+    },
+    "time_scale": {
+        "scope": "si",
+        "prefix": "time_scale",
+        "body": "time_scale(${1:1.0})",
+        "description": "time_scale(float scale) -> void â€” Escala do tempo (0.5 = cÃ¢mera lenta)"
+    },
+    "entity_spawn": {
+        "scope": "si",
+        "prefix": "entity_spawn",
+        "body": "entity_spawn(\"${1:Prefab}\", ${2:vec3(0.0, 0.0, 0.0)}, ${3:quat_euler(0.0, 0.0, 0.0)})",
+        "description": "entity_spawn(str prefab_id, vec3 pos, quat rot) -> entity"
+    },
+    "entity_destroy": {
+        "scope": "si",
+        "prefix": "entity_destroy",
+        "body": "entity_destroy(${1:target}, ${2:0.0})",
+        "description": "entity_destroy(entity target, float delay) -> void"
+    },
+    "entity_find": {
+        "scope": "si",
+        "prefix": "entity_find",
+        "body": "entity_find(\"${1:Player}\")",
+        "description": "entity_find(str name) -> entity"
+    },
+    "entity_is_valid": {
+        "scope": "si",
+        "prefix": "entity_is_valid",
+        "body": "entity_is_valid(${1:target})",
+        "description": "entity_is_valid(entity target) -> bool"
+    },
+    "entity_set_active": {
+        "scope": "si",
+        "prefix": "entity_set_active",
+        "body": "entity_set_active(${1:target}, ${2:true})",
+        "description": "entity_set_active(entity target, bool state) -> void"
+    },
+    "entity_set_color": {
+        "scope": "si",
+        "prefix": "entity_set_color",
+        "body": "entity_set_color(${1:target}, ${2:color(1.0, 0.0, 0.0, 1.0)})",
+        "description": "entity_set_color(entity target, color col) -> void"
+    },
+    "entity_get_tag": {
+        "scope": "si",
+        "prefix": "entity_get_tag",
+        "body": "entity_get_tag(${1:target})",
+        "description": "entity_get_tag(entity target) -> str"
+    },
+    "entity_has_tag": {
+        "scope": "si",
+        "prefix": "entity_has_tag",
+        "body": "entity_has_tag(${1:target}, \"${2:inimigo}\")",
+        "description": "entity_has_tag(entity target, str tag) -> bool"
+    },
+    "transform_get_pos": {
+        "scope": "si",
+        "prefix": "transform_get_pos",
+        "body": "transform_get_pos(${1:target})",
+        "description": "transform_get_pos(entity target) -> vec3"
+    },
+    "transform_set_pos": {
+        "scope": "si",
+        "prefix": "transform_set_pos",
+        "body": "transform_set_pos(${1:target}, ${2:pos})",
+        "description": "transform_set_pos(entity target, vec3 pos) -> void"
+    },
+    "transform_get_rot": {
+        "scope": "si",
+        "prefix": "transform_get_rot",
+        "body": "transform_get_rot(${1:target})",
+        "description": "transform_get_rot(entity target) -> quat"
+    },
+    "transform_set_rot": {
+        "scope": "si",
+        "prefix": "transform_set_rot",
+        "body": "transform_set_rot(${1:target}, ${2:rot})",
+        "description": "transform_set_rot(entity target, quat rot) -> void"
+    },
+    "transform_get_scale": {
+        "scope": "si",
+        "prefix": "transform_get_scale",
+        "body": "transform_get_scale(${1:target})",
+        "description": "transform_get_scale(entity target) -> vec3"
+    },
+    "transform_set_scale": {
+        "scope": "si",
+        "prefix": "transform_set_scale",
+        "body": "transform_set_scale(${1:target}, ${2:scale})",
+        "description": "transform_set_scale(entity target, vec3 scale) -> void"
+    },
+    "transform_translate": {
+        "scope": "si",
+        "prefix": "transform_translate",
+        "body": "transform_translate(${1:target}, ${2:delta})",
+        "description": "transform_translate(entity target, vec3 delta) -> void"
+    },
+    "transform_rotate": {
+        "scope": "si",
+        "prefix": "transform_rotate",
+        "body": "transform_rotate(${1:target}, ${2:euler_deg})",
+        "description": "transform_rotate(entity target, vec3 euler_angles) -> void"
+    },
+    "transform_look_at": {
+        "scope": "si",
+        "prefix": "transform_look_at",
+        "body": "transform_look_at(${1:target}, ${2:world_target})",
+        "description": "transform_look_at(entity target, vec3 world_target) -> void"
+    },
+    "transform_get_forward": {
+        "scope": "si",
+        "prefix": "transform_get_forward",
+        "body": "transform_get_forward(${1:target})",
+        "description": "transform_get_forward(entity target) -> vec3"
+    },
+    "transform_get_right": {
+        "scope": "si",
+        "prefix": "transform_get_right",
+        "body": "transform_get_right(${1:target})",
+        "description": "transform_get_right(entity target) -> vec3"
+    },
+    "transform_set_parent": {
+        "scope": "si",
+        "prefix": "transform_set_parent",
+        "body": "transform_set_parent(${1:child}, ${2:parent})",
+        "description": "transform_set_parent(entity child, entity parent) -> void"
+    },
+    "physics_add_force": {
+        "scope": "si",
+        "prefix": "physics_add_force",
+        "body": "physics_add_force(${1:target}, ${2:force}, ${3:0})",
+        "description": "physics_add_force(entity target, vec3 force, int mode) -> void (0=forÃ§a, 1=impulso)"
+    },
+    "physics_set_velocity": {
+        "scope": "si",
+        "prefix": "physics_set_velocity",
+        "body": "physics_set_velocity(${1:target}, ${2:vel})",
+        "description": "physics_set_velocity(entity target, vec3 vel) -> void"
+    },
+    "physics_get_velocity": {
+        "scope": "si",
+        "prefix": "physics_get_velocity",
+        "body": "physics_get_velocity(${1:target})",
+        "description": "physics_get_velocity(entity target) -> vec3"
+    },
+    "physics_raycast": {
+        "scope": "si",
+        "prefix": "physics_raycast",
+        "body": "physics_raycast(${1:origin}, ${2:dir}, ${3:15.0})",
+        "description": "physics_raycast(vec3 origin, vec3 dir, float max_dist) -> bool"
+    },
+    "physics_raycast_entity": {
+        "scope": "si",
+        "prefix": "physics_raycast_entity",
+        "body": "physics_raycast_entity(${1:origin}, ${2:dir}, ${3:15.0})",
+        "description": "physics_raycast_entity(vec3 origin, vec3 dir, float max_dist) -> entity"
+    },
+    "physics_raycast_point": {
+        "scope": "si",
+        "prefix": "physics_raycast_point",
+        "body": "physics_raycast_point(${1:origin}, ${2:dir}, ${3:15.0})",
+        "description": "physics_raycast_point(vec3 origin, vec3 dir, float max_dist) -> vec3"
+    },
+    "physics_overlap_sphere": {
+        "scope": "si",
+        "prefix": "physics_overlap_sphere",
+        "body": "physics_overlap_sphere(${1:center}, ${2:radius})",
+        "description": "physics_overlap_sphere(vec3 center, float radius) -> int"
+    },
+    "input_key_down": {
+        "scope": "si",
+        "prefix": "input_key_down",
+        "body": "input_key_down(${1:key_code})",
+        "description": "input_key_down(int key_code) -> bool"
+    },
+    "input_key_pressed": {
+        "scope": "si",
+        "prefix": "input_key_pressed",
+        "body": "input_key_pressed(${1:key_code})",
+        "description": "input_key_pressed(int key_code) -> bool"
+    },
+    "input_key_released": {
+        "scope": "si",
+        "prefix": "input_key_released",
+        "body": "input_key_released(${1:key_code})",
+        "description": "input_key_released(int key_code) -> bool"
+    },
+    "input_get_axis": {
+        "scope": "si",
+        "prefix": "input_get_axis",
+        "body": "input_get_axis(\"${1|Horizontal,Vertical|}\")",
+        "description": "input_get_axis(str axis_name) -> float"
+    },
+    "input_mouse_pos": {
+        "scope": "si",
+        "prefix": "input_mouse_pos",
+        "body": "input_mouse_pos()",
+        "description": "input_mouse_pos() -> vec2"
+    },
+    "input_mouse_button": {
+        "scope": "si",
+        "prefix": "input_mouse_button",
+        "body": "input_mouse_button(${1:0})",
+        "description": "input_mouse_button(int button) -> bool (0=esq, 1=dir, 2=meio)"
+    },
+    "camera_set_pos": {
+        "scope": "si",
+        "prefix": "camera_set_pos",
+        "body": "camera_set_pos(${1:pos})",
+        "description": "camera_set_pos(vec3 pos) -> void"
+    },
+    "camera_set_target": {
+        "scope": "si",
+        "prefix": "camera_set_target",
+        "body": "camera_set_target(${1:target})",
+        "description": "camera_set_target(vec3 target) -> void"
+    },
+    "camera_set_fov": {
+        "scope": "si",
+        "prefix": "camera_set_fov",
+        "body": "camera_set_fov(${1:60.0})",
+        "description": "camera_set_fov(float fov) -> void"
+    },
+    "camera_screen_to_world_ray": {
+        "scope": "si",
+        "prefix": "camera_screen_to_world_ray",
+        "body": "camera_screen_to_world_ray(${1:screen_pos})",
+        "description": "camera_screen_to_world_ray(vec2 screen_pos) -> vec3"
+    },
+    "camera_world_to_screen": {
+        "scope": "si",
+        "prefix": "camera_world_to_screen",
+        "body": "camera_world_to_screen(${1:world_pos})",
+        "description": "camera_world_to_screen(vec3 world_pos) -> vec2"
+    },
+    "audio_play_2d": {
+        "scope": "si",
+        "prefix": "audio_play_2d",
+        "body": "audio_play_2d(\"${1:som.wav}\", ${2:1.0}, ${3:1.0})",
+        "description": "audio_play_2d(str sound_id, float volume, float pitch) -> void"
+    },
+    "audio_play_3d": {
+        "scope": "si",
+        "prefix": "audio_play_3d",
+        "body": "audio_play_3d(\"${1:som.wav}\", ${2:pos}, ${3:0.8})",
+        "description": "audio_play_3d(str sound_id, vec3 pos, float volume) -> void"
+    },
+    "audio_play_music": {
+        "scope": "si",
+        "prefix": "audio_play_music",
+        "body": "audio_play_music(\"${1:trilha.ogg}\", ${2:0.7}, ${3:true})",
+        "description": "audio_play_music(str track_id, float volume, bool loop) -> void"
+    },
+    "audio_stop_music": {
+        "scope": "si",
+        "prefix": "audio_stop_music",
+        "body": "audio_stop_music()",
+        "description": "audio_stop_music() -> void"
+    },
+    "scene_load": {
+        "scope": "si",
+        "prefix": "scene_load",
+        "body": "scene_load(\"${1:Fase01}\")",
+        "description": "scene_load(str scene_name) -> void"
+    },
+    "scene_get_current": {
+        "scope": "si",
+        "prefix": "scene_get_current",
+        "body": "scene_get_current()",
+        "description": "scene_get_current() -> str"
+    },
+    "debug_log": {
+        "scope": "si",
+        "prefix": "debug_log",
+        "body": "debug_log(${1:\"msg\"})",
+        "description": "debug_log(str msg) -> void"
+    },
+    "debug_warn": {
+        "scope": "si",
+        "prefix": "debug_warn",
+        "body": "debug_warn(${1:\"aviso\"})",
+        "description": "debug_warn(str msg) -> void"
+    },
+    "debug_error": {
+        "scope": "si",
+        "prefix": "debug_error",
+        "body": "debug_error(${1:\"erro\"})",
+        "description": "debug_error(str msg) -> void"
+    },
+    "debug_draw_line": {
+        "scope": "si",
+        "prefix": "debug_draw_line",
+        "body": "debug_draw_line(${1:start}, ${2:end}, ${3:color(1.0, 0.0, 0.0, 1.0)}, ${4:0.2})",
+        "description": "debug_draw_line(vec3 start, vec3 end, color col, float duration) -> void"
+    },
+    "script_run": {
+        "scope": "si",
+        "prefix": "script_run",
+        "body": "script_run(\"${1:script.si}\")",
+        "description": "script_run(str filepath) -> int â€” Inicia script paralelo no SiScheduler"
+    },
+    "script_stop": {
+        "scope": "si",
+        "prefix": "script_stop",
+        "body": "script_stop(\"${1:tag}\")",
+        "description": "script_stop(str tag) -> void â€” Encerra scripts com esta tag"
+    },
+    "script_count": {
+        "scope": "si",
+        "prefix": "script_count",
+        "body": "script_count()",
+        "description": "script_count() -> int â€” Retorna quantos scripts estÃ£o ativos"
+    },
+    "event_on": {
+        "scope": "si",
+        "prefix": "event_on",
+        "body": "event_on(\"${1:evento}\", \"${2:fn_callback}\")",
+        "description": "event_on(str event_name, str fn_name) -> bool â€” Inscreve funÃ§Ã£o em um evento"
+    },
+    "event_off": {
+        "scope": "si",
+        "prefix": "event_off",
+        "body": "event_off(\"${1:evento}\")",
+        "description": "event_off(str event_name) -> void â€” Remove inscriÃ§Ã£o do evento"
+    },
+    "event_emit": {
+        "scope": "si",
+        "prefix": "event_emit",
+        "body": "event_emit(\"${1:evento}\", ${2:payload})",
+        "description": "event_emit(str event_name, [payload]) -> void â€” Emite evento no EventBus"
+    }
+}
+

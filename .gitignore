@@ -1,0 +1,24 @@
+# Build artifacts & binaries
+build/
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dll
+*.dylib
+*.exe
+*.out
+simple
+motor_si
+
+# Compiled Simple bytecode
+*.sic
+
+# Editor & OS files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+*.log

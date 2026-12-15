@@ -1,0 +1,72 @@
+name: Build & Test (C11)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-linux:
+    name: Linux (GCC -Werror)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile simple (strict C11)
+        run: |
+          gcc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 -Iinclude \
+            src/main.c src/si_lexer.c src/si_compiler.c src/si_vm.c \
+            src/si_stdlib.c src/si_physics_default.c src/si_scheduler.c \
+            src/si_events.c src/si_disasm.c src/si_package.c \
+            -o simple -lm
+
+      - name: Run example scripts & disassembler
+        run: |
+          ./simple examples/teste.si
+          ./simple examples/soldado.si
+          ./simple examples/v02_demo.si
+          ./simple examples/use_demo.si
+          ./simple --disasm examples/v02_demo.sic
+
+      - name: Test standalone build (--console)
+        run: |
+          ./simple build examples/teste.si --console -o teste_pkg
+          chmod +x ./teste_pkg
+          ./teste_pkg --no-pause
+
+  build-windows:
+    name: Windows (MSYS2 UCRT64 -Werror)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSYS2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc
+
+      - name: Compile simple.exe (strict C11)
+        run: |
+          gcc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 -Iinclude \
+            src/main.c src/si_lexer.c src/si_compiler.c src/si_vm.c \
+            src/si_stdlib.c src/si_physics_default.c src/si_scheduler.c \
+            src/si_events.c src/si_disasm.c src/si_package.c \
+            -o simple.exe -lm
+
+      - name: Run example scripts & standalone build test
+        run: |
+          ./simple.exe examples/teste.si
+          ./simple.exe examples/soldado.si
+          ./simple.exe examples/v02_demo.si
+          ./simple.exe examples/use_demo.si
+          ./simple.exe build examples/teste.si --console -o teste_pkg.exe
+          ./teste_pkg.exe --no-pause

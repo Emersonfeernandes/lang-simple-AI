@@ -6,15 +6,15 @@
 
 typedef struct SiVM SiVM;
 
-/* Assinatura de funções nativas em C registráveis na VM */
+/* Signature for native C functions registered in the VM */
 typedef SiValue (*SiNativeFn)(SiVM* vm, int arg_count, SiValue* args);
 
 typedef enum {
-    SI_VM_READY = 0,    /* Carregada e pronta para iniciar                    */
-    SI_VM_RUNNING,      /* Em execução                                        */
-    SI_VM_WAITING,      /* Pausada em corrotina (comando wait)                */
-    SI_VM_FINISHED,     /* Script chegou ao OP_HALT com sucesso               */
-    SI_VM_ERROR         /* Erro em tempo de execução (ex: loop infinito)      */
+    SI_VM_READY = 0,    /* Loaded and ready to start                          */
+    SI_VM_RUNNING,      /* Currently executing                                */
+    SI_VM_WAITING,      /* Paused in coroutine (wait command)                 */
+    SI_VM_FINISHED,     /* Script reached OP_HALT cleanly                     */
+    SI_VM_ERROR         /* Runtime error (e.g. infinite loop budget exceeded) */
 } SiVMState;
 
 typedef struct {
@@ -22,46 +22,46 @@ typedef struct {
     SiNativeFn fn;
 } SiNativeEntry;
 
-/* Frame de execução na Call Stack (suporta fn, recursão e wait() aninhado) */
+/* Call stack execution frame (supports fn, recursion, and nested wait()) */
 typedef struct {
     uint32_t return_ip;
     int32_t  base_sp;
-    bool     discard_return; /* true para callbacks de eventos (Event Bus) */
+    bool     discard_return; /* true for Event Bus callbacks */
 } SiCallFrame;
 
-/* Pool estático de arrays fixos (zero malloc) */
+/* Static fixed-size array pool (zero malloc) */
 typedef struct {
     SiValue items[SI_MAX_ARRAY_LEN];
     int     length;
 } SiArraySlot;
 
-/* Pool estático de instâncias de struct (zero malloc) */
+/* Static struct instance pool (zero malloc) */
 typedef struct {
     uint8_t def_idx;
     SiValue fields[SI_MAX_STRUCT_FIELDS];
 } SiStructSlot;
 
 /*
- * Instância da Máquina Virtual .si (v0.2).
- * Toda a memória de execução (pilha, call frames, arrays, structs, ring-buffer
- * de strings e tabela de nativas) é pré-alocada estaticamente — ZERO malloc
- * em si_vm_step().
+ * Simple (.si) Virtual Machine instance (v0.2).
+ * All execution memory (value stack, call frames, arrays, structs, temp string
+ * ring buffer, and native table) is statically pre-allocated — ZERO malloc
+ * inside si_vm_step().
  */
 struct SiVM {
     const SiChunk* chunk;
 
-    /* Registradores de estado da corrotina */
+    /* Coroutine state registers */
     uint32_t       ip;                          /* Instruction Pointer        */
     int32_t        sp;                          /* Stack Pointer              */
-    float          wait_timer;                  /* Timer restante do wait()   */
+    float          wait_timer;                  /* Remaining wait() timer     */
     SiVMState      state;
 
-    /* Pilha de valores e Call Stack */
+    /* Value stack and Call Stack */
     SiValue        stack[SI_STACK_MAX];
     SiCallFrame    frames[SI_FRAMES_MAX];
     int32_t        frame_count;
 
-    /* Pools pré-alocados (zero malloc durante o game loop) */
+    /* Pre-allocated pools (zero malloc during the game loop) */
     SiArraySlot    arrays[SI_MAX_ARRAYS];
     int32_t        array_count;
     SiStructSlot   structs[SI_MAX_STRUCTS];
@@ -69,34 +69,34 @@ struct SiVM {
     char           temp_strings[SI_TEMP_STR_SLOTS][SI_TEMP_STR_LEN];
     int32_t        temp_str_cursor;
 
-    /* Registro dinâmico de funções nativas e tabela vinculada O(1) */
+    /* Dynamic native function registry and O(1) bound dispatch table */
     SiNativeEntry  natives[SI_NATIVES_MAX];
     uint32_t       native_count;
     SiNativeFn     bound_natives[SI_NATIVES_MAX];
 
-    /* Proteção contra loops infinitos */
+    /* Infinite-loop protection */
     uint32_t       instruction_budget;
 
-    /* Ponteiro opcional para o contexto da Game Engine (ex: SiEngineContext*) */
+    /* Optional pointer to host game engine context (e.g. SiEngineContext*) */
     void*          user_data;
 
-    /* Diagnóstico de erro */
+    /* Error diagnostics */
     char           error_msg[256];
 };
 
-/* Inicializa a VM e pré-registra as funções nativas 'print' e 'wait' */
+/* Initializes the VM and pre-registers built-in 'print' and 'wait' natives */
 void      si_vm_init(SiVM* vm);
 
-/* Registra dinamicamente uma função C acessível pelos scripts .si */
+/* Dynamically registers a C function callable from .si scripts */
 bool      si_register_native(SiVM* vm, const char* name, SiNativeFn fn);
 
-/* Vincula um SiChunk compilado à VM e resolve ponteiros nativos em O(1) */
+/* Binds a compiled SiChunk to the VM and resolves native pointers in O(1) */
 bool      si_vm_load(SiVM* vm, const SiChunk* chunk);
 
-/* Empurra uma chamada de callback 'fn' na Call Stack (usado pelo Event Bus) */
+/* Pushes an 'fn' callback frame onto the Call Stack (used by Event Bus) */
 bool      si_vm_invoke_callback(SiVM* vm, int func_idx, SiValue payload, bool has_payload);
 
-/* Avança a execução do script em um frame do game loop (zero malloc) */
+/* Advances script execution by one game-loop frame (zero malloc) */
 SiVMState si_vm_step(SiVM* vm, float delta_time);
 
 #endif /* SI_VM_H */

@@ -29,24 +29,24 @@ typedef struct SiScheduler {
     int              active_count;
 } SiScheduler;
 
-/* Inicializa e libera o gerenciador de scripts cooperativos */
+/* Initializes and frees the cooperative script scheduler */
 void si_scheduler_init(SiScheduler* sched, SiEngineContext* engine);
 void si_scheduler_set_event_bus(SiScheduler* sched, SiEventBus* bus);
 void si_scheduler_free(SiScheduler* sched);
 
-/* Compila (ou reutiliza do cache) e inicia uma nova instância de script no pool */
+/* Compiles (or reuses from cache) and starts a new script instance in the pool */
 int  si_scheduler_run_source(SiScheduler* sched, const char* name, const char* source);
 int  si_scheduler_run_file(SiScheduler* sched, const char* filepath);
 int  si_scheduler_run_chunk(SiScheduler* sched, const char* name, SiChunk chunk);
 
-/* Encerra scripts por tag/nome ou limpa todos os slots ativos */
+/* Stops scripts by tag/name or clears all active slots */
 void si_scheduler_stop_by_tag(SiScheduler* sched, const char* tag);
 void si_scheduler_stop_all(SiScheduler* sched);
 
-/* Avança todas as VMs ativas em paralelo (chamado 1x por frame no game loop) */
+/* Steps all active VMs in parallel (called once per frame in the game loop) */
 void si_scheduler_update(SiScheduler* sched, float delta_time);
 
-/* Registra script_run(), script_stop(), script_count() em uma VM */
+/* Registers script_run(), script_stop(), and script_count() on a VM */
 void si_scheduler_register_natives(SiScheduler* sched, SiVM* vm);
 
 #endif /* SI_SCHEDULER_H */

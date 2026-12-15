@@ -1,0 +1,54 @@
+{
+    "name": "simple-lang",
+    "displayName": "Simple (.si) Language Support",
+    "description": "Syntax highlighting, auto-closing brackets, comments, and Runtime API snippets for the Simple (.si) game scripting language.",
+    "version": "0.2.0",
+    "publisher": "emersonfeernandes",
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/Emersonfeernandes/lang-simple-AI.git"
+    },
+    "engines": {
+        "vscode": "^1.75.0"
+    },
+    "categories": [
+        "Programming Languages",
+        "Snippets"
+    ],
+    "keywords": [
+        "simple",
+        "si",
+        "game-development",
+        "scripting",
+        "raylib"
+    ],
+    "contributes": {
+        "languages": [
+            {
+                "id": "si",
+                "aliases": [
+                    "Simple",
+                    "si"
+                ],
+                "extensions": [
+                    ".si"
+                ],
+                "configuration": "./language-configuration.json"
+            }
+        ],
+        "grammars": [
+            {
+                "language": "si",
+                "scopeName": "source.si",
+                "path": "./syntaxes/si.tmLanguage.json"
+            }
+        ],
+        "snippets": [
+            {
+                "language": "si",
+                "path": "./snippets/si.code-snippets"
+            }
+        ]
+    }
+}

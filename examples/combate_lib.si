@@ -1,0 +1,22 @@
+# Reusable combat module (.si)
+
+struct Arma {
+    str nome
+    float dano
+}
+
+struct Soldado {
+    entity ent
+    float vida
+    Arma arma
+}
+
+fn aplicar_dano(Soldado s, float dano) {
+    s.vida -= dano
+    debug_log("Dano recebido: " + dano + " | Vida: " + s.vida)
+}
+
+fn curar(Soldado s, float qtd) {
+    s.vida += qtd
+    debug_log("Curado: +" + qtd + " | Vida: " + s.vida)
+}

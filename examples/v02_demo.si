@@ -1,6 +1,6 @@
-# Demonstracao completa da v0.2 da linguagem .si:
-# struct, fn/return, recursao, wait() aninhado, arrays, for/break/continue,
-# campos .x/.y/.z/.r, +=/-=, concatenacao de strings e Event Bus!
+# Complete v0.2 demonstration of the .si language:
+# struct, fn/return, recursion, nested wait(), arrays, for/break/continue,
+# .x/.y/.z/.r fields, +=/-=, string concatenation, and Event Bus!
 
 struct Soldado {
     entity ent
@@ -28,17 +28,17 @@ fn ao_receber_alerta(str setor) {
     debug_log("[EventBus] Alerta recebido no setor: " + setor)
 }
 
-# 1. Testa recursao na Call Stack
+# 1. Test recursion on the Call Stack
 int fat5 = fatorial(5)
 debug_log("fatorial(5) = " + fat5)
 
-# 2. Testa Event Bus (escuta + emissao + callback em fn acessando global)
+# 2. Test Event Bus (subscribe + emit + fn callback mutating a global)
 event_on("alerta_setor", "ao_receber_alerta")
 event_emit("alerta_setor", "Setor Norte")
 wait(0.0)
 debug_log("Ultimo evento registrado: " + ultimo_evento)
 
-# 3. Testa struct + passagem de struct para fn + campos vetoriais e cor
+# 3. Test struct + passing struct to fn + vector and color fields
 Soldado s1
 s1.ent = entity_spawn("Cabo_Silva", vec3(1.0, 2.0, 3.0), quat_euler(0.0, 0.0, 0.0))
 s1.vida = 100.0
@@ -56,7 +56,7 @@ entity_set_color(s1.ent, cor)
 
 aplicar_dano(s1, 35.0)
 
-# 4. Testa arrays fixos + for + continue + break + concatenacao
+# 4. Test fixed arrays + for + continue + break + string concatenation
 entity esquadrao[4]
 int soma = 0
 

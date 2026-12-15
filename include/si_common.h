@@ -6,7 +6,7 @@
 #include <stddef.h>
 
 /* ============================================================================
- * Constantes de limite e configuração da VM (alocação estática / sem malloc)
+ * VM limits and configuration constants (static allocation / zero malloc)
  * ============================================================================ */
 #define SI_STACK_MAX                    512
 #define SI_FRAMES_MAX                   64
@@ -19,7 +19,7 @@
 #define SI_STR_ARENA_MAX                65536
 #define SI_MAX_INSTRUCTIONS_PER_FRAME   10000
 
-/* Pools pré-alocados na VM para Arrays, Structs e Strings temporárias */
+/* Pre-allocated VM pools for Arrays, Structs, and temporary Strings */
 #define SI_MAX_ARRAYS                   32
 #define SI_MAX_ARRAY_LEN                64
 #define SI_MAX_STRUCT_DEFS              32
@@ -28,12 +28,12 @@
 #define SI_TEMP_STR_SLOTS               32
 #define SI_TEMP_STR_LEN                 256
 
-/* Cabeçalho do formato binário .sic */
-#define SI_BYTECODE_MAGIC               0x4349532EU /* ".SIC" em little-endian */
+/* Binary .sic bytecode format header */
+#define SI_BYTECODE_MAGIC               0x4349532EU /* ".SIC" in little-endian */
 #define SI_BYTECODE_VERSION             3U
 
 /* ============================================================================
- * Tipos Compostos Inline e Generational Handles (zero malloc em runtime)
+ * Inline Composite Types and Generational Handles (zero malloc at runtime)
  * ============================================================================ */
 typedef struct {
     float x;
@@ -60,12 +60,12 @@ typedef struct {
     float a;
 } SiColor;
 
-/* Generational Handle: 16 bits superiores = geração, 16 bits inferiores = índice+1 (0 = inválido) */
+/* Generational Handle: upper 16 bits = generation, lower 16 bits = index+1 (0 = invalid) */
 typedef uint32_t SiHandle;
 #define SI_HANDLE_NULL ((SiHandle)0U)
 
 /* ============================================================================
- * Sistema de Tipos Estáticos e Tagged Union (inline na stack da VM)
+ * Static Type System and Tagged Union (inline on the VM stack)
  * ============================================================================ */
 typedef enum {
     SI_TYPE_VOID = 0,
@@ -82,7 +82,7 @@ typedef enum {
     SI_TYPE_SCENE,
     SI_TYPE_ARRAY,
     SI_TYPE_STRUCT,
-    SI_TYPE_ANY /* Usado em tempo de compilação para nativas customizadas/variádicas */
+    SI_TYPE_ANY /* Used at compile time for custom/variadic native functions */
 } SiType;
 
 typedef struct {
@@ -231,23 +231,23 @@ static inline const char* si_type_name(SiType type) {
 }
 
 /* ============================================================================
- * Conjunto de Instruções (OpCodes) da Máquina Virtual baseada em Pilha
+ * Stack-Based Virtual Machine Instruction Set (OpCodes)
  * ============================================================================ */
 typedef enum {
-    OP_CONST = 0,         /* [u16 const_idx] Empilha constante                         */
-    OP_TRUE,              /* Empilha booleano true                                     */
-    OP_FALSE,             /* Empilha booleano false                                    */
-    OP_POP,               /* Descarta topo da pilha                                    */
-    OP_DUP2,              /* Duplica os 2 valores no topo (usado em arr[i] += expr)    */
+    OP_CONST = 0,         /* [u16 const_idx] Push constant                             */
+    OP_TRUE,              /* Push boolean true                                         */
+    OP_FALSE,             /* Push boolean false                                        */
+    OP_POP,               /* Discard top of stack                                      */
+    OP_DUP2,              /* Duplicate top 2 stack values (used by arr[i] += expr)     */
 
-    OP_GET_LOCAL,         /* [u8 slot] Empilha stack[frame->base_sp + slot]            */
-    OP_SET_LOCAL,         /* [u8 slot] Grava topo em stack[frame->base_sp + slot]      */
-    OP_GET_GLOBAL,        /* [u8 slot] Empilha variável de escopo raiz stack[slot]     */
-    OP_SET_GLOBAL,        /* [u8 slot] Grava topo em variável de escopo raiz           */
+    OP_GET_LOCAL,         /* [u8 slot] Push stack[frame->base_sp + slot]               */
+    OP_SET_LOCAL,         /* [u8 slot] Store top into stack[frame->base_sp + slot]     */
+    OP_GET_GLOBAL,        /* [u8 slot] Push root-scope variable stack[slot]            */
+    OP_SET_GLOBAL,        /* [u8 slot] Store top into root-scope variable              */
 
-    OP_GET_FIELD,         /* [u8 field_idx] Lê componente de vec/color ou struct       */
-    OP_SET_FIELD,         /* [u8 slot] [u8 field_idx] Grava em campo de var local      */
-    OP_SET_GLOBAL_FIELD,  /* [u8 slot] [u8 field_idx] Grava em campo de var global     */
+    OP_GET_FIELD,         /* [u8 field_idx] Read vec/color component or struct field   */
+    OP_SET_FIELD,         /* [u8 slot] [u8 field_idx] Write field of local variable    */
+    OP_SET_GLOBAL_FIELD,  /* [u8 slot] [u8 field_idx] Write field of global variable   */
 
     OP_ADD,               /* a + b (int/float/vec2/vec3/str concat)                    */
     OP_SUB,               /* a - b (int/float/vec2/vec3)                               */
@@ -263,25 +263,25 @@ typedef enum {
     OP_GREATER,           /* a > b                                                     */
     OP_GREATER_EQUAL,     /* a >= b                                                    */
 
-    OP_JUMP,              /* [u16 offset] Salta para frente                            */
-    OP_JUMP_IF_FALSE,     /* [u16 offset] Desempilha condição; salta se false          */
-    OP_LOOP,              /* [u16 offset] Salta para trás (loops while/for)            */
+    OP_JUMP,              /* [u16 offset] Unconditional forward jump                   */
+    OP_JUMP_IF_FALSE,     /* [u16 offset] Pop condition; jump if false                 */
+    OP_LOOP,              /* [u16 offset] Backward jump (while/for loops)              */
 
-    OP_CALL,              /* [u8 func_idx] [u8 arg_count] Chama fn interna O(1)        */
-    OP_RETURN,            /* Retorna topo da pilha ao CallFrame anterior               */
-    OP_CALL_NATIVE,       /* [u8 native_slot] [u8 arg_count] Chama função C O(1)       */
+    OP_CALL,              /* [u8 func_idx] [u8 arg_count] Call internal fn O(1)        */
+    OP_RETURN,            /* Return top of stack to previous CallFrame                 */
+    OP_CALL_NATIVE,       /* [u8 native_slot] [u8 arg_count] Call C native fn O(1)     */
 
-    OP_NEW_ARRAY,         /* [u8 size] Aloca array fixo no pool da VM                  */
-    OP_GET_INDEX,         /* Desempilha idx e arr; empilha arr[idx]                    */
-    OP_SET_INDEX,         /* Desempilha val, idx, arr; grava arr[idx]=val; empilha val */
+    OP_NEW_ARRAY,         /* [u8 size] Allocate fixed array in VM pool                 */
+    OP_GET_INDEX,         /* Pop idx and arr; push arr[idx]                            */
+    OP_SET_INDEX,         /* Pop val, idx, arr; store arr[idx]=val; push val           */
 
-    OP_NEW_STRUCT,        /* [u8 struct_def_idx] Instancia struct no pool da VM        */
+    OP_NEW_STRUCT,        /* [u8 struct_def_idx] Instantiate struct in VM pool         */
 
-    OP_HALT               /* Encerra execução do script                                */
+    OP_HALT               /* Terminate script execution                                */
 } SiOpCode;
 
 /* ============================================================================
- * Metadados de Funções Internas (fn) e Structs Customizadas no SiChunk
+ * Internal Function (fn) and Custom Struct Metadata in SiChunk
  * ============================================================================ */
 typedef struct {
     char     name[64];
@@ -299,7 +299,7 @@ typedef struct {
 } SiStructDef;
 
 /* ============================================================================
- * Estrutura do Chunk de Bytecode (.sic em memória)
+ * Bytecode Chunk Structure (in-memory .sic representation)
  * ============================================================================ */
 typedef struct {
     uint8_t*        code;
@@ -311,23 +311,23 @@ typedef struct {
     uint32_t        const_count;
     uint32_t        const_capacity;
 
-    /* Arena contígua para todas as strings literais (zero malloc por string) */
+    /* Contiguous arena for all string literals (zero per-string malloc) */
     char*           str_arena;
     uint32_t        str_arena_used;
     uint32_t        str_arena_capacity;
 
-    /* Tabela de nomes de funções nativas referenciadas no bytecode */
+    /* Table of native function names referenced by the bytecode */
     char            native_names[SI_NATIVES_MAX][SI_NATIVE_NAME_MAX];
     uint32_t        native_count;
 
-    /* Tabela de funções internas (fn) e structs declaradas no script */
+    /* Tables of internal functions (fn) and structs declared in the script */
     SiFunctionEntry functions[SI_FUNCTIONS_MAX];
     uint32_t        function_count;
 
     SiStructDef     structs[SI_MAX_STRUCT_DEFS];
     uint32_t        struct_count;
 
-    /* Total de slots de variáveis utilizados pelo script */
+    /* Total variable slots used by the script */
     uint32_t        var_count;
 } SiChunk;
 

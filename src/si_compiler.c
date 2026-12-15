@@ -7,7 +7,7 @@
 #include <string.h>
 
 /* ============================================================================
- * Gerenciamento do SiChunk (Bytecode, Constantes, Arena de Strings)
+ * SiChunk Management (Bytecode, Constants, String Arena)
  * ============================================================================ */
 
 void si_chunk_init(SiChunk* chunk) {
@@ -143,18 +143,33 @@ static int32_t chunk_add_native_name(SiChunk* chunk, const char* name, uint32_t 
 }
 
 /* ============================================================================
- * Parser Descendente Recursivo v0.2
- * Suporta: fn/return, struct, arrays fixos, campos .x/.r, for/break/continue,
- * atribuicao composta, concatenacao de strings e variaveis locais na pilha (Call Stack).
+ * Recursive Descent Parser v0.2
+ * Supports: fn/return, struct, fixed arrays, .x/.r fields, for/break/continue,
+ * compound assignment, string concatenation, and stack-allocated locals (Call Stack).
  * ============================================================================ */
 
-#define SI_MAX_LOOP_DEPTH  16
-#define SI_MAX_LOOP_BREAKS 32
+#define SI_MAX_LOOP_DEPTH    16
+#define SI_MAX_LOOP_BREAKS   32
+#define SI_MAX_IMPORT_DEPTH  16
+#define SI_MAX_IMPORTS       64
+#define SI_MAX_IMPORT_NAMES  16
+
+typedef enum {
+    SI_IMPORT_ALL = 0,
+    SI_IMPORT_STRUCTS_ONLY,
+    SI_IMPORT_FNS_ONLY,
+    SI_IMPORT_NAMED
+} SiImportMode;
+
+typedef struct {
+    char         path[512];
+    SiImportMode mode;
+} SiImportRecord;
 
 typedef struct {
     SiType type;
-    int    struct_idx;  /* >= 0 se type == SI_TYPE_STRUCT ou array de structs */
-    SiType elem_type;   /* tipo do elemento se type == SI_TYPE_ARRAY          */
+    int    struct_idx;  /* >= 0 if type == SI_TYPE_STRUCT or array of structs */
+    SiType elem_type;   /* element type if type == SI_TYPE_ARRAY              */
 } SiExprType;
 
 typedef struct {
@@ -177,11 +192,11 @@ typedef struct {
     SiToken       previous;
     SiChunk*      chunk;
 
-    /* Pilha de variáveis locais do frame atual (slots 0..local_count-1) */
+    /* Local variable stack for the current frame (slots 0..local_count-1) */
     SiLocal       locals[SI_VARS_MAX];
     uint32_t      local_count;
 
-    /* Snapshot das variáveis de escopo raiz (acessíveis dentro de 'fn' via OP_GET_GLOBAL) */
+    /* Snapshot of root-scope variables (accessible inside 'fn' via OP_GET_GLOBAL) */
     SiLocal       globals[SI_VARS_MAX];
     uint32_t      global_count;
 
@@ -191,6 +206,12 @@ typedef struct {
 
     SiLoopContext loops[SI_MAX_LOOP_DEPTH];
     int           loop_depth;
+
+    /* Module import state ('use') */
+    char           current_dir[512];
+    SiImportRecord imports[SI_MAX_IMPORTS];
+    uint32_t       import_count;
+    int            import_depth;
 
     bool          had_error;
     bool          panic_mode;
@@ -283,6 +304,7 @@ static void synchronize(SiParser* p) {
             case TOKEN_KW_FOR:
             case TOKEN_KW_FN:
             case TOKEN_KW_STRUCT:
+            case TOKEN_KW_USE:
             case TOKEN_KW_RETURN:
             case TOKEN_KW_BREAK:
             case TOKEN_KW_CONTINUE:
@@ -295,7 +317,7 @@ static void synchronize(SiParser* p) {
     }
 }
 
-/* Emissão de Bytecode */
+/* Bytecode Emission */
 static void emit_byte(SiParser* p, uint8_t byte) {
     if (!chunk_write_byte(p->chunk, byte, p->previous.line)) {
         error_previous(p, "Limite maximo de bytecode excedido.");
@@ -344,7 +366,7 @@ static void emit_loop(SiParser* p, uint32_t loop_start) {
     emit_u16(p, (uint16_t)offset);
 }
 
-/* Buscas em Tabelas de Structs, Funções e Variáveis */
+/* Symbol Lookups for Structs, Functions, and Variables */
 static int find_struct_def(const SiChunk* chunk, const char* name, uint32_t len) {
     for (uint32_t i = 0; i < chunk->struct_count; i++) {
         if (strlen(chunk->structs[i].name) == len &&
@@ -475,7 +497,27 @@ static bool match_compound_assign(SiParser* p, uint8_t* out_op) {
     return false;
 }
 
-/* Mapeia campo de vec2/vec3/quat/color para índice O(1) */
+static bool match_inc_dec(SiParser* p, uint8_t* out_op) {
+    if (!p->current.preceded_by_newline && match_token(p, TOKEN_PLUS_PLUS)) {
+        *out_op = OP_ADD;
+        return true;
+    }
+    if (!p->current.preceded_by_newline && match_token(p, TOKEN_MINUS_MINUS)) {
+        *out_op = OP_SUB;
+        return true;
+    }
+    return false;
+}
+
+static void emit_one_for_type(SiParser* p, SiType t) {
+    if (t == SI_TYPE_FLOAT) {
+        emit_constant(p, si_val_float(1.0));
+    } else {
+        emit_constant(p, si_val_int(1));
+    }
+}
+
+/* Maps vec2/vec3/quat/color field names to O(1) indices */
 static int parse_vec_field_index(SiParser* p, SiType target_type) {
     consume(p, TOKEN_IDENTIFIER, "Esperado nome do campo apos '.' (x, y, z, w ou r, g, b, a).");
     if (p->previous.length == 1) {
@@ -509,12 +551,12 @@ static void       parse_declaration(SiParser* p);
 static void       parse_block(SiParser* p);
 
 /* ============================================================================
- * Regras de Expressões (com Precedência, Campos, Indexação e Chamadas)
+ * Expression Rules (Precedence, Fields, Indexing, and Calls)
  * ============================================================================ */
 
 static SiExprType parse_call(SiParser* p, SiToken name_tok) {
-    /* '(' já foi consumido */
-    /* 1. Construtor de struct: NomeStruct() */
+    /* '(' has already been consumed */
+    /* 1. Struct constructor: StructName() */
     int st_idx = find_struct_def(p->chunk, name_tok.start, name_tok.length);
     if (st_idx >= 0) {
         consume(p, TOKEN_RPAREN, "Construtor de struct nao recebe argumentos; use '()'.");
@@ -523,7 +565,7 @@ static SiExprType parse_call(SiParser* p, SiToken name_tok) {
         return expr_struct(st_idx);
     }
 
-    /* 2. Coleta argumentos */
+    /* 2. Parse arguments */
     uint8_t arg_count = 0;
     SiExprType arg_types[16];
 
@@ -540,7 +582,7 @@ static SiExprType parse_call(SiParser* p, SiToken name_tok) {
 
     consume(p, TOKEN_RPAREN, "Esperado ')' apos argumentos da funcao.");
 
-    /* 3. Função interna definida no script (fn) */
+    /* 3. Internal function defined in the script (fn) */
     int func_idx = find_function(p->chunk, name_tok.start, name_tok.length);
     if (func_idx >= 0) {
         SiFunctionEntry* fn = &p->chunk->functions[func_idx];
@@ -557,7 +599,7 @@ static SiExprType parse_call(SiParser* p, SiToken name_tok) {
         return expr_type((SiType)fn->return_type);
     }
 
-    /* 4. Função nativa C (Runtime API ou customizada) */
+    /* 4. Native C function (Runtime API or custom) */
     const SiNativeSig* sig = si_stdlib_lookup_sig(name_tok.start, name_tok.length);
     SiType return_type = SI_TYPE_ANY;
 
@@ -649,7 +691,7 @@ static SiExprType parse_primary(SiParser* p) {
         return t;
     }
 
-    /* Construtores embutidos: vec2(...), vec3(...), quat(...), color(...) */
+    /* Built-in constructors: vec2(...), vec3(...), quat(...), color(...) */
     if (match_token(p, TOKEN_KW_VEC2) || match_token(p, TOKEN_KW_VEC3) ||
         match_token(p, TOKEN_KW_QUAT) || match_token(p, TOKEN_KW_COLOR)) {
         SiToken ctor = p->previous;
@@ -660,12 +702,12 @@ static SiExprType parse_primary(SiParser* p) {
     if (match_token(p, TOKEN_IDENTIFIER)) {
         SiToken ident = p->previous;
 
-        /* 1. Chamada de função ou construtor de struct */
+        /* 1. Function call or struct constructor */
         if (!p->current.preceded_by_newline && match_token(p, TOKEN_LPAREN)) {
             return parse_call(p, ident);
         }
 
-        /* 2. Resolução de variável (local do frame atual ou global do escopo raiz) */
+        /* 2. Variable resolution (current frame local or root-scope global) */
         bool is_global = false;
         int slot = resolve_local(p, ident.start, ident.length);
         SiExprType var_info;
@@ -690,7 +732,7 @@ static SiExprType parse_primary(SiParser* p) {
         uint8_t set_field_op = is_global ? OP_SET_GLOBAL_FIELD : OP_SET_FIELD;
         uint8_t compound_op = 0;
 
-        /* 3. Acesso indexado: arr[idx] = expr | arr[idx] += expr | arr[idx] */
+        /* 3. Indexed access: arr[idx] = expr | arr[idx] += expr | arr[idx] */
         if (!p->current.preceded_by_newline && match_token(p, TOKEN_LBRACKET)) {
             if (var_info.type != SI_TYPE_ARRAY) {
                 error_at(p, &ident, "Operador '[]' so pode ser usado em arrays.");
@@ -722,13 +764,23 @@ static SiExprType parse_primary(SiParser* p) {
                 emit_byte(p, compound_op);
                 emit_byte(p, OP_SET_INDEX);
                 return elem_info;
+            } else if (match_inc_dec(p, &compound_op)) {
+                if (!is_numeric(elem_info.type)) {
+                    error_previous(p, "Operadores '++'/'--' exigem operando numerico (int ou float).");
+                }
+                emit_byte(p, OP_DUP2);
+                emit_byte(p, OP_GET_INDEX);
+                emit_one_for_type(p, elem_info.type);
+                emit_byte(p, compound_op);
+                emit_byte(p, OP_SET_INDEX);
+                return elem_info;
             } else {
                 emit_byte(p, OP_GET_INDEX);
                 return elem_info;
             }
         }
 
-        /* 4. Acesso a campo via '.': pos.y = expr | s1.vida -= 10.0 | s1.ent */
+        /* 4. Field access via '.': pos.y = expr | s1.vida -= 10.0 | s1.ent */
         if (!p->current.preceded_by_newline && match_token(p, TOKEN_DOT)) {
             int field_idx = -1;
             SiExprType field_info = expr_type(SI_TYPE_FLOAT);
@@ -778,6 +830,20 @@ static SiExprType parse_primary(SiParser* p) {
                 emit_byte(p, (uint8_t)slot);
                 emit_byte(p, (uint8_t)field_idx);
                 return field_info;
+            } else if (match_inc_dec(p, &compound_op)) {
+                if (!is_numeric(field_info.type)) {
+                    error_previous(p, "Operadores '++'/'--' exigem campo numerico (int ou float).");
+                }
+                emit_byte(p, get_op);
+                emit_byte(p, (uint8_t)slot);
+                emit_byte(p, OP_GET_FIELD);
+                emit_byte(p, (uint8_t)field_idx);
+                emit_one_for_type(p, field_info.type);
+                emit_byte(p, compound_op);
+                emit_byte(p, set_field_op);
+                emit_byte(p, (uint8_t)slot);
+                emit_byte(p, (uint8_t)field_idx);
+                return field_info;
             } else {
                 emit_byte(p, get_op);
                 emit_byte(p, (uint8_t)slot);
@@ -787,7 +853,7 @@ static SiExprType parse_primary(SiParser* p) {
             }
         }
 
-        /* 5. Atribuição direta, composta ou leitura simples */
+        /* 5. Direct assignment, compound assignment, or plain read */
         if (match_token(p, TOKEN_EQUAL)) {
             SiExprType rhs = parse_expression(p);
             if (!p->had_error && !types_assignable(var_info.type, rhs.type)) {
@@ -808,6 +874,17 @@ static SiExprType parse_primary(SiParser* p) {
             emit_byte(p, set_op);
             emit_byte(p, (uint8_t)slot);
             return var_info;
+        } else if (match_inc_dec(p, &compound_op)) {
+            if (!is_numeric(var_info.type)) {
+                error_previous(p, "Operadores '++'/'--' exigem variavel numerica (int ou float).");
+            }
+            emit_byte(p, get_op);
+            emit_byte(p, (uint8_t)slot);
+            emit_one_for_type(p, var_info.type);
+            emit_byte(p, compound_op);
+            emit_byte(p, set_op);
+            emit_byte(p, (uint8_t)slot);
+            return var_info;
         }
 
         emit_byte(p, get_op);
@@ -819,7 +896,7 @@ static SiExprType parse_primary(SiParser* p) {
     return expr_type(SI_TYPE_VOID);
 }
 
-/* Pós-fixo encadeado: transform_get_pos(jogador).y, pontos[i].x, etc. */
+/* Chained postfix operations: transform_get_pos(player).y, points[i].x, etc. */
 static SiExprType parse_postfix(SiParser* p) {
     SiExprType t = parse_primary(p);
 
@@ -1048,7 +1125,7 @@ static SiExprType parse_expression(SiParser* p) {
 }
 
 /* ============================================================================
- * Controle de Laços (break / continue) e Blocos
+ * Loop Control (break / continue) and Blocks
  * ============================================================================ */
 
 static void push_loop(SiParser* p, uint32_t continue_target, int loop_scope_depth) {
@@ -1094,7 +1171,7 @@ static void parse_block(SiParser* p) {
 }
 
 /* ============================================================================
- * Declarações: Struct, Função (fn) e Variável / Array
+ * Declarations: Struct, Function (fn), and Variable / Array
  * ============================================================================ */
 
 static void parse_struct_declaration(SiParser* p) {
@@ -1172,13 +1249,13 @@ static void parse_function_declaration(SiParser* p) {
         return;
     }
 
-    /* Snapshot das variáveis globais já declaradas até aqui no escopo raiz */
+    /* Snapshot global variables declared so far in root scope */
     p->global_count = p->local_count;
     if (p->global_count > 0) {
         memcpy(p->globals, p->locals, sizeof(SiLocal) * p->global_count);
     }
 
-    /* Salta o corpo da função durante o fluxo sequencial principal */
+    /* Jump over the function body during linear top-level execution */
     uint32_t skip_jump = emit_jump(p, OP_JUMP);
 
     uint32_t func_idx = p->chunk->function_count++;
@@ -1191,7 +1268,7 @@ static void parse_function_declaration(SiParser* p) {
     fn_entry->arity = 0;
     fn_entry->return_type = (uint8_t)SI_TYPE_ANY;
 
-    /* Isola os slots locais para o CallFrame desta função */
+    /* Isolate local slots for this function's CallFrame */
     SiLocal saved_locals[SI_VARS_MAX];
     uint32_t saved_local_count = p->local_count;
     if (saved_local_count > 0) {
@@ -1236,14 +1313,14 @@ static void parse_function_declaration(SiParser* p) {
     }
     consume(p, TOKEN_RBRACE, "Esperado '}' ao final da funcao.");
 
-    /* Atualiza tipo de retorno inferido */
+    /* Store inferred return type */
     fn_entry->return_type = (uint8_t)(p->current_fn_return == SI_TYPE_VOID ? SI_TYPE_VOID : p->current_fn_return);
 
-    /* Retorno implícito de void caso chegue ao fim sem return */
+    /* Implicit void return if execution reaches end of function without return */
     emit_constant(p, si_val_void());
     emit_byte(p, OP_RETURN);
 
-    /* Restaura contexto de compilação do escopo raiz */
+    /* Restore root-scope compilation context */
     p->scope_depth--;
     p->function_depth--;
     p->local_count = saved_local_count;
@@ -1258,7 +1335,7 @@ static void parse_var_declaration(SiParser* p, SiType var_type, int struct_idx) 
     consume(p, TOKEN_IDENTIFIER, "Esperado nome da variavel apos o tipo.");
     SiToken name_tok = p->previous;
 
-    /* Declaração de array fixo: ex. entity esquadrao[4], vec3 pontos[4], Soldado pelotao[4] */
+    /* Fixed-size array declaration: e.g. entity squad[4], vec3 points[4], Soldier unit[4] */
     if (match_token(p, TOKEN_LBRACKET)) {
         consume(p, TOKEN_INT_LIT, "Esperado tamanho inteiro constante dentro de '['.");
         int size = (int)strtol(p->previous.start, NULL, 10);
@@ -1287,7 +1364,7 @@ static void parse_var_declaration(SiParser* p, SiType var_type, int struct_idx) 
         }
         declare_local(p, &name_tok, info);
     } else if (var_type == SI_TYPE_STRUCT && struct_idx >= 0) {
-        /* Auto-instanciação de struct: ex. Soldado s1 */
+        /* Auto-instantiate struct: e.g. Soldier s1 */
         emit_byte(p, OP_NEW_STRUCT);
         emit_byte(p, (uint8_t)struct_idx);
         declare_local(p, &name_tok, info);
@@ -1297,7 +1374,7 @@ static void parse_var_declaration(SiParser* p, SiType var_type, int struct_idx) 
 }
 
 /* ============================================================================
- * Comandos (if, while, for, break, continue, return, blocos e expressões)
+ * Statements (if, while, for, break, continue, return, blocks, expressions)
  * ============================================================================ */
 
 static void parse_if_statement(SiParser* p) {
@@ -1345,7 +1422,7 @@ static void parse_while_statement(SiParser* p) {
 }
 
 static void parse_for_statement(SiParser* p) {
-    /* Sintaxe: for int i = 0, i < 10, i += 1 { ... } */
+    /* Syntax: for int i = 0, i < 10, i += 1 { ... } */
     begin_scope(p);
 
     SiType init_type = SI_TYPE_VOID;
@@ -1367,7 +1444,7 @@ static void parse_for_statement(SiParser* p) {
     uint32_t exit_jump = emit_jump(p, OP_JUMP_IF_FALSE);
     uint32_t body_jump = emit_jump(p, OP_JUMP);
 
-    /* Cláusula de incremento (alvo do fim do corpo e do 'continue') */
+    /* Increment clause (target of loop-end and 'continue') */
     uint32_t increment_start = p->chunk->code_count;
     parse_expression(p);
     emit_byte(p, OP_POP);
@@ -1452,12 +1529,328 @@ static void parse_statement(SiParser* p) {
     match_token(p, TOKEN_SEMICOLON);
 }
 
+/* ============================================================================
+ * Module Imports ('use "file.si"' / 'use structs from "file.si"')
+ * Resolved entirely at compile time — zero changes to the VM or .sic format.
+ * ============================================================================ */
+
+static void extract_dir(const char* filepath, char* out_dir, size_t out_size) {
+    const char* last_sep = NULL;
+    for (const char* p = filepath; *p; p++) {
+        if (*p == '/' || *p == '\\') last_sep = p;
+    }
+    if (!last_sep) {
+        out_dir[0] = '\0';
+        return;
+    }
+    size_t len = (size_t)(last_sep - filepath + 1);
+    if (len >= out_size) len = out_size - 1;
+    memcpy(out_dir, filepath, len);
+    out_dir[len] = '\0';
+}
+
+static char* read_source_file_alloc(const char* path) {
+    FILE* f = fopen(path, "rb");
+    if (!f) return NULL;
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return NULL; }
+    long size = ftell(f);
+    if (size < 0) { fclose(f); return NULL; }
+    rewind(f);
+
+    char* buffer = (char*)malloc((size_t)size + 1);
+    if (!buffer) { fclose(f); return NULL; }
+    size_t n = fread(buffer, 1, (size_t)size, f);
+    buffer[n] = '\0';
+    fclose(f);
+    return buffer;
+}
+
+static bool has_imported(const SiParser* p, const char* path, SiImportMode mode) {
+    for (uint32_t i = 0; i < p->import_count; i++) {
+        if (strcmp(p->imports[i].path, path) == 0 &&
+            (p->imports[i].mode == SI_IMPORT_ALL || p->imports[i].mode == mode)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void record_import(SiParser* p, const char* path, SiImportMode mode) {
+    if (p->import_count >= SI_MAX_IMPORTS) return;
+    snprintf(p->imports[p->import_count].path, sizeof(p->imports[0].path), "%s", path);
+    p->imports[p->import_count].mode = mode;
+    p->import_count++;
+}
+
+/* Skips tokens inside a balanced '{ ... }' block without emitting bytecode */
+static void skip_balanced_block(SiParser* p) {
+    int depth = 0;
+    if (!match_token(p, TOKEN_LBRACE)) return;
+    depth = 1;
+    while (depth > 0 && !check(p, TOKEN_EOF)) {
+        if (check(p, TOKEN_LBRACE)) depth++;
+        else if (check(p, TOKEN_RBRACE)) depth--;
+        advance_token(p);
+    }
+}
+
+/* Skips a top-level item when filtering selective imports */
+static void skip_top_level_item(SiParser* p) {
+    if (check(p, TOKEN_LBRACE)) {
+        skip_balanced_block(p);
+        return;
+    }
+    advance_token(p);
+    while (!check(p, TOKEN_EOF)) {
+        if (check(p, TOKEN_LBRACE)) {
+            skip_balanced_block(p);
+            return;
+        }
+        if (check(p, TOKEN_KW_STRUCT) || check(p, TOKEN_KW_FN) || check(p, TOKEN_KW_USE)) {
+            return;
+        }
+        advance_token(p);
+    }
+}
+
+static void parse_use_declaration(SiParser* p) {
+    SiToken use_tok = p->previous;
+    if (p->function_depth > 0 || p->scope_depth > 0) {
+        error_at(p, &use_tok, "'use' deve ser declarado no escopo raiz do script.");
+        return;
+    }
+
+    SiImportMode mode = SI_IMPORT_ALL;
+    char requested[SI_MAX_IMPORT_NAMES][64];
+    bool found_req[SI_MAX_IMPORT_NAMES];
+    int  req_count = 0;
+
+    if (match_token(p, TOKEN_STRING_LIT)) {
+        /* use "file.si" */
+        mode = SI_IMPORT_ALL;
+    } else {
+        /* use structs from "file.si" | use fns from "file.si" | use A, B from "file.si" */
+        consume(p, TOKEN_IDENTIFIER, "Esperado caminho \"arquivo.si\", 'structs', 'fns' ou nome de simbolo apos 'use'.");
+        SiToken first = p->previous;
+
+        if (first.length == 7 && memcmp(first.start, "structs", 7) == 0 && check(p, TOKEN_KW_FROM)) {
+            mode = SI_IMPORT_STRUCTS_ONLY;
+        } else if ((first.length == 3 && memcmp(first.start, "fns", 3) == 0 && check(p, TOKEN_KW_FROM)) ||
+                   (first.length == 9 && memcmp(first.start, "functions", 9) == 0 && check(p, TOKEN_KW_FROM))) {
+            mode = SI_IMPORT_FNS_ONLY;
+        } else {
+            mode = SI_IMPORT_NAMED;
+            uint32_t len = first.length < 63 ? first.length : 63;
+            memcpy(requested[0], first.start, len);
+            requested[0][len] = '\0';
+            found_req[0] = false;
+            req_count = 1;
+
+            while (match_token(p, TOKEN_COMMA)) {
+                consume(p, TOKEN_IDENTIFIER, "Esperado nome de simbolo apos ',' em 'use'.");
+                if (req_count < SI_MAX_IMPORT_NAMES) {
+                    uint32_t nlen = p->previous.length < 63 ? p->previous.length : 63;
+                    memcpy(requested[req_count], p->previous.start, nlen);
+                    requested[req_count][nlen] = '\0';
+                    found_req[req_count] = false;
+                    req_count++;
+                }
+            }
+        }
+
+        consume(p, TOKEN_KW_FROM, "Esperado 'from' antes do caminho do arquivo em 'use'.");
+        consume(p, TOKEN_STRING_LIT, "Esperado caminho entre aspas (ex: \"lib.si\") apos 'from'.");
+    }
+
+    if (p->had_error) return;
+
+    /* Extract unquoted path */
+    SiToken path_tok = p->previous;
+    char rel_path[512];
+    uint32_t plen = path_tok.length >= 2 ? path_tok.length - 2 : 0;
+    if (plen >= sizeof(rel_path)) plen = sizeof(rel_path) - 1;
+    memcpy(rel_path, path_tok.start + 1, plen);
+    rel_path[plen] = '\0';
+
+    if (p->import_depth >= SI_MAX_IMPORT_DEPTH) {
+        error_at(p, &path_tok, "Profundidade maxima de 'use' excedida (possivel ciclo de imports).");
+        return;
+    }
+
+    /* Resolve relative to current source file directory, falling back to CWD */
+    char resolved[512];
+    char* source_buf = NULL;
+    if (p->current_dir[0] != '\0') {
+        snprintf(resolved, sizeof(resolved), "%.255s%.255s", p->current_dir, rel_path);
+        source_buf = read_source_file_alloc(resolved);
+    }
+    if (!source_buf) {
+        snprintf(resolved, sizeof(resolved), "%s", rel_path);
+        source_buf = read_source_file_alloc(resolved);
+    }
+    if (!source_buf) {
+        char msg[256];
+        snprintf(msg, sizeof(msg), "Nao foi possivel abrir o modulo '%.180s'.", rel_path);
+        error_at(p, &path_tok, msg);
+        return;
+    }
+
+    /* Skip duplicate non-named imports */
+    if (mode != SI_IMPORT_NAMED && has_imported(p, resolved, mode)) {
+        free(source_buf);
+        return;
+    }
+    if (mode != SI_IMPORT_NAMED) {
+        record_import(p, resolved, mode);
+    }
+
+    /* Save current lexer state and switch to the imported module */
+    SiLexer saved_lexer   = p->lexer;
+    SiToken saved_current = p->current;
+    SiToken saved_prev    = p->previous;
+    char    saved_dir[512];
+    memcpy(saved_dir, p->current_dir, sizeof(saved_dir));
+
+    extract_dir(resolved, p->current_dir, sizeof(p->current_dir));
+    si_lexer_init(&p->lexer, source_buf);
+    p->import_depth++;
+    advance_token(p);
+
+    while (!check(p, TOKEN_EOF)) {
+        while (match_token(p, TOKEN_SEMICOLON)) {}
+        if (check(p, TOKEN_EOF)) break;
+
+        if (mode == SI_IMPORT_ALL) {
+            if (check(p, TOKEN_KW_STRUCT)) {
+                /* Skip if struct was already imported earlier */
+                SiLexer peek_lex = p->lexer;
+                SiToken peek_name = si_lexer_next_token(&peek_lex);
+                if (peek_name.type == TOKEN_IDENTIFIER &&
+                    find_struct_def(p->chunk, peek_name.start, peek_name.length) >= 0) {
+                    skip_top_level_item(p);
+                } else {
+                    parse_declaration(p);
+                }
+            } else if (check(p, TOKEN_KW_FN)) {
+                SiLexer peek_lex = p->lexer;
+                SiToken peek_name = si_lexer_next_token(&peek_lex);
+                if (peek_name.type == TOKEN_IDENTIFIER &&
+                    find_function(p->chunk, peek_name.start, peek_name.length) >= 0) {
+                    skip_top_level_item(p);
+                } else {
+                    parse_declaration(p);
+                }
+            } else {
+                parse_declaration(p);
+            }
+        } else if (mode == SI_IMPORT_STRUCTS_ONLY) {
+            if (match_token(p, TOKEN_KW_STRUCT)) {
+                if (check(p, TOKEN_IDENTIFIER) &&
+                    find_struct_def(p->chunk, p->current.start, p->current.length) >= 0) {
+                    skip_top_level_item(p);
+                } else {
+                    parse_struct_declaration(p);
+                }
+            } else if (match_token(p, TOKEN_KW_USE)) {
+                parse_use_declaration(p);
+            } else {
+                skip_top_level_item(p);
+            }
+        } else if (mode == SI_IMPORT_FNS_ONLY) {
+            if (match_token(p, TOKEN_KW_FN)) {
+                if (check(p, TOKEN_IDENTIFIER) &&
+                    find_function(p->chunk, p->current.start, p->current.length) >= 0) {
+                    skip_top_level_item(p);
+                } else {
+                    parse_function_declaration(p);
+                }
+            } else if (match_token(p, TOKEN_KW_USE)) {
+                parse_use_declaration(p);
+            } else {
+                skip_top_level_item(p);
+            }
+        } else { /* SI_IMPORT_NAMED */
+            if (match_token(p, TOKEN_KW_STRUCT)) {
+                int match_i = -1;
+                if (check(p, TOKEN_IDENTIFIER)) {
+                    for (int k = 0; k < req_count; k++) {
+                        if (strlen(requested[k]) == p->current.length &&
+                            memcmp(requested[k], p->current.start, p->current.length) == 0) {
+                            match_i = k;
+                            break;
+                        }
+                    }
+                }
+                if (match_i >= 0) {
+                    found_req[match_i] = true;
+                    if (find_struct_def(p->chunk, p->current.start, p->current.length) >= 0) {
+                        skip_top_level_item(p);
+                    } else {
+                        parse_struct_declaration(p);
+                    }
+                } else {
+                    skip_top_level_item(p);
+                }
+            } else if (match_token(p, TOKEN_KW_FN)) {
+                int match_i = -1;
+                if (check(p, TOKEN_IDENTIFIER)) {
+                    for (int k = 0; k < req_count; k++) {
+                        if (strlen(requested[k]) == p->current.length &&
+                            memcmp(requested[k], p->current.start, p->current.length) == 0) {
+                            match_i = k;
+                            break;
+                        }
+                    }
+                }
+                if (match_i >= 0) {
+                    found_req[match_i] = true;
+                    if (find_function(p->chunk, p->current.start, p->current.length) >= 0) {
+                        skip_top_level_item(p);
+                    } else {
+                        parse_function_declaration(p);
+                    }
+                } else {
+                    skip_top_level_item(p);
+                }
+            } else {
+                skip_top_level_item(p);
+            }
+        }
+
+        if (p->panic_mode) synchronize(p);
+    }
+
+    /* Restore parent file lexer state */
+    p->import_depth--;
+    p->lexer    = saved_lexer;
+    p->current  = saved_current;
+    p->previous = saved_prev;
+    memcpy(p->current_dir, saved_dir, sizeof(saved_dir));
+    free(source_buf);
+
+    /* Validate that all explicitly named symbols were found */
+    if (mode == SI_IMPORT_NAMED && !p->had_error) {
+        for (int k = 0; k < req_count; k++) {
+            if (!found_req[k]) {
+                char msg[200];
+                snprintf(msg, sizeof(msg),
+                         "Simbolo '%s' nao encontrado em '%.100s'.",
+                         requested[k], rel_path);
+                error_at(p, &path_tok, msg);
+                break;
+            }
+        }
+    }
+}
+
 static void parse_declaration(SiParser* p) {
     while (match_token(p, TOKEN_SEMICOLON)) {}
     if (check(p, TOKEN_EOF) || check(p, TOKEN_RBRACE)) return;
 
     SiType builtin_type = SI_TYPE_VOID;
-    if (match_token(p, TOKEN_KW_STRUCT)) {
+    if (match_token(p, TOKEN_KW_USE)) {
+        parse_use_declaration(p);
+    } else if (match_token(p, TOKEN_KW_STRUCT)) {
         parse_struct_declaration(p);
     } else if (match_token(p, TOKEN_KW_FN)) {
         parse_function_declaration(p);
@@ -1477,10 +1870,10 @@ static void parse_declaration(SiParser* p) {
 }
 
 /* ============================================================================
- * Funções Públicas de Compilação
+ * Public Compilation Functions
  * ============================================================================ */
 
-bool si_compile_source(const char* source, SiChunk* out_chunk) {
+static bool compile_source_with_dir(const char* source, const char* base_dir, SiChunk* out_chunk) {
     if (!source || !out_chunk) return false;
 
     si_chunk_init(out_chunk);
@@ -1489,6 +1882,9 @@ bool si_compile_source(const char* source, SiChunk* out_chunk) {
     memset(&parser, 0, sizeof(SiParser));
     si_lexer_init(&parser.lexer, source);
     parser.chunk = out_chunk;
+    if (base_dir && base_dir[0] != '\0') {
+        snprintf(parser.current_dir, sizeof(parser.current_dir), "%s", base_dir);
+    }
 
     advance_token(&parser);
 
@@ -1507,42 +1903,27 @@ bool si_compile_source(const char* source, SiChunk* out_chunk) {
     return true;
 }
 
+bool si_compile_source(const char* source, SiChunk* out_chunk) {
+    return compile_source_with_dir(source, "", out_chunk);
+}
+
 bool si_compile_file(const char* source_path, SiChunk* out_chunk) {
-    FILE* f = fopen(source_path, "rb");
-    if (!f) {
+    char* buffer = read_source_file_alloc(source_path);
+    if (!buffer) {
         fprintf(stderr, "[Erro] Nao foi possivel abrir o arquivo fonte '%s'.\n", source_path);
         return false;
     }
 
-    if (fseek(f, 0, SEEK_END) != 0) {
-        fclose(f);
-        return false;
-    }
-    long size = ftell(f);
-    if (size < 0) {
-        fclose(f);
-        return false;
-    }
-    rewind(f);
+    char base_dir[512];
+    extract_dir(source_path, base_dir, sizeof(base_dir));
 
-    char* buffer = (char*)malloc((size_t)size + 1);
-    if (!buffer) {
-        fclose(f);
-        fprintf(stderr, "[Erro] Falha ao alocar memoria para ler '%s'.\n", source_path);
-        return false;
-    }
-
-    size_t read_bytes = fread(buffer, 1, (size_t)size, f);
-    buffer[read_bytes] = '\0';
-    fclose(f);
-
-    bool ok = si_compile_source(buffer, out_chunk);
+    bool ok = compile_source_with_dir(buffer, base_dir, out_chunk);
     free(buffer);
     return ok;
 }
 
 /* ============================================================================
- * Serialização Binária (.sic v3) - Salvar e Carregar Bytecode Completo
+ * Binary Serialization (.sic v3) - Save and Load Complete Bytecode
  * ============================================================================ */
 
 typedef struct {

@@ -40,7 +40,7 @@ void si_event_bus_emit(SiEventBus* bus, const char* event_name, SiValue payload,
 void si_event_bus_dispatch(SiEventBus* bus, SiScheduler* sched) {
     if (!bus || !sched) return;
 
-    /* Remove listeners de scripts que já terminaram ou deram erro */
+    /* Remove listeners belonging to scripts that have finished or errored */
     for (int i = 0; i < SI_MAX_EVENT_LISTENERS; i++) {
         if (bus->listeners[i].active) {
             int slot = bus->listeners[i].slot_idx;
@@ -71,7 +71,7 @@ void si_event_bus_dispatch(SiEventBus* bus, SiScheduler* sched) {
 }
 
 /* ============================================================================
- * Funções Nativas do Barramento de Eventos (.si)
+ * Event Bus Native Functions (.si)
  * ============================================================================ */
 
 static int find_slot_by_vm(SiScheduler* sched, SiVM* vm) {

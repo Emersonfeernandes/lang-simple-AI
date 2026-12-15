@@ -1,4 +1,22 @@
 {
+    "use": {
+        "scope": "si,plaintext",
+        "prefix": "use",
+        "body": "use \"${1:module.si}\"",
+        "description": "Importa todas as structs e funções de outro arquivo .si"
+    },
+    "use_structs": {
+        "scope": "si,plaintext",
+        "prefix": "use structs",
+        "body": "use structs from \"${1:module.si}\"",
+        "description": "Importa apenas as structs de outro arquivo .si"
+    },
+    "use_from": {
+        "scope": "si,plaintext",
+        "prefix": "use from",
+        "body": "use ${1:Simbolo} from \"${2:module.si}\"",
+        "description": "Importa símbolos específicos (structs ou fn) de outro arquivo .si"
+    },
     "fn": {
         "scope": "si,plaintext",
         "prefix": "fn",

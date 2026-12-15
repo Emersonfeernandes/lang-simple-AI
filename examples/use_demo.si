@@ -1,0 +1,23 @@
+# Demonstrates 'use' module imports in Simple (.si)
+
+# 1. Import only structs from a module
+use structs from "combate_lib.si"
+
+# 2. Import a specific function by name
+use aplicar_dano from "combate_lib.si"
+
+# 3. Importing the whole module afterwards safely skips already-imported symbols
+use "combate_lib.si"
+
+Arma rifle
+rifle.nome = "Rifle"
+rifle.dano = 25.0
+
+Soldado s
+s.ent = entity_spawn("Cabo", vec3(0.0, 0.5, 0.0), quat_euler(0.0, 0.0, 0.0))
+s.vida = 100.0
+s.arma = rifle
+
+debug_log("Soldado equipado com: " + s.arma.nome)
+aplicar_dano(s, s.arma.dano)
+curar(s, 10.0)

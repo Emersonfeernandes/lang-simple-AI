@@ -78,7 +78,7 @@ simple ola.si
 | **Identificadores** | Letras, dígitos e `_`, sem começar por dígito (máx. 63 caracteres). |
 
 **Palavras reservadas:**
-`int float bool str vec2 vec3 quat color entity clip scene if else while for break continue fn return struct true false and or not`
+`int float bool str vec2 vec3 quat color entity clip scene if else while for break continue fn return struct use from true false and or not`
 
 ---
 
@@ -150,8 +150,11 @@ vec3 pos = vec3(0.0, 0.0, 0.0)
 ```c
 x = 5
 x += 2    x -= 1    x *= 3    x /= 2
+x++       x--
 p.x += 1.0
+p.y++
 notas[2] += 5
+notas[2]++
 ```
 
 Atribuição é uma expressão, mas na prática use-a como comando.
@@ -251,7 +254,12 @@ while entity_is_valid(inimigo) {
 Os três componentes são separados por **vírgulas** (não `;`):
 
 ```c
-for int i = 0, i < 10, i += 1 {
+for int i = 0, i < 10, i++ {
+    print(i)
+}
+
+# Também aceita incremento composto (i += 1, i += 2, i--, etc.)
+for int i = 0, i < 10, i += 2 {
     print(i)
 }
 ```
@@ -307,6 +315,29 @@ Regras:
 - Aridade é verificada em compilação (`Funcao 'x' espera N argumento(s)`).
 - Profundidade máxima de chamadas: **64 frames**; excedê-la gera erro de runtime (`Call stack overflow`).
 - Funções nativas e funções `fn` compartilham a mesma sintaxe de chamada; funções `fn` têm prioridade em caso de nome igual.
+
+### Importando módulos (`use`)
+
+Todas as 94 funções internas já estão disponíveis sem importação. Quando você quiser **reutilizar `struct`s e funções `fn` próprias** entre vários arquivos `.si`, use a declaração `use` no escopo raiz (resolvida em tempo de compilação, sem custo em runtime e empacotada automaticamente pelo `simple build`):
+
+```c
+# Importa tudo (structs, funções fn e declarações do módulo)
+use "combate_lib.si"
+
+# Importa apenas as definições de struct do módulo
+use structs from "combate_lib.si"
+
+# Importa apenas as funções fn do módulo
+use fns from "combate_lib.si"
+
+# Importa símbolos específicos por nome (structs e/ou funções fn)
+use Soldado, aplicar_dano from "combate_lib.si"
+```
+
+Regras de `use`:
+- Caminhos relativos são resolvidos primeiro a partir da pasta do arquivo `.si` atual (com fallback para o diretório de trabalho).
+- Importações repetidas ou circulares são deduplicadas automaticamente (limite de profundidade: 16).
+- Deve aparecer no escopo raiz do script.
 
 ---
 

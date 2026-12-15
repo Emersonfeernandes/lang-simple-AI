@@ -1,0 +1,148 @@
+{
+    "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+    "name": "Simple",
+    "scopeName": "source.si",
+    "patterns": [
+        { "include": "#comments" },
+        { "include": "#strings" },
+        { "include": "#declarations" },
+        { "include": "#keywords" },
+        { "include": "#booleans" },
+        { "include": "#builtins" },
+        { "include": "#types" },
+        { "include": "#numbers" },
+        { "include": "#function-calls" },
+        { "include": "#properties" },
+        { "include": "#operators" }
+    ],
+    "repository": {
+        "comments": {
+            "patterns": [
+                {
+                    "name": "comment.line.number-sign.si",
+                    "match": "#.*$"
+                }
+            ]
+        },
+        "strings": {
+            "patterns": [
+                {
+                    "name": "string.quoted.double.si",
+                    "begin": "\"",
+                    "end": "\"",
+                    "patterns": [
+                        {
+                            "name": "constant.character.escape.si",
+                            "match": "\\\\[\"\\\\ntr]"
+                        }
+                    ]
+                }
+            ]
+        },
+        "declarations": {
+            "patterns": [
+                {
+                    "match": "\\b(fn)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+                    "captures": {
+                        "1": { "name": "storage.type.function.si" },
+                        "2": { "name": "entity.name.function.si" }
+                    }
+                },
+                {
+                    "match": "\\b(struct)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+                    "captures": {
+                        "1": { "name": "storage.type.struct.si" },
+                        "2": { "name": "entity.name.type.struct.si" }
+                    }
+                }
+            ]
+        },
+        "keywords": {
+            "patterns": [
+                {
+                    "name": "keyword.control.si",
+                    "match": "\\b(if|else|while|for|break|continue|return|use|from)\\b"
+                },
+                {
+                    "name": "keyword.operator.logical.si",
+                    "match": "\\b(and|or|not)\\b"
+                },
+                {
+                    "name": "keyword.other.import-filter.si",
+                    "match": "\\b(structs|fns|functions)(?=\\s+from\\b)"
+                }
+            ]
+        },
+        "booleans": {
+            "patterns": [
+                {
+                    "name": "constant.language.boolean.si",
+                    "match": "\\b(true|false)\\b"
+                }
+            ]
+        },
+        "builtins": {
+            "patterns": [
+                {
+                    "name": "support.function.core.si",
+                    "match": "\\b(print|wait)\\b(?=\\s*\\()"
+                },
+                {
+                    "name": "support.function.math.si",
+                    "match": "\\b(vec2_add|vec2_sub|vec2_scale|vec2_length|vec2_normalize|vec2_distance|vec2_dot|vec3_add|vec3_sub|vec3_scale|vec3_length|vec3_normalize|vec3_distance|vec3_dot|vec3_cross|vec3_lerp|quat_euler|quat_to_euler|quat_slerp|quat_look_rotation|color_lerp|math_clamp|math_lerp|math_sin|math_cos|math_atan2|math_abs|math_sqrt|math_min|math_max|math_random_range)\\b(?=\\s*\\()"
+                },
+                {
+                    "name": "support.function.engine.si",
+                    "match": "\\b(time_delta|time_elapsed|time_scale|entity_spawn|entity_destroy|entity_find|entity_is_valid|entity_set_active|entity_set_color|entity_get_tag|entity_has_tag|transform_get_pos|transform_set_pos|transform_get_rot|transform_set_rot|transform_get_scale|transform_set_scale|transform_translate|transform_rotate|transform_look_at|transform_get_forward|transform_get_right|transform_set_parent|physics_add_force|physics_set_velocity|physics_get_velocity|physics_raycast|physics_raycast_entity|physics_raycast_point|physics_overlap_sphere|input_key_down|input_key_pressed|input_key_released|input_get_axis|input_mouse_pos|input_mouse_button|camera_set_pos|camera_set_target|camera_set_fov|camera_screen_to_world_ray|camera_world_to_screen|audio_play_2d|audio_play_3d|audio_play_music|audio_stop_music|scene_load|scene_get_current|debug_log|debug_warn|debug_error|debug_draw_line|script_run|script_stop|script_count|event_on|event_off|event_emit)\\b(?=\\s*\\()"
+                }
+            ]
+        },
+        "types": {
+            "patterns": [
+                {
+                    "name": "storage.type.si",
+                    "match": "\\b(int|float|bool|str|vec2|vec3|quat|color|entity|clip|scene|fn|struct)\\b"
+                }
+            ]
+        },
+        "numbers": {
+            "patterns": [
+                {
+                    "name": "constant.numeric.float.si",
+                    "match": "\\b[0-9]+\\.[0-9]+\\b"
+                },
+                {
+                    "name": "constant.numeric.integer.si",
+                    "match": "\\b[0-9]+\\b"
+                }
+            ]
+        },
+        "function-calls": {
+            "patterns": [
+                {
+                    "name": "entity.name.function.call.si",
+                    "match": "\\b([A-Za-z_][A-Za-z0-9_]*)(?=\\s*\\()"
+                }
+            ]
+        },
+        "properties": {
+            "patterns": [
+                {
+                    "match": "(\\.)([A-Za-z_][A-Za-z0-9_]*)",
+                    "captures": {
+                        "1": { "name": "punctuation.accessor.si" },
+                        "2": { "name": "variable.other.property.si" }
+                    }
+                }
+            ]
+        },
+        "operators": {
+            "patterns": [
+                {
+                    "name": "keyword.operator.si",
+                    "match": "(\\+\\+|--|\\+=|-=|\\*=|/=|==|!=|<=|>=|&&|\\|\\||[+\\-*/!=<>])"
+                }
+            ]
+        }
+    }
+}

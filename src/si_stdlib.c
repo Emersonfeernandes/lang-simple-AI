@@ -12,8 +12,8 @@
 #define RAD2DEG ((float)(180.0 / M_PI))
 
 /* ============================================================================
- * Tabela de Assinaturas Estáticas da Biblioteca Padrão (.si Runtime API)
- * Usada pelo compilador para validação estática de tipos e aridade.
+ * Static Signature Table for the Standard Library (.si Runtime API)
+ * Used by the compiler for static type and arity validation.
  * ============================================================================ */
 
 static const SiNativeSig k_stdlib_sigs[] = {
@@ -21,7 +21,7 @@ static const SiNativeSig k_stdlib_sigs[] = {
     { "print",                    SI_TYPE_VOID,   -1, { SI_TYPE_VOID } },
     { "wait",                     SI_TYPE_VOID,    1, { SI_TYPE_FLOAT } },
 
-    /* A. Tipos Matemáticos e Estruturais */
+    /* A. Math & Structural Types */
     { "vec2",                     SI_TYPE_VEC2,    2, { SI_TYPE_FLOAT, SI_TYPE_FLOAT } },
     { "vec2_add",                 SI_TYPE_VEC2,    2, { SI_TYPE_VEC2, SI_TYPE_VEC2 } },
     { "vec2_sub",                 SI_TYPE_VEC2,    2, { SI_TYPE_VEC2, SI_TYPE_VEC2 } },
@@ -51,7 +51,7 @@ static const SiNativeSig k_stdlib_sigs[] = {
     { "color",                    SI_TYPE_COLOR,   4, { SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_FLOAT } },
     { "color_lerp",               SI_TYPE_COLOR,   3, { SI_TYPE_COLOR, SI_TYPE_COLOR, SI_TYPE_FLOAT } },
 
-    /* B. Matemática Utilitária */
+    /* B. Math Utilities */
     { "math_clamp",               SI_TYPE_FLOAT,   3, { SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_FLOAT } },
     { "math_lerp",                SI_TYPE_FLOAT,   3, { SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_FLOAT } },
     { "math_sin",                 SI_TYPE_FLOAT,   1, { SI_TYPE_FLOAT } },
@@ -63,12 +63,12 @@ static const SiNativeSig k_stdlib_sigs[] = {
     { "math_max",                 SI_TYPE_FLOAT,   2, { SI_TYPE_FLOAT, SI_TYPE_FLOAT } },
     { "math_random_range",        SI_TYPE_FLOAT,   2, { SI_TYPE_FLOAT, SI_TYPE_FLOAT } },
 
-    /* C. Tempo */
+    /* C. Time */
     { "time_delta",               SI_TYPE_FLOAT,   0, { SI_TYPE_VOID } },
     { "time_elapsed",             SI_TYPE_FLOAT,   0, { SI_TYPE_VOID } },
     { "time_scale",               SI_TYPE_VOID,    1, { SI_TYPE_FLOAT } },
 
-    /* D. Entidades e Ciclo de Vida */
+    /* D. Entities & Lifecycle */
     { "entity_spawn",             SI_TYPE_ENTITY,  3, { SI_TYPE_STR, SI_TYPE_VEC3, SI_TYPE_QUAT } },
     { "entity_destroy",           SI_TYPE_VOID,    2, { SI_TYPE_ENTITY, SI_TYPE_FLOAT } },
     { "entity_find",              SI_TYPE_ENTITY,  1, { SI_TYPE_STR } },
@@ -78,7 +78,7 @@ static const SiNativeSig k_stdlib_sigs[] = {
     { "entity_get_tag",           SI_TYPE_STR,     1, { SI_TYPE_ENTITY } },
     { "entity_has_tag",           SI_TYPE_BOOL,    2, { SI_TYPE_ENTITY, SI_TYPE_STR } },
 
-    /* E. Transformação Espacial e Hierarquia */
+    /* E. Spatial Transform & Hierarchy */
     { "transform_get_pos",        SI_TYPE_VEC3,    1, { SI_TYPE_ENTITY } },
     { "transform_set_pos",        SI_TYPE_VOID,    2, { SI_TYPE_ENTITY, SI_TYPE_VEC3 } },
     { "transform_get_rot",        SI_TYPE_QUAT,    1, { SI_TYPE_ENTITY } },
@@ -92,7 +92,7 @@ static const SiNativeSig k_stdlib_sigs[] = {
     { "transform_get_right",      SI_TYPE_VEC3,    1, { SI_TYPE_ENTITY } },
     { "transform_set_parent",     SI_TYPE_VOID,    2, { SI_TYPE_ENTITY, SI_TYPE_ENTITY } },
 
-    /* F. Física, Colisão e Raycasting */
+    /* F. Physics, Collision & Raycasting */
     { "physics_add_force",        SI_TYPE_VOID,    3, { SI_TYPE_ENTITY, SI_TYPE_VEC3, SI_TYPE_INT } },
     { "physics_set_velocity",     SI_TYPE_VOID,    2, { SI_TYPE_ENTITY, SI_TYPE_VEC3 } },
     { "physics_get_velocity",     SI_TYPE_VEC3,    1, { SI_TYPE_ENTITY } },
@@ -101,7 +101,7 @@ static const SiNativeSig k_stdlib_sigs[] = {
     { "physics_raycast_point",    SI_TYPE_VEC3,    3, { SI_TYPE_VEC3, SI_TYPE_VEC3, SI_TYPE_FLOAT } },
     { "physics_overlap_sphere",   SI_TYPE_INT,     2, { SI_TYPE_VEC3, SI_TYPE_FLOAT } },
 
-    /* G. Entrada de Controles */
+    /* G. Input */
     { "input_key_down",           SI_TYPE_BOOL,    1, { SI_TYPE_INT } },
     { "input_key_pressed",        SI_TYPE_BOOL,    1, { SI_TYPE_INT } },
     { "input_key_released",       SI_TYPE_BOOL,    1, { SI_TYPE_INT } },
@@ -109,20 +109,20 @@ static const SiNativeSig k_stdlib_sigs[] = {
     { "input_mouse_pos",          SI_TYPE_VEC2,    0, { SI_TYPE_VOID } },
     { "input_mouse_button",       SI_TYPE_BOOL,    1, { SI_TYPE_INT } },
 
-    /* H. Câmera e Projeção */
+    /* H. Camera & Projection */
     { "camera_set_pos",           SI_TYPE_VOID,    1, { SI_TYPE_VEC3 } },
     { "camera_set_target",        SI_TYPE_VOID,    1, { SI_TYPE_VEC3 } },
     { "camera_set_fov",           SI_TYPE_VOID,    1, { SI_TYPE_FLOAT } },
     { "camera_screen_to_world_ray", SI_TYPE_VEC3,  1, { SI_TYPE_VEC2 } },
     { "camera_world_to_screen",   SI_TYPE_VEC2,    1, { SI_TYPE_VEC3 } },
 
-    /* I. Áudio */
+    /* I. Audio */
     { "audio_play_2d",            SI_TYPE_VOID,    3, { SI_TYPE_STR, SI_TYPE_FLOAT, SI_TYPE_FLOAT } },
     { "audio_play_3d",            SI_TYPE_VOID,    3, { SI_TYPE_STR, SI_TYPE_VEC3, SI_TYPE_FLOAT } },
     { "audio_play_music",         SI_TYPE_VOID,    3, { SI_TYPE_STR, SI_TYPE_FLOAT, SI_TYPE_BOOL } },
     { "audio_stop_music",         SI_TYPE_VOID,    0, { SI_TYPE_VOID } },
 
-    /* J. Gerenciamento de Cenas e Diagnóstico */
+    /* J. Scenes & Diagnostics */
     { "scene_load",               SI_TYPE_VOID,    1, { SI_TYPE_STR } },
     { "scene_get_current",        SI_TYPE_STR,     0, { SI_TYPE_VOID } },
     { "debug_log",                SI_TYPE_VOID,    1, { SI_TYPE_STR } },
@@ -130,12 +130,12 @@ static const SiNativeSig k_stdlib_sigs[] = {
     { "debug_error",              SI_TYPE_VOID,    1, { SI_TYPE_STR } },
     { "debug_draw_line",          SI_TYPE_VOID,    4, { SI_TYPE_VEC3, SI_TYPE_VEC3, SI_TYPE_COLOR, SI_TYPE_FLOAT } },
 
-    /* K. Controle de Scripts Cooperativos (SiScheduler) */
+    /* K. Cooperative Script Control (SiScheduler) */
     { "script_run",               SI_TYPE_INT,     1, { SI_TYPE_STR } },
     { "script_stop",              SI_TYPE_VOID,    1, { SI_TYPE_STR } },
     { "script_count",             SI_TYPE_INT,     0, { SI_TYPE_VOID } },
 
-    /* L. Barramento de Eventos (SiEventBus) */
+    /* L. Event Bus (SiEventBus) */
     { "event_on",                 SI_TYPE_BOOL,    2, { SI_TYPE_STR, SI_TYPE_STR } },
     { "event_off",                SI_TYPE_VOID,    1, { SI_TYPE_STR } },
     { "event_emit",               SI_TYPE_VOID,   -1, { SI_TYPE_STR } }
@@ -153,7 +153,7 @@ const SiNativeSig* si_stdlib_lookup_sig(const char* name, uint32_t name_len) {
 }
 
 /* ============================================================================
- * Helpers Internos (Matemática, Handles e Acesso ao Contexto)
+ * Internal Helpers (Math, Handles, and Context Access)
  * ============================================================================ */
 
 static inline float arg_f(const SiValue* v) {
@@ -182,7 +182,7 @@ static SiEntitySlot* resolve_entity(SiEngineContext* ctx, SiHandle h) {
     return slot;
 }
 
-/* Matemática de Vetores e Quatérnios */
+/* Vector and Quaternion Math */
 static SiVec3 v3_sub(SiVec3 a, SiVec3 b) {
     SiVec3 r = { a.x - b.x, a.y - b.y, a.z - b.z };
     return r;
@@ -301,7 +301,7 @@ static SiQuat q_look_rotation(SiVec3 forward, SiVec3 up) {
     }
     SiVec3 u = v3_cross(f, r);
 
-    /* Converte matriz ortonormal [r, u, f] em quatérnio */
+    /* Convert orthonormal basis matrix [r, u, f] to quaternion */
     float trace = r.x + u.y + f.z;
     SiQuat q;
     if (trace > 0.0f) {
@@ -359,7 +359,7 @@ SiVec3 si_engine_get_world_pos(SiEngineContext* ctx, SiHandle handle) {
 }
 
 /* ============================================================================
- * Ciclo de Vida do SiEngineContext (Zero malloc)
+ * SiEngineContext Lifecycle (Zero malloc)
  * ============================================================================ */
 
 void si_engine_init(SiEngineContext* ctx) {
@@ -387,7 +387,7 @@ void si_engine_update(SiEngineContext* ctx, float raw_delta_time) {
     ctx->delta_time = dt;
     ctx->elapsed_time += dt;
 
-    /* Avança a simulação no backend de física ativo (padrão, JoltC, ODE ou Box2D) */
+    /* Advance simulation in the active physics backend (default, JoltC, ODE, or Box2D) */
     if (ctx->physics.step) {
         ctx->physics.step(ctx, ctx->physics.user_data, dt);
     }
@@ -396,7 +396,7 @@ void si_engine_update(SiEngineContext* ctx, float raw_delta_time) {
         SiEntitySlot* e = &ctx->entities[i];
         if (!e->occupied) continue;
 
-        /* Destruição agendada com delay */
+        /* Delayed scheduled destruction */
         if (e->pending_destroy) {
             e->destroy_timer -= dt;
             if (e->destroy_timer <= 0.0f) {
@@ -413,7 +413,7 @@ void si_engine_update(SiEngineContext* ctx, float raw_delta_time) {
         }
     }
 
-    /* Atualiza timers das linhas de debug visual 3D */
+    /* Update 3D visual debug line timers */
     for (int i = 0; i < ctx->debug_line_count; ) {
         ctx->debug_lines[i].time_left -= dt;
         if (ctx->debug_lines[i].time_left <= 0.0f) {
@@ -455,7 +455,7 @@ SiHandle si_engine_create_entity(SiEngineContext* ctx, const char* name,
 }
 
 /* ============================================================================
- * A. Tipos Matemáticos e Estruturais (vec2, vec3, quat, color)
+ * A. Math & Structural Types (vec2, vec3, quat, color)
  * ============================================================================ */
 
 static SiValue nat_vec2(SiVM* vm, int argc, SiValue* argv) {
@@ -645,7 +645,7 @@ static SiValue nat_color_lerp(SiVM* vm, int argc, SiValue* argv) {
 }
 
 /* ============================================================================
- * B. Matemática Utilitária (math_*)
+ * B. Math Utilities (math_*)
  * ============================================================================ */
 
 static SiValue nat_math_clamp(SiVM* vm, int argc, SiValue* argv) {
@@ -715,7 +715,7 @@ static SiValue nat_math_random_range(SiVM* vm, int argc, SiValue* argv) {
 }
 
 /* ============================================================================
- * C. Tempo (time_*)
+ * C. Time (time_*)
  * ============================================================================ */
 
 static SiValue nat_time_delta(SiVM* vm, int argc, SiValue* argv) {
@@ -741,7 +741,7 @@ static SiValue nat_time_scale(SiVM* vm, int argc, SiValue* argv) {
 }
 
 /* ============================================================================
- * D. Entidades e Ciclo de Vida (entity_*)
+ * D. Entities & Lifecycle (entity_*)
  * ============================================================================ */
 
 static SiValue nat_entity_spawn(SiVM* vm, int argc, SiValue* argv) {
@@ -823,7 +823,7 @@ static SiValue nat_entity_has_tag(SiVM* vm, int argc, SiValue* argv) {
 }
 
 /* ============================================================================
- * E. Transformação Espacial e Hierarquia (transform_*)
+ * E. Spatial Transform & Hierarchy (transform_*)
  * ============================================================================ */
 
 static SiValue nat_transform_get_pos(SiVM* vm, int argc, SiValue* argv) {
@@ -925,7 +925,7 @@ static SiValue nat_transform_set_parent(SiVM* vm, int argc, SiValue* argv) {
 }
 
 /* ============================================================================
- * F. Física, Colisão e Raycasting (Despacho via SiPhysicsBackend plugável)
+ * F. Physics, Collision & Raycasting (Dispatched via pluggable SiPhysicsBackend)
  * ============================================================================ */
 
 static SiValue nat_physics_add_force(SiVM* vm, int argc, SiValue* argv) {
@@ -1003,7 +1003,7 @@ static SiValue nat_physics_overlap_sphere(SiVM* vm, int argc, SiValue* argv) {
 }
 
 /* ============================================================================
- * G. Entrada de Controles (input_*)
+ * G. Input (input_*)
  * ============================================================================ */
 
 static SiValue nat_input_key_down(SiVM* vm, int argc, SiValue* argv) {
@@ -1056,7 +1056,7 @@ static SiValue nat_input_mouse_button(SiVM* vm, int argc, SiValue* argv) {
 }
 
 /* ============================================================================
- * H. Câmera e Projeção (camera_*)
+ * H. Camera & Projection (camera_*)
  * ============================================================================ */
 
 static SiValue nat_camera_set_pos(SiVM* vm, int argc, SiValue* argv) {
@@ -1135,7 +1135,7 @@ static SiValue nat_camera_world_to_screen(SiVM* vm, int argc, SiValue* argv) {
 }
 
 /* ============================================================================
- * I. Áudio (audio_*)
+ * I. Audio (audio_*)
  * ============================================================================ */
 
 static SiValue nat_audio_play_2d(SiVM* vm, int argc, SiValue* argv) {
@@ -1175,7 +1175,7 @@ static SiValue nat_audio_stop_music(SiVM* vm, int argc, SiValue* argv) {
 }
 
 /* ============================================================================
- * J. Gerenciamento de Cenas e Diagnóstico (scene_* / debug_*)
+ * J. Scenes & Diagnostics (scene_* / debug_*)
  * ============================================================================ */
 
 static SiValue nat_scene_load(SiVM* vm, int argc, SiValue* argv) {
@@ -1237,14 +1237,14 @@ static SiValue nat_debug_draw_line(SiVM* vm, int argc, SiValue* argv) {
 }
 
 /* ============================================================================
- * Registro em Massa na VM (via si_register_native)
+ * Bulk Registration in the VM (via si_register_native)
  * ============================================================================ */
 
 bool si_stdlib_register_all(SiVM* vm) {
     if (!vm) return false;
     bool ok = true;
 
-    /* A. Tipos Matemáticos e Estruturais */
+    /* A. Math & Structural Types */
     ok &= si_register_native(vm, "vec2",                  nat_vec2);
     ok &= si_register_native(vm, "vec2_add",              nat_vec2_add);
     ok &= si_register_native(vm, "vec2_sub",              nat_vec2_sub);
@@ -1274,7 +1274,7 @@ bool si_stdlib_register_all(SiVM* vm) {
     ok &= si_register_native(vm, "color",                 nat_color);
     ok &= si_register_native(vm, "color_lerp",            nat_color_lerp);
 
-    /* B. Matemática Utilitária */
+    /* B. Math Utilities */
     ok &= si_register_native(vm, "math_clamp",            nat_math_clamp);
     ok &= si_register_native(vm, "math_lerp",             nat_math_lerp);
     ok &= si_register_native(vm, "math_sin",              nat_math_sin);
@@ -1286,12 +1286,12 @@ bool si_stdlib_register_all(SiVM* vm) {
     ok &= si_register_native(vm, "math_max",              nat_math_max);
     ok &= si_register_native(vm, "math_random_range",     nat_math_random_range);
 
-    /* C. Tempo */
+    /* C. Time */
     ok &= si_register_native(vm, "time_delta",            nat_time_delta);
     ok &= si_register_native(vm, "time_elapsed",          nat_time_elapsed);
     ok &= si_register_native(vm, "time_scale",            nat_time_scale);
 
-    /* D. Entidades e Ciclo de Vida */
+    /* D. Entities & Lifecycle */
     ok &= si_register_native(vm, "entity_spawn",          nat_entity_spawn);
     ok &= si_register_native(vm, "entity_destroy",        nat_entity_destroy);
     ok &= si_register_native(vm, "entity_find",           nat_entity_find);
@@ -1301,7 +1301,7 @@ bool si_stdlib_register_all(SiVM* vm) {
     ok &= si_register_native(vm, "entity_get_tag",        nat_entity_get_tag);
     ok &= si_register_native(vm, "entity_has_tag",        nat_entity_has_tag);
 
-    /* E. Transformação Espacial e Hierarquia */
+    /* E. Spatial Transform & Hierarchy */
     ok &= si_register_native(vm, "transform_get_pos",     nat_transform_get_pos);
     ok &= si_register_native(vm, "transform_set_pos",     nat_transform_set_pos);
     ok &= si_register_native(vm, "transform_get_rot",     nat_transform_get_rot);
@@ -1315,7 +1315,7 @@ bool si_stdlib_register_all(SiVM* vm) {
     ok &= si_register_native(vm, "transform_get_right",   nat_transform_get_right);
     ok &= si_register_native(vm, "transform_set_parent",  nat_transform_set_parent);
 
-    /* F. Física, Colisão e Raycasting */
+    /* F. Physics, Collision & Raycasting */
     ok &= si_register_native(vm, "physics_add_force",       nat_physics_add_force);
     ok &= si_register_native(vm, "physics_set_velocity",    nat_physics_set_velocity);
     ok &= si_register_native(vm, "physics_get_velocity",    nat_physics_get_velocity);
@@ -1324,7 +1324,7 @@ bool si_stdlib_register_all(SiVM* vm) {
     ok &= si_register_native(vm, "physics_raycast_point",   nat_physics_raycast_point);
     ok &= si_register_native(vm, "physics_overlap_sphere",  nat_physics_overlap_sphere);
 
-    /* G. Entrada de Controles */
+    /* G. Input */
     ok &= si_register_native(vm, "input_key_down",        nat_input_key_down);
     ok &= si_register_native(vm, "input_key_pressed",     nat_input_key_pressed);
     ok &= si_register_native(vm, "input_key_released",    nat_input_key_released);
@@ -1332,20 +1332,20 @@ bool si_stdlib_register_all(SiVM* vm) {
     ok &= si_register_native(vm, "input_mouse_pos",       nat_input_mouse_pos);
     ok &= si_register_native(vm, "input_mouse_button",    nat_input_mouse_button);
 
-    /* H. Câmera e Projeção */
+    /* H. Camera & Projection */
     ok &= si_register_native(vm, "camera_set_pos",              nat_camera_set_pos);
     ok &= si_register_native(vm, "camera_set_target",           nat_camera_set_target);
     ok &= si_register_native(vm, "camera_set_fov",              nat_camera_set_fov);
     ok &= si_register_native(vm, "camera_screen_to_world_ray",  nat_camera_screen_to_world_ray);
     ok &= si_register_native(vm, "camera_world_to_screen",      nat_camera_world_to_screen);
 
-    /* I. Áudio */
+    /* I. Audio */
     ok &= si_register_native(vm, "audio_play_2d",         nat_audio_play_2d);
     ok &= si_register_native(vm, "audio_play_3d",         nat_audio_play_3d);
     ok &= si_register_native(vm, "audio_play_music",      nat_audio_play_music);
     ok &= si_register_native(vm, "audio_stop_music",      nat_audio_stop_music);
 
-    /* J. Gerenciamento de Cenas e Diagnóstico */
+    /* J. Scenes & Diagnostics */
     ok &= si_register_native(vm, "scene_load",            nat_scene_load);
     ok &= si_register_native(vm, "scene_get_current",     nat_scene_get_current);
     ok &= si_register_native(vm, "debug_log",             nat_debug_log);
