@@ -20,7 +20,7 @@ jobs:
           gcc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 -Iinclude \
             src/main.c src/si_lexer.c src/si_compiler.c src/si_vm.c \
             src/si_stdlib.c src/si_physics_default.c src/si_scheduler.c \
-            src/si_events.c src/si_disasm.c src/si_package.c \
+            src/si_events.c src/si_disasm.c src/si_package.c src/si_codegen_c.c \
             -o simple -lm
 
       - name: Run example scripts & disassembler
@@ -59,7 +59,7 @@ jobs:
           gcc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 -Iinclude \
             src/main.c src/si_lexer.c src/si_compiler.c src/si_vm.c \
             src/si_stdlib.c src/si_physics_default.c src/si_scheduler.c \
-            src/si_events.c src/si_disasm.c src/si_package.c \
+            src/si_events.c src/si_disasm.c src/si_package.c src/si_codegen_c.c \
             -o simple.exe -lm
 
       - name: Run example scripts & standalone build test

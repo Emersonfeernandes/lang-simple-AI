@@ -1,4 +1,5 @@
 #include "si_vm.h"
+#include "si_simd.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -504,9 +505,8 @@ SiVMState si_vm_step(SiVM* vm, float delta_time) {
 
                     if (!vm_push(vm, si_val_str(dest))) return SI_VM_ERROR;
                 } else if (a.type == SI_TYPE_VEC3 && b.type == SI_TYPE_VEC3) {
-                    if (!vm_push(vm, si_val_vec3(a.as.v3.x + b.as.v3.x,
-                                                 a.as.v3.y + b.as.v3.y,
-                                                 a.as.v3.z + b.as.v3.z))) return SI_VM_ERROR;
+                    SiVec3 r = si_simd_vec3_add(a.as.v3, b.as.v3);
+                    if (!vm_push(vm, si_val_vec3(r.x, r.y, r.z))) return SI_VM_ERROR;
                 } else if (a.type == SI_TYPE_VEC2 && b.type == SI_TYPE_VEC2) {
                     if (!vm_push(vm, si_val_vec2(a.as.v2.x + b.as.v2.x,
                                                  a.as.v2.y + b.as.v2.y))) return SI_VM_ERROR;
@@ -522,9 +522,8 @@ SiVMState si_vm_step(SiVM* vm, float delta_time) {
                 SiValue b, a;
                 if (!vm_pop(vm, &b) || !vm_pop(vm, &a)) return SI_VM_ERROR;
                 if (a.type == SI_TYPE_VEC3 && b.type == SI_TYPE_VEC3) {
-                    if (!vm_push(vm, si_val_vec3(a.as.v3.x - b.as.v3.x,
-                                                 a.as.v3.y - b.as.v3.y,
-                                                 a.as.v3.z - b.as.v3.z))) return SI_VM_ERROR;
+                    SiVec3 r = si_simd_vec3_sub(a.as.v3, b.as.v3);
+                    if (!vm_push(vm, si_val_vec3(r.x, r.y, r.z))) return SI_VM_ERROR;
                 } else if (a.type == SI_TYPE_VEC2 && b.type == SI_TYPE_VEC2) {
                     if (!vm_push(vm, si_val_vec2(a.as.v2.x - b.as.v2.x,
                                                  a.as.v2.y - b.as.v2.y))) return SI_VM_ERROR;

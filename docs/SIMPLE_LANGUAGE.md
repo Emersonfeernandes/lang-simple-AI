@@ -20,7 +20,7 @@
 9. [Standard Library — All 94 Built-in Functions](#9-standard-library--all-94-built-in-functions)
 10. [Event Bus](#10-event-bus)
 11. [Multi-Script Execution (Scheduler)](#11-multi-script-execution-scheduler)
-12. [Tools: CLI, Packager, Disassembler, and 3D Engine](#12-tools-cli-packager-disassembler-and-3d-engine)
+12. [Tools: CLI, Packager, AOT C11 Transpiler, Disassembler, and 3D Engine](#12-tools-cli-packager-aot-c11-transpiler-disassembler-and-3d-engine)
 13. [Error Messages](#13-error-messages)
 14. [VM Limits](#14-vm-limits)
 15. [Embedding Simple in C](#15-embedding-simple-in-c)
@@ -568,21 +568,26 @@ int active = script_count()
 
 ---
 
-## 12. Tools: CLI, Packager, Disassembler, and 3D Engine
+## 12. Tools: CLI, Packager, AOT C11 Transpiler, Disassembler, and 3D Engine
 
-### `simple` — compile, inspect, package, and run
+### `simple` — compile, inspect, transpile, package, and run
 
 ```cmd
 simple <file.si> [output.sic] [--disasm]
-simple build <file.si> [-o output.exe] [--console]
+simple --emit-c <file.si> [-o output.c]
+simple build <file.si> [-o output.exe] [--console] [--aot]
 simple --disasm <file.sic>
 ```
 
-- **`simple <file.si>`**: compiles `file.si` → `file.sic`, reloads it from disk, and runs a 60 FPS headless simulation (`dt = 0.016`).
-- **`simple build <file.si>`**: compiles and bundles the script into a **standalone double-click `.exe`** (uses the 3D Raylib runtime `motor_si.exe` by default; pass `--console` for a console executable that waits for `ENTER` before closing).
+- **`simple <file.si>`**: compiles `file.si` → `file.sic`, reloads it from disk, and runs a 60 FPS headless simulation (`dt = 0.016`) using the SIMD-accelerated VM.
+- **`simple --emit-c <file.si> [-o output.c]`**: transpiles the `.si` script (including all resolved `use` imports, `struct`s, `fn`s, arrays, and `wait()` coroutines) into a standalone, zero-`malloc` **C11** source file using a `switch (ctx->state_pc)` stackless coroutine state machine and direct `goto` loops.
+- **`simple build <file.si>`**: compiles and bundles the script into a **standalone double-click `.exe`**:
+  - Default mode: bundles with `motor_si.exe` (3D Raylib window).
+  - `--console`: bundles with `simple.exe` (console window that waits for `ENTER` before closing).
+  - `--aot`: transpiles `.si` → C11 and compiles natively via `gcc -std=c11 -O3 -march=native` for near-native C/SIMD performance (inlining `vec3*`, `math_*`, `time_*`, and `wait()`).
 - **`--disasm` / `-d`**: prints constants, natives, structs, functions, and human-readable bytecode.
 
-Packaging examples (`simple build`):
+Packaging & AOT examples (`simple build` / `--emit-c`):
 
 ```cmd
 :: Generates missao.exe (opens the 3D Raylib window on double-click!)
@@ -593,7 +598,23 @@ simple build examples\teste.si --console
 
 :: Choose a custom output path:
 simple build examples\missao.si -o my_game.exe
+
+:: Transpile .si to pure C11 source code:
+simple --emit-c benchmarks\particles.si -o particles.c
+
+:: Compile .si ahead-of-time (AOT) into a native -O3 -march=native executable:
+simple build --aot benchmarks\particles.si -o particles_aot.exe
 ```
+
+### SIMD Acceleration (Phase 1)
+
+`SiVec2`, `SiVec3`, `SiQuat`, and `SiColor` are 16-byte aligned (`alignas(16)`) in `include/si_common.h`, enabling aligned 128-bit SIMD vector/quaternion/color math in both the bytecode VM and AOT-generated C11 code via `include/si_simd.h`:
+
+- **x86 / x64**: `<immintrin.h>` (SSE / SSE2 / SSE4.1 `_mm_dp_ps`).
+- **ARM64**: `<arm_neon.h>` (NEON).
+- **Fallback**: portable pure C11 scalar implementation.
+
+Benchmark script: [`benchmarks/particles.si`](../benchmarks/particles.si) (updates 64 `vec3` particle positions and velocities over 100 frames with `wait(0.0)` to compare VM+SIMD vs. AOT C11).
 
 Sample disassembler output:
 
@@ -659,15 +680,17 @@ All structures are pre-allocated — nothing grows at runtime.
 ```text
 include/                         src/
   si_common.h     Value, OpCode    si_lexer.c            Lexer
-  si_lexer.h                       si_compiler.c         Parser + codegen + .sic
-  si_compiler.h                    si_vm.c               Stack VM dispatch loop
-  si_vm.h                          si_stdlib.c           94 Natives + EngineContext
-  si_stdlib.h                      si_physics_default.c  Default pure-C physics
-  si_physics.h    Physics vtable   si_scheduler.c        Multi-script + cache
-  si_scheduler.h                   si_events.c           Event Bus
-  si_events.h                      si_disasm.c           Bytecode disassembler
-  si_disasm.h                      si_package.c          Standalone .exe packager
+  si_simd.h       128-bit SIMD     si_compiler.c         Parser + codegen + .sic + use
+  si_lexer.h                       si_vm.c               Stack VM dispatch loop (SIMD)
+  si_compiler.h                    si_stdlib.c           94 Natives + EngineContext
+  si_vm.h                          si_physics_default.c  Default pure-C physics
+  si_stdlib.h                      si_scheduler.c        Multi-script + cache
+  si_physics.h    Physics vtable   si_events.c           Event Bus
+  si_scheduler.h                   si_disasm.c           Bytecode disassembler
+  si_events.h                      si_package.c          Standalone .exe packager
+  si_disasm.h                      si_codegen_c.c        AOT C11 transpiler
   si_package.h                     main.c / motor_raylib.c  Executables
+  si_codegen_c.h
 ```
 
 ### Minimal VM Integration

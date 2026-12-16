@@ -6,8 +6,11 @@
 #include "si_events.h"
 #include "si_disasm.h"
 #include "si_package.h"
+#include "si_codegen_c.h"
+#include "si_simd.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static bool has_extension(const char* path, const char* ext) {
@@ -132,10 +135,13 @@ static int handle_build_command(int argc, char** argv) {
     const char* input_path = NULL;
     const char* custom_out = NULL;
     bool console_mode = false;
+    bool aot_mode = false;
 
     for (int i = 2; i < argc; i++) {
         if (strcmp(argv[i], "--console") == 0 || strcmp(argv[i], "-c") == 0) {
             console_mode = true;
+        } else if (strcmp(argv[i], "--aot") == 0) {
+            aot_mode = true;
         } else if ((strcmp(argv[i], "-o") == 0 || strcmp(argv[i], "--out") == 0) && i + 1 < argc) {
             custom_out = argv[++i];
         } else if (!input_path) {
@@ -146,7 +152,7 @@ static int handle_build_command(int argc, char** argv) {
     }
 
     if (!input_path) {
-        fprintf(stderr, "Uso: simple build <arquivo.si> [-o saida.exe] [--console]\n");
+        fprintf(stderr, "Uso: simple build <arquivo.si> [-o saida.exe] [--console] [--aot]\n");
         return 1;
     }
 
@@ -155,6 +161,35 @@ static int handle_build_command(int argc, char** argv) {
         snprintf(out_exe, sizeof(out_exe), "%s", custom_out);
     } else {
         make_exe_name_from_source(input_path, out_exe, sizeof(out_exe));
+    }
+
+    /* AOT native C11 build: transpile .si -> C11 and compile via GCC -O3 -march=native */
+    if (aot_mode) {
+        printf("[AOT] Compilando '%s' para C11 (SIMD: %s)...\n", input_path, si_simd_backend_name());
+        SiChunk aot_chunk;
+        if (!si_compile_file(input_path, &aot_chunk)) {
+            fprintf(stderr, "[AOT] Falha na compilacao.\n");
+            return 1;
+        }
+
+        char temp_c[540];
+        snprintf(temp_c, sizeof(temp_c), "%s.aot.c", out_exe);
+        bool emitted = si_codegen_emit_c(&aot_chunk, temp_c, input_path, true);
+        si_chunk_free(&aot_chunk);
+        if (!emitted) return 1;
+
+        char cmd[1536];
+        snprintf(cmd, sizeof(cmd),
+                 "gcc -std=c11 -O3 -march=native -Iinclude \"%s\" src/si_vm.c src/si_stdlib.c src/si_physics_default.c -o \"%s\" -lm",
+                 temp_c, out_exe);
+        int rc = system(cmd);
+        remove(temp_c);
+        if (rc != 0) {
+            fprintf(stderr, "[AOT] Falha ao compilar codigo C11 gerado com GCC (code %d).\n", rc);
+            return 1;
+        }
+        printf("[AOT] Binario nativo gerado com sucesso: '%s' (-O3 -march=native)\n", out_exe);
+        return 0;
     }
 
     /* 1. Compile the .si (or load it if it is already a .sic) into a temporary file */
@@ -235,10 +270,15 @@ int main(int argc, char** argv) {
     const char* input_path = NULL;
     const char* custom_out = NULL;
     bool disasm_mode = false;
+    bool emit_c_mode = false;
 
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--disasm") == 0 || strcmp(argv[i], "-d") == 0) {
             disasm_mode = true;
+        } else if (strcmp(argv[i], "--emit-c") == 0) {
+            emit_c_mode = true;
+        } else if ((strcmp(argv[i], "-o") == 0 || strcmp(argv[i], "--out") == 0) && i + 1 < argc) {
+            custom_out = argv[++i];
         } else if (!input_path) {
             input_path = argv[i];
         } else if (!custom_out) {
@@ -249,9 +289,36 @@ int main(int argc, char** argv) {
     if (!input_path) {
         fprintf(stderr, "Uso:\n");
         fprintf(stderr, "  simple <arquivo.si> [saida.sic] [--disasm]\n");
-        fprintf(stderr, "  simple build <arquivo.si> [-o saida.exe] [--console]\n");
+        fprintf(stderr, "  simple --emit-c <arquivo.si> [-o saida.c]\n");
+        fprintf(stderr, "  simple build <arquivo.si> [-o saida.exe] [--console] [--aot]\n");
         fprintf(stderr, "  simple --disasm <arquivo.sic>\n");
         return 1;
+    }
+
+    /* Mode 1.5: Transpile .si directly to C11 source file */
+    if (emit_c_mode) {
+        SiChunk chunk;
+        if (!si_compile_file(input_path, &chunk)) {
+            return 1;
+        }
+        char out_c[512];
+        if (custom_out) {
+            snprintf(out_c, sizeof(out_c), "%s", custom_out);
+        } else {
+            const char* base = input_path;
+            for (const char* p = input_path; *p; p++) {
+                if (*p == '/' || *p == '\\') base = p + 1;
+            }
+            size_t len = strlen(base);
+            if (len >= 3 && strcmp(base + len - 3, ".si") == 0) len -= 3;
+            snprintf(out_c, sizeof(out_c), "%.*s.c", (int)len, base);
+        }
+        bool ok = si_codegen_emit_c(&chunk, out_c, input_path, true);
+        si_chunk_free(&chunk);
+        if (ok) {
+            printf("[AOT] Codigo C11 gerado em '%s' (SIMD: %s)\n", out_c, si_simd_backend_name());
+        }
+        return ok ? 0 : 1;
     }
 
     /* Mode 2: Direct inspection of a .sic binary */

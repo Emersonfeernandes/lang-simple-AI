@@ -1,0 +1,25 @@
+# SIMD & AOT Benchmark: 64 particles updated over 100 frames with vec3 physics
+vec3 pos[64]
+vec3 vel[64]
+vec3 gravity = vec3(0.0, -9.81, 0.0)
+
+for int i = 0, i < 64, i++ {
+    pos[i] = vec3(i * 0.5, 10.0, i * 0.25)
+    vel[i] = vec3(0.1, 2.0, -0.1)
+}
+
+float dt = 0.016
+
+for int frame = 0, frame < 100, frame++ {
+    for int i = 0, i < 64, i++ {
+        vel[i] = vec3_add(vel[i], vec3_scale(gravity, dt))
+        pos[i] = vec3_add(pos[i], vec3_scale(vel[i], dt))
+    }
+    wait(0.0)
+}
+
+print("=== Simple (.si) SIMD / AOT Particle Benchmark ===")
+print("Simulated 64 particles x 100 frames (dt = 0.016s)")
+print("Particle 0 final pos:", pos[0])
+print("Particle 63 final pos:", pos[63])
+print("Benchmark finished!")

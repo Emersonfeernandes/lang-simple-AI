@@ -1,4 +1,5 @@
 #include "si_stdlib.h"
+#include "si_simd.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -182,58 +183,14 @@ static SiEntitySlot* resolve_entity(SiEngineContext* ctx, SiHandle h) {
     return slot;
 }
 
-/* Vector and Quaternion Math */
-static SiVec3 v3_sub(SiVec3 a, SiVec3 b) {
-    SiVec3 r = { a.x - b.x, a.y - b.y, a.z - b.z };
-    return r;
-}
-
-static float v3_dot(SiVec3 a, SiVec3 b) {
-    return a.x * b.x + a.y * b.y + a.z * b.z;
-}
-
-static SiVec3 v3_cross(SiVec3 a, SiVec3 b) {
-    SiVec3 r = {
-        a.y * b.z - a.z * b.y,
-        a.z * b.x - a.x * b.z,
-        a.x * b.y - a.y * b.x
-    };
-    return r;
-}
-
-static float v3_len(SiVec3 v) {
-    return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
-}
-
-static SiVec3 v3_norm(SiVec3 v) {
-    float len = v3_len(v);
-    if (len < 1e-6f) {
-        SiVec3 z = { 0.0f, 0.0f, 0.0f };
-        return z;
-    }
-    SiVec3 r = { v.x / len, v.y / len, v.z / len };
-    return r;
-}
-
-static SiQuat q_norm(SiQuat q) {
-    float len = sqrtf(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
-    if (len < 1e-6f) {
-        SiQuat id = { 0.0f, 0.0f, 0.0f, 1.0f };
-        return id;
-    }
-    SiQuat r = { q.x / len, q.y / len, q.z / len, q.w / len };
-    return r;
-}
-
-static SiQuat q_mul(SiQuat a, SiQuat b) {
-    SiQuat r = {
-        a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
-        a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-        a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
-        a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z
-    };
-    return r;
-}
+/* Vector and Quaternion Math (backed by portable 128-bit SIMD in si_simd.h) */
+static inline SiVec3 v3_sub(SiVec3 a, SiVec3 b)   { return si_simd_vec3_sub(a, b); }
+static inline float  v3_dot(SiVec3 a, SiVec3 b)   { return si_simd_vec3_dot(a, b); }
+static inline SiVec3 v3_cross(SiVec3 a, SiVec3 b) { return si_simd_vec3_cross(a, b); }
+static inline float  v3_len(SiVec3 v)             { return si_simd_vec3_length(v); }
+static inline SiVec3 v3_norm(SiVec3 v)            { return si_simd_vec3_normalize(v); }
+static inline SiQuat q_norm(SiQuat q)             { return si_simd_quat_norm(q); }
+static inline SiQuat q_mul(SiQuat a, SiQuat b)    { return si_simd_quat_mul(a, b); }
 
 static SiQuat q_from_euler_deg(float pitch_deg, float yaw_deg, float roll_deg) {
     float p = pitch_deg * DEG2RAD * 0.5f;
@@ -274,18 +231,8 @@ static SiVec3 q_to_euler_deg(SiQuat q) {
     return res;
 }
 
-static SiVec3 q_rotate_vec3(SiQuat q, SiVec3 v) {
-    SiVec3 u = { q.x, q.y, q.z };
-    float s = q.w;
-    SiVec3 t = v3_cross(u, v);
-    t.x *= 2.0f; t.y *= 2.0f; t.z *= 2.0f;
-    SiVec3 c = v3_cross(u, t);
-    SiVec3 res = {
-        v.x + s * t.x + c.x,
-        v.y + s * t.y + c.y,
-        v.z + s * t.z + c.z
-    };
-    return res;
+static inline SiVec3 q_rotate_vec3(SiQuat q, SiVec3 v) {
+    return si_simd_quat_rotate_vec3(q, v);
 }
 
 static SiQuat q_look_rotation(SiVec3 forward, SiVec3 up) {
@@ -515,59 +462,53 @@ static SiValue nat_vec3(SiVM* vm, int argc, SiValue* argv) {
 
 static SiValue nat_vec3_add(SiVM* vm, int argc, SiValue* argv) {
     (void)vm; (void)argc;
-    return si_val_vec3(argv[0].as.v3.x + argv[1].as.v3.x,
-                       argv[0].as.v3.y + argv[1].as.v3.y,
-                       argv[0].as.v3.z + argv[1].as.v3.z);
+    SiVec3 r = si_simd_vec3_add(argv[0].as.v3, argv[1].as.v3);
+    return si_val_vec3(r.x, r.y, r.z);
 }
 
 static SiValue nat_vec3_sub(SiVM* vm, int argc, SiValue* argv) {
     (void)vm; (void)argc;
-    SiVec3 r = v3_sub(argv[0].as.v3, argv[1].as.v3);
+    SiVec3 r = si_simd_vec3_sub(argv[0].as.v3, argv[1].as.v3);
     return si_val_vec3(r.x, r.y, r.z);
 }
 
 static SiValue nat_vec3_scale(SiVM* vm, int argc, SiValue* argv) {
     (void)vm; (void)argc;
-    float s = arg_f(&argv[1]);
-    return si_val_vec3(argv[0].as.v3.x * s,
-                       argv[0].as.v3.y * s,
-                       argv[0].as.v3.z * s);
+    SiVec3 r = si_simd_vec3_scale(argv[0].as.v3, arg_f(&argv[1]));
+    return si_val_vec3(r.x, r.y, r.z);
 }
 
 static SiValue nat_vec3_length(SiVM* vm, int argc, SiValue* argv) {
     (void)vm; (void)argc;
-    return si_val_float(v3_len(argv[0].as.v3));
+    return si_val_float(si_simd_vec3_length(argv[0].as.v3));
 }
 
 static SiValue nat_vec3_normalize(SiVM* vm, int argc, SiValue* argv) {
     (void)vm; (void)argc;
-    SiVec3 r = v3_norm(argv[0].as.v3);
+    SiVec3 r = si_simd_vec3_normalize(argv[0].as.v3);
     return si_val_vec3(r.x, r.y, r.z);
 }
 
 static SiValue nat_vec3_distance(SiVM* vm, int argc, SiValue* argv) {
     (void)vm; (void)argc;
-    return si_val_float(v3_len(v3_sub(argv[0].as.v3, argv[1].as.v3)));
+    return si_val_float(si_simd_vec3_distance(argv[0].as.v3, argv[1].as.v3));
 }
 
 static SiValue nat_vec3_dot(SiVM* vm, int argc, SiValue* argv) {
     (void)vm; (void)argc;
-    return si_val_float(v3_dot(argv[0].as.v3, argv[1].as.v3));
+    return si_val_float(si_simd_vec3_dot(argv[0].as.v3, argv[1].as.v3));
 }
 
 static SiValue nat_vec3_cross(SiVM* vm, int argc, SiValue* argv) {
     (void)vm; (void)argc;
-    SiVec3 r = v3_cross(argv[0].as.v3, argv[1].as.v3);
+    SiVec3 r = si_simd_vec3_cross(argv[0].as.v3, argv[1].as.v3);
     return si_val_vec3(r.x, r.y, r.z);
 }
 
 static SiValue nat_vec3_lerp(SiVM* vm, int argc, SiValue* argv) {
     (void)vm; (void)argc;
-    SiVec3 a = argv[0].as.v3, b = argv[1].as.v3;
-    float t = arg_f(&argv[2]);
-    return si_val_vec3(a.x + (b.x - a.x) * t,
-                       a.y + (b.y - a.y) * t,
-                       a.z + (b.z - a.z) * t);
+    SiVec3 r = si_simd_vec3_lerp(argv[0].as.v3, argv[1].as.v3, arg_f(&argv[2]));
+    return si_val_vec3(r.x, r.y, r.z);
 }
 
 static SiValue nat_quat(SiVM* vm, int argc, SiValue* argv) {
@@ -636,12 +577,8 @@ static SiValue nat_color(SiVM* vm, int argc, SiValue* argv) {
 
 static SiValue nat_color_lerp(SiVM* vm, int argc, SiValue* argv) {
     (void)vm; (void)argc;
-    SiColor a = argv[0].as.c, b = argv[1].as.c;
-    float t = arg_f(&argv[2]);
-    return si_val_color(a.r + (b.r - a.r) * t,
-                        a.g + (b.g - a.g) * t,
-                        a.b + (b.b - a.b) * t,
-                        a.a + (b.a - a.a) * t);
+    SiColor r = si_simd_color_lerp(argv[0].as.c, argv[1].as.c, arg_f(&argv[2]));
+    return si_val_color(r.r, r.g, r.b, r.a);
 }
 
 /* ============================================================================

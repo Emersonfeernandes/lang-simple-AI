@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stddef.h>
+#include <stdalign.h>
 
 /* ============================================================================
  * VM limits and configuration constants (static allocation / zero malloc)
@@ -36,25 +37,25 @@
  * Inline Composite Types and Generational Handles (zero malloc at runtime)
  * ============================================================================ */
 typedef struct {
-    float x;
+    alignas(16) float x;
     float y;
 } SiVec2;
 
 typedef struct {
-    float x;
+    alignas(16) float x;
     float y;
     float z;
-} SiVec3;
+} SiVec3; /* sizeof(SiVec3) == 16 due to alignas(16) for aligned 128-bit SIMD loads */
 
 typedef struct {
-    float x;
+    alignas(16) float x;
     float y;
     float z;
     float w;
 } SiQuat;
 
 typedef struct {
-    float r;
+    alignas(16) float r;
     float g;
     float b;
     float a;

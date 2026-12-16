@@ -1,5 +1,5 @@
 CC           = gcc
-CFLAGS       = -std=c11 -Wall -Wextra -Wpedantic -O2 -Iinclude
+CFLAGS       = -std=c11 -Wall -Wextra -Wpedantic -O3 -Iinclude
 LDFLAGS      = -lm
 RAYLIB_FLAGS = -lraylib -lopengl32 -lgdi32 -lwinmm -lm
 
@@ -7,9 +7,9 @@ SRC_DIR      = src
 INC_DIR      = include
 BLD_DIR      = build
 
-CORE_SRCS    = $(SRC_DIR)/si_lexer.c $(SRC_DIR)/si_compiler.c $(SRC_DIR)/si_vm.c $(SRC_DIR)/si_stdlib.c $(SRC_DIR)/si_physics_default.c $(SRC_DIR)/si_scheduler.c $(SRC_DIR)/si_events.c $(SRC_DIR)/si_disasm.c $(SRC_DIR)/si_package.c
+CORE_SRCS    = $(SRC_DIR)/si_lexer.c $(SRC_DIR)/si_compiler.c $(SRC_DIR)/si_vm.c $(SRC_DIR)/si_stdlib.c $(SRC_DIR)/si_physics_default.c $(SRC_DIR)/si_scheduler.c $(SRC_DIR)/si_events.c $(SRC_DIR)/si_disasm.c $(SRC_DIR)/si_package.c $(SRC_DIR)/si_codegen_c.c
 CORE_OBJS    = $(patsubst $(SRC_DIR)/%.c,$(BLD_DIR)/%.o,$(CORE_SRCS))
-HEADERS      = $(INC_DIR)/si_common.h $(INC_DIR)/si_lexer.h $(INC_DIR)/si_compiler.h $(INC_DIR)/si_vm.h $(INC_DIR)/si_stdlib.h $(INC_DIR)/si_physics.h $(INC_DIR)/si_scheduler.h $(INC_DIR)/si_events.h $(INC_DIR)/si_disasm.h $(INC_DIR)/si_package.h
+HEADERS      = $(INC_DIR)/si_common.h $(INC_DIR)/si_simd.h $(INC_DIR)/si_lexer.h $(INC_DIR)/si_compiler.h $(INC_DIR)/si_vm.h $(INC_DIR)/si_stdlib.h $(INC_DIR)/si_physics.h $(INC_DIR)/si_scheduler.h $(INC_DIR)/si_events.h $(INC_DIR)/si_disasm.h $(INC_DIR)/si_package.h $(INC_DIR)/si_codegen_c.h
 
 all: simple motor_si
 
