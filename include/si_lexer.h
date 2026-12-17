@@ -15,6 +15,7 @@ typedef enum {
     TOKEN_RBRACKET,         /* ] */
     TOKEN_COMMA,            /* , */
     TOKEN_DOT,              /* . */
+    TOKEN_COLON,            /* : */
     TOKEN_SEMICOLON,        /* ; (optional) */
 
     /* Arithmetic, compound assignment, and logical operators */
@@ -68,6 +69,9 @@ typedef enum {
     TOKEN_KW_FN,
     TOKEN_KW_RETURN,
     TOKEN_KW_STRUCT,
+    TOKEN_KW_CLASS,
+    TOKEN_KW_ABSTRACT,
+    TOKEN_KW_OVERRIDE,
     TOKEN_KW_USE,
     TOKEN_KW_FROM,
     TOKEN_KW_TRUE,

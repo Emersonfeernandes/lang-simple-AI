@@ -12,7 +12,7 @@
 #define SI_STACK_MAX                    512
 #define SI_FRAMES_MAX                   64
 #define SI_VARS_MAX                     256
-#define SI_FUNCTIONS_MAX                64
+#define SI_FUNCTIONS_MAX                128
 #define SI_NATIVES_MAX                  256
 #define SI_NATIVE_NAME_MAX              64
 #define SI_CONSTANTS_MAX                1024
@@ -25,13 +25,14 @@
 #define SI_MAX_ARRAY_LEN                64
 #define SI_MAX_STRUCT_DEFS              32
 #define SI_MAX_STRUCT_FIELDS            16
+#define SI_MAX_CLASS_METHODS            48
 #define SI_MAX_STRUCTS                  64
 #define SI_TEMP_STR_SLOTS               32
 #define SI_TEMP_STR_LEN                 256
 
 /* Binary .sic bytecode format header */
 #define SI_BYTECODE_MAGIC               0x4349532EU /* ".SIC" in little-endian */
-#define SI_BYTECODE_VERSION             3U
+#define SI_BYTECODE_VERSION             4U
 
 /* ============================================================================
  * Inline Composite Types and Generational Handles (zero malloc at runtime)
@@ -239,6 +240,7 @@ typedef enum {
     OP_TRUE,              /* Push boolean true                                         */
     OP_FALSE,             /* Push boolean false                                        */
     OP_POP,               /* Discard top of stack                                      */
+    OP_DUP,               /* Duplicate top stack value (used by class constructors)    */
     OP_DUP2,              /* Duplicate top 2 stack values (used by arr[i] += expr)     */
 
     OP_GET_LOCAL,         /* [u8 slot] Push stack[frame->base_sp + slot]               */
@@ -269,6 +271,7 @@ typedef enum {
     OP_LOOP,              /* [u16 offset] Backward jump (while/for loops)              */
 
     OP_CALL,              /* [u8 func_idx] [u8 arg_count] Call internal fn O(1)        */
+    OP_CALL_VIRTUAL,      /* [u8 method_slot] [u8 arg_count] Polymorphic vtable call   */
     OP_RETURN,            /* Return top of stack to previous CallFrame                 */
     OP_CALL_NATIVE,       /* [u8 native_slot] [u8 arg_count] Call C native fn O(1)     */
 
@@ -297,6 +300,14 @@ typedef struct {
     uint8_t  field_types[SI_MAX_STRUCT_FIELDS];
     int16_t  field_struct_types[SI_MAX_STRUCT_FIELDS];
     uint32_t field_count;
+
+    /* OOP metadata: single inheritance, constructor, and O(1) static vtable */
+    bool     is_abstract;                             /* true for 'abstract class' */
+    int16_t  parent_struct;                           /* -1 if no base class */
+    int16_t  init_func_idx;                           /* -1 if no fn init()  */
+    char     method_names[SI_MAX_CLASS_METHODS][32];
+    int16_t  vtable[SI_MAX_CLASS_METHODS];            /* slot -> func_idx    */
+    uint32_t method_count;
 } SiStructDef;
 
 /* ============================================================================

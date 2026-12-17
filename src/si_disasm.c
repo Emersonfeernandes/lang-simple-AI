@@ -46,6 +46,7 @@ static uint32_t disassemble_instruction(const SiChunk* chunk, uint32_t offset) {
         case OP_TRUE:   printf("OP_TRUE\n");  return offset + 1;
         case OP_FALSE:  printf("OP_FALSE\n"); return offset + 1;
         case OP_POP:    printf("OP_POP\n");   return offset + 1;
+        case OP_DUP:    printf("OP_DUP\n");   return offset + 1;
         case OP_DUP2:   printf("OP_DUP2\n");  return offset + 1;
 
         case OP_GET_LOCAL:
@@ -115,6 +116,12 @@ static uint32_t disassemble_instruction(const SiChunk* chunk, uint32_t offset) {
             const char* fn_name = (fn_idx < chunk->function_count)
                                   ? chunk->functions[fn_idx].name : "<desconhecida>";
             printf("%-20s fn[%u] '%s' (argc=%u)\n", "OP_CALL", fn_idx, fn_name, argc);
+            return offset + 3;
+        }
+        case OP_CALL_VIRTUAL: {
+            uint8_t mslot = chunk->code[offset + 1];
+            uint8_t argc  = chunk->code[offset + 2];
+            printf("%-20s vtable[%u] (argc=%u)\n", "OP_CALL_VIRTUAL", mslot, argc);
             return offset + 3;
         }
         case OP_RETURN:

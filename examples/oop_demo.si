@@ -1,0 +1,79 @@
+# OOP Level 3 Demo in Simple (.si): class, inheritance, constructors, self,
+# polymorphic override (O(1) static vtable), and wait() inside methods!
+
+class Entidade {
+    str nome
+    float vida
+
+    fn init(str n, float v) {
+        self.nome = n
+        self.vida = v
+    }
+
+    fn falar() {
+        print("[Entidade]", self.nome, "| vida:", self.vida)
+    }
+
+    fn receber_dano(float dano) {
+        self.vida -= dano
+        if self.vida < 0.0 {
+            self.vida = 0.0
+        }
+    }
+
+    fn esta_vivo() -> bool {
+        return self.vida > 0.0
+    }
+
+    fn patrulhar(int passos) {
+        for int i = 0, i < passos, i++ {
+            print(self.nome, "patrulhando passo", i + 1)
+            wait(0.05)
+        }
+    }
+}
+
+class Boss : Entidade {
+    float armadura
+
+    fn init(str n, float v, float arm) {
+        self.nome = n
+        self.vida = v
+        self.armadura = arm
+    }
+
+    override fn falar() {
+        print("[BOSS]", self.nome, "| vida:", self.vida, "| armadura:", self.armadura)
+    }
+
+    override fn receber_dano(float dano) {
+        float real = dano - self.armadura
+        if real < 1.0 {
+            real = 1.0
+        }
+        self.vida -= real
+        if self.vida < 0.0 {
+            self.vida = 0.0
+        }
+    }
+}
+
+# Polymorphic array of base class holding both Entidade and Boss instances
+Entidade grupo[2]
+grupo[0] = Entidade("Soldado", 100.0)
+grupo[1] = Boss("Dragao", 500.0, 20.0)
+
+print("--- Apresentacao Polimorfica (vtable O(1)) ---")
+for int i = 0, i < 2, i++ {
+    grupo[i].falar()
+}
+
+print("--- Aplicando 30 de dano em todos ---")
+for int i = 0, i < 2, i++ {
+    grupo[i].receber_dano(30.0)
+    print(grupo[i].nome, "vida restante:", grupo[i].vida, "| vivo:", grupo[i].esta_vivo())
+}
+
+print("--- Corrotina wait() dentro de metodo ---")
+grupo[1].patrulhar(2)
+print("OOP Level 3 finalizado com sucesso!")

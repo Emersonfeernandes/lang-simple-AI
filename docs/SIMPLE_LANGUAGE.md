@@ -838,4 +838,113 @@ while entity_is_valid(s.ent) {
 }
 ```
 
-*Simple v0.2 — compiler & VM source in `src/`, example scripts in `examples/`.*
+---
+
+## Unified Zero-Dependency Engine Architecture
+
+Simple now ships as a **single unified executable (`simple.exe`)** — **100% Raylib-free** with zero external libraries required to build or run:
+
+- **Modular self-contained `engine/`** connected to the VM via the `SiGfxBackend` vtable (`include/si_gfx_backend.h`), preserving **zero `malloc` in the game loop** and static generational-handle pools:
+  - `engine/core/`: native Win32 window, OpenGL context, high-resolution timer (`QueryPerformanceCounter`), and embedded runner (`si_engine_run_window`).
+  - `engine/input/`: keyboard, mouse, scroll wheel, and dynamic **XInput** gamepad support.
+  - `engine/graphics/`: built-in OpenGL extension loader (`si_gl_loader.c` + `include/third_party/SDL_opengl_glext.h` via `wglGetProcAddress`), 3D perspective/lit renderer + HUD, and **GLSL Shaders** (`si_shader.c`, static 32-shader pool).
+  - `engine/resources/`: `stb_image.h` (PNG/JPG/BMP/TGA → OpenGL textures) and `cgltf.h` (`.glb`/`.gltf` uploaded to **GPU VBOs/EBOs** + keyframe animations).
+  - `engine/2d/` & `engine/3d/`: orthographic sprites, rectangles, circles, and indexed VBO 3D meshes.
+  - `engine/audio/`: real 2D sound, 3D spatialized sound (distance attenuation + stereo pan), and music streaming via `miniaudio.h`.
+
+### Unified `simple.exe` CLI
+
+```bash
+# Headless console mode (instant, no window opened)
+simple examples\oop_demo.si
+simple examples\gamemain_demo.si
+
+# Interactive 2D/3D OpenGL + Audio + Shader window mode
+simple play examples\missao.si
+simple --window examples\missao.si
+
+# Package standalone double-click executable (bundles simple.exe itself)
+simple build examples\missao.si                 # launches in 2D/3D Window mode
+simple build examples\teste.si --console        # launches in Console mode
+simple build --aot benchmarks\particles.si      # native C11 AOT build (-O3 -march=native)
+```
+
+---
+
+## New Built-in Natives (Engine, Shaders, Procedural Math & Components)
+
+### Window & Extended Input
+- `window_set_size(int w, int h)` / `window_set_title(str title)`
+- `input_mouse_wheel() -> float`
+- `input_gamepad_available(int pad) -> bool`
+- `input_gamepad_button_pressed(int pad, int btn) -> bool`
+- `input_gamepad_axis(int pad, int axis) -> float`
+
+### Procedural Noise & Deterministic PRNG (`stb_perlin.h` + `rprand.h`)
+- `math_random_seed(int seed)` — sets the deterministic Xoshiro128** seed used by `math_random_range`.
+- `math_perlin(float x, float y, float z) -> float` — 3D Perlin noise for procedural terrain and effects.
+
+### Images, Textures, 2D & 3D Models (Generational Handles)
+- `image_load(str path) -> int` / `image_unload(int handle)`
+- `texture_load(str path) -> int` / `texture_from_image(int img) -> int` / `texture_unload(int handle)`
+- `draw_texture(int tex, float x, float y, color tint)`
+- `draw_texture_ex(int tex, vec2 pos, float rot, float scale, color tint)`
+- `draw_rect(float x, float y, float w, float h, color col)`
+- `draw_circle(float x, float y, float radius, color col)`
+- `model_load(str path) -> int` / `model_unload(int handle)`
+- `model_draw(int mdl, vec3 pos, float scale, color tint)`
+- `model_draw_ex(int mdl, vec3 pos, vec3 axis, float angle, vec3 scale, color tint)`
+- `anim_load(str path) -> int` / `anim_unload(int handle)` / `anim_update(int mdl, int anim, int idx, int frame)` / `anim_is_valid(int mdl, int anim, int idx) -> bool`
+
+### GLSL Shaders
+- `shader_load(str vert_path, str frag_path) -> int` *(passing `""` for `vert_path` uses the built-in default vertex shader)*
+- `shader_unload(int handle)`
+- `shader_begin(int handle)` / `shader_end()`
+- `shader_set_float(int handle, str uniform, float val)`
+- `shader_set_vec3(int handle, str uniform, vec3 val)`
+
+### Entity Components & Tag Queries
+- `entity_find_with_tag(str tag) -> entity`
+- `entity_count_with_tag(str tag) -> int`
+- `entity_add_component(entity target, str comp_name) -> int`
+- `entity_get_component(entity target, str comp_name) -> int`
+
+---
+
+## Object-Oriented Programming (Level-3 OOP — `.sic` v4)
+
+Simple supports **full zero-`malloc` OOP with O(1) polymorphic dispatch** via a static vtable (`OP_CALL_VIRTUAL`):
+
+- `class Name { ... }` and `abstract class Base { ... }` (abstract classes **cannot be instantiated directly** — enforced at compile time).
+- **Single inheritance**: `class Boss : Entidade { ... }` (parent fields keep identical O(1) memory offsets; methods and vtable entries are inherited automatically).
+- **Constructors & `self`**: `fn init(...)` runs automatically on `Boss("Dragon", 500.0, 20.0)`; `self` is implicitly bound in slot 0 of every method.
+- **Polymorphic `override`**: `override fn speak()` updates the static vtable slot. Base-typed variables and arrays (`Entidade group[2]`) dispatch to the concrete subclass method in O(1), including cooperative `wait()` inside methods!
+
+See [`examples/oop_demo.si`](../examples/oop_demo.si) for a full working example.
+
+---
+
+## `GameMain` Base Class (`stdlib/game_main.si`)
+
+For Unity-style MonoBehaviour/GameObject gameplay architecture, import [`stdlib/game_main.si`](../stdlib/game_main.si):
+
+```simple
+use "../stdlib/game_main.si"
+
+class Player : GameMain {
+    override fn awake() { self.add_component("RigidBody") }
+    override fn start() { print("Started!") }
+    override fn update() { /* per-frame gameplay logic */ }
+}
+```
+
+`GameMain` is declared as an `abstract class` (always inherited, never instantiated directly) and provides:
+- **Lifecycle callbacks:** `awake()`, `on_enable()`, `on_disable()`, `start()`, `update()`, `fixed_update()`, `late_update()`, `on_destroy()`.
+- **Object, components & scene queries:** `set_active(bool)`, `get_component(str)`, `add_component(str)`, `compare_tag(str)`, `find(str)`, `find_with_tag(str)`, `find_game_objects_with_tag(str)`, `create_primitive(str, vec3)`.
+- **3D & 2D Collision / Trigger hooks:** `on_collision_enter/stay/exit` (+ `_2d`) and `on_trigger_enter/stay/exit` (+ `_2d`).
+- **Coroutines, delayed invokes & prefabs:** `start_coroutine(str)`, `stop_coroutine(str)`, `invoke(str, float)`, `invoke_repeating(str, float, float, int)`, `instantiate(str, vec3, quat)`, `destroy(entity, float)`.
+- **Lifecycle driver:** `gamemain_run(GameMain obj, int max_frames)` (see [`examples/gamemain_demo.si`](../examples/gamemain_demo.si)).
+
+---
+
+*Simple v0.3 — compiler, VM, AOT C11 & zero-dependency 2D/3D engine in `src/` and `engine/`, standard library in `stdlib/`, examples in `examples/`.*

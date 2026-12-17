@@ -4,6 +4,7 @@
 #include "si_common.h"
 #include "si_vm.h"
 #include "si_physics.h"
+#include "si_gfx_backend.h"
 
 /* ============================================================================
  * Native Signature Metadata (Compile-Time Static Type Checking)
@@ -27,6 +28,7 @@ const SiNativeSig* si_stdlib_lookup_sig(const char* name, uint32_t name_len);
 #define SI_ENGINE_MAX_DEBUG_LINES 256
 #define SI_ENGINE_MAX_KEYS        512
 #define SI_ENGINE_MAX_MOUSE_BTN   8
+#define SI_ENTITY_MAX_COMPONENTS  8
 
 typedef struct {
     SiVec3  start;
@@ -53,6 +55,10 @@ typedef struct {
 
     bool     pending_destroy;
     float    destroy_timer;
+
+    /* Static component attachment list (zero malloc) */
+    char     components[SI_ENTITY_MAX_COMPONENTS][32];
+    int      component_count;
 } SiEntitySlot;
 
 typedef struct SiEngineContext {
@@ -95,6 +101,9 @@ typedef struct SiEngineContext {
 
     /* Pluggable Physics backend (pure-C default; replaceable with JoltC/ODE/Box2D) */
     SiPhysicsBackend physics;
+
+    /* Pluggable Graphics/Window/Resources/2D/3D backend (NULL/zero in headless CLI) */
+    SiGfxBackend     gfx;
 } SiEngineContext;
 
 /* Initializes the engine context (zero malloc) */

@@ -852,4 +852,113 @@ while entity_is_valid(s.ent) {
 }
 ```
 
-*Simple v0.2 — código-fonte do compilador e da VM em `src/`, exemplos em `examples/`.*
+---
+
+## Arquitetura Modular Unificada (Zero Dependências Externas)
+
+A Simple agora é entregue em um **único executável unificado (`simple.exe`)** — **100% livre da Raylib** e sem nenhuma dependência externa para compilar ou executar:
+
+- **Engine própria em `engine/`** conectada à VM via *vtable* `SiGfxBackend` (`include/si_gfx_backend.h`), mantendo **zero `malloc` no game loop** e pools estáticos com *Generational Handles*:
+  - `engine/core/`: janela Win32 nativa, contexto OpenGL, timer de alta precisão (`QueryPerformanceCounter`) e runner integrado (`si_engine_run_window`).
+  - `engine/input/`: teclado, mouse, scroll e gamepad via **XInput dinâmico**.
+  - `engine/graphics/`: loader OpenGL próprio (`si_gl_loader.c` + `include/third_party/SDL_opengl_glext.h` via `wglGetProcAddress`), renderer 3D com câmera perspectiva/iluminação/HUD e **Shaders GLSL** (`si_shader.c`, pool de 32 shaders).
+  - `engine/resources/`: `stb_image.h` (PNG/JPG/BMP/TGA → texturas OpenGL) e `cgltf.h` (`.glb`/`.gltf` com **VBOs/EBOs na VRAM** + animações).
+  - `engine/2d/` e `engine/3d/`: sprites, retângulos, círculos e malhas indexadas 3D.
+  - `engine/audio/`: áudio real 2D, 3D espacializado (atenuação + pan) e streaming de música via `miniaudio.h`.
+
+### Comandos do `simple.exe` Unificado
+
+```bash
+# Modo console (rápido, sem abrir janela)
+simple examples\oop_demo.si
+simple examples\gamemain_demo.si
+
+# Modo Janela 2D/3D OpenGL + Áudio + Shaders
+simple play examples\missao.si
+simple --window examples\missao.si
+
+# Empacotar executável standalone (usa o próprio simple.exe como base!)
+simple build examples\missao.si                 # abre em modo Janela 2D/3D
+simple build examples\teste.si --console        # abre em modo Console
+simple build --aot benchmarks\particles.si      # transpilação AOT C11 (-O3 -march=native)
+```
+
+---
+
+## Novas Funções Nativas (Engine, Shaders, Ruído & Componentes)
+
+### Janela e Entrada Avançada
+- `window_set_size(int w, int h)` / `window_set_title(str title)`
+- `input_mouse_wheel() -> float`
+- `input_gamepad_available(int pad) -> bool`
+- `input_gamepad_button_pressed(int pad, int btn) -> bool`
+- `input_gamepad_axis(int pad, int axis) -> float`
+
+### Matemática Procedural e PRNG Determinístico (`stb_perlin.h` + `rprand.h`)
+- `math_random_seed(int seed)` — define a semente determinística do gerador Xoshiro128** usado por `math_random_range`.
+- `math_perlin(float x, float y, float z) -> float` — ruído Perlin 3D para terrenos e geração procedural.
+
+### Imagens, Texturas, 2D e Modelos 3D (Handles Geracionais)
+- `image_load(str path) -> int` / `image_unload(int handle)`
+- `texture_load(str path) -> int` / `texture_from_image(int img) -> int` / `texture_unload(int handle)`
+- `draw_texture(int tex, float x, float y, color tint)`
+- `draw_texture_ex(int tex, vec2 pos, float rot, float scale, color tint)`
+- `draw_rect(float x, float y, float w, float h, color col)`
+- `draw_circle(float x, float y, float radius, color col)`
+- `model_load(str path) -> int` / `model_unload(int handle)`
+- `model_draw(int mdl, vec3 pos, float scale, color tint)`
+- `model_draw_ex(int mdl, vec3 pos, vec3 axis, float angle, vec3 scale, color tint)`
+- `anim_load(str path) -> int` / `anim_unload(int handle)` / `anim_update(int mdl, int anim, int idx, int frame)` / `anim_is_valid(int mdl, int anim, int idx) -> bool`
+
+### Shaders GLSL
+- `shader_load(str vert_path, str frag_path) -> int` *(passar `""` em `vert_path` usa o vertex shader padrão embutido)*
+- `shader_unload(int handle)`
+- `shader_begin(int handle)` / `shader_end()`
+- `shader_set_float(int handle, str uniform, float val)`
+- `shader_set_vec3(int handle, str uniform, vec3 val)`
+
+### Componentes e Consultas por Tag
+- `entity_find_with_tag(str tag) -> entity`
+- `entity_count_with_tag(str tag) -> int`
+- `entity_add_component(entity target, str comp_name) -> int`
+- `entity_get_component(entity target, str comp_name) -> int`
+
+---
+
+## Orientação a Objetos (OOP Nível 3 — Bytecode `.sic` v4)
+
+A Simple suporta **OOP completa com zero `malloc` e despacho polimórfico O(1)** via *vtable* estática (`OP_CALL_VIRTUAL`):
+
+- `class Nome { ... }` e `abstract class Base { ... }` (classes abstratas **não podem ser instanciadas diretamente** — erro garantido em tempo de compilação).
+- **Herança simples**: `class Boss : Entidade { ... }` (campos da classe pai preservam o mesmo índice em memória; métodos e vtable são herdados automaticamente).
+- **Construtores e `self`**: `fn init(...)` é invocado automaticamente em `Boss("Dragao", 500.0, 20.0)`; `self` é o parâmetro implícito de todo método.
+- **Polimorfismo com `override`**: `override fn falar()` atualiza a entrada na *vtable* estática. Variáveis ou arrays do tipo pai (`Entidade grupo[2]`) despacham para o método da subclasse em O(1), inclusive com `wait()` dentro de métodos!
+
+Exemplo completo em [`examples/oop_demo.si`](../examples/oop_demo.si).
+
+---
+
+## Classe Base `GameMain` (`stdlib/game_main.si`)
+
+Para desenvolvimento de jogos no estilo orientado a componentes/ciclo de vida, importe [`stdlib/game_main.si`](../stdlib/game_main.si):
+
+```simple
+use "../stdlib/game_main.si"
+
+class Jogador : GameMain {
+    override fn awake() { self.add_component("RigidBody") }
+    override fn start() { print("Iniciado!") }
+    override fn update() { /* lógica por frame */ }
+}
+```
+
+`GameMain` é declarada como `abstract class` (sempre herdada, nunca instanciada diretamente) e fornece:
+- **Ciclo de vida:** `awake()`, `on_enable()`, `on_disable()`, `start()`, `update()`, `fixed_update()`, `late_update()`, `on_destroy()`.
+- **Objeto, componentes e busca:** `set_active(bool)`, `get_component(str)`, `add_component(str)`, `compare_tag(str)`, `find(str)`, `find_with_tag(str)`, `find_game_objects_with_tag(str)`, `create_primitive(str, vec3)`.
+- **Colisões e Triggers (3D e 2D):** `on_collision_enter/stay/exit` (+ `_2d`) e `on_trigger_enter/stay/exit` (+ `_2d`).
+- **Corrotinas, agendamentos e prefabs:** `start_coroutine(str)`, `stop_coroutine(str)`, `invoke(str, float)`, `invoke_repeating(str, float, float, int)`, `instantiate(str, vec3, quat)`, `destroy(entity, float)`.
+- **Driver de execução:** `gamemain_run(GameMain obj, int max_frames)` (veja [`examples/gamemain_demo.si`](../examples/gamemain_demo.si)).
+
+---
+
+*Simple v0.3 — compilador, VM, AOT C11 e engine 2D/3D zero-dependências em `src/` e `engine/`, biblioteca padrão em `stdlib/`, exemplos em `examples/`.*

@@ -1,0 +1,207 @@
+# ============================================================================
+# Simple (.si) Standard Game Framework — abstract class GameMain
+#
+# Base behaviour class (inspired by Unity MonoBehaviour + GameObject).
+# Always inherited by user gameplay classes (e.g. 'class Player : GameMain'),
+# NEVER instantiated directly (enforced at compile time by 'abstract class').
+# ============================================================================
+
+abstract class GameMain {
+    entity game_object
+    str    name
+    str    tag
+    bool   active
+    bool   started
+
+    # ------------------------------------------------------------------------
+    # Lifecycle Callbacks (override in your gameplay subclass)
+    # ------------------------------------------------------------------------
+
+    fn awake() {
+    }
+
+    fn on_enable() {
+    }
+
+    fn on_disable() {
+    }
+
+    fn start() {
+    }
+
+    fn update() {
+    }
+
+    fn fixed_update() {
+    }
+
+    fn late_update() {
+    }
+
+    fn on_destroy() {
+    }
+
+    # ------------------------------------------------------------------------
+    # 3D & 2D Collision Callbacks
+    # ------------------------------------------------------------------------
+
+    fn on_collision_enter(entity other) {
+    }
+
+    fn on_collision_stay(entity other) {
+    }
+
+    fn on_collision_exit(entity other) {
+    }
+
+    fn on_collision_enter_2d(entity other) {
+    }
+
+    fn on_collision_stay_2d(entity other) {
+    }
+
+    fn on_collision_exit_2d(entity other) {
+    }
+
+    # ------------------------------------------------------------------------
+    # 3D & 2D Trigger Callbacks
+    # ------------------------------------------------------------------------
+
+    fn on_trigger_enter(entity other) {
+    }
+
+    fn on_trigger_stay(entity other) {
+    }
+
+    fn on_trigger_exit(entity other) {
+    }
+
+    fn on_trigger_enter_2d(entity other) {
+    }
+
+    fn on_trigger_stay_2d(entity other) {
+    }
+
+    fn on_trigger_exit_2d(entity other) {
+    }
+
+    # ------------------------------------------------------------------------
+    # Object Activation, Components & Scene Queries
+    # ------------------------------------------------------------------------
+
+    fn set_active(bool state) {
+        if self.active == state {
+            return
+        }
+        self.active = state
+        if entity_is_valid(self.game_object) {
+            entity_set_active(self.game_object, state)
+        }
+        if state {
+            self.on_enable()
+        } else {
+            self.on_disable()
+        }
+    }
+
+    fn get_component(str comp_type) -> int {
+        return entity_get_component(self.game_object, comp_type)
+    }
+
+    fn add_component(str comp_type) -> int {
+        return entity_add_component(self.game_object, comp_type)
+    }
+
+    fn compare_tag(str other_tag) -> bool {
+        if entity_is_valid(self.game_object) {
+            return entity_has_tag(self.game_object, other_tag)
+        }
+        return self.tag == other_tag
+    }
+
+    fn find(str obj_name) -> entity {
+        return entity_find(obj_name)
+    }
+
+    fn find_with_tag(str search_tag) -> entity {
+        return entity_find_with_tag(search_tag)
+    }
+
+    fn find_game_objects_with_tag(str search_tag) -> int {
+        return entity_count_with_tag(search_tag)
+    }
+
+    fn create_primitive(str primitive_type, vec3 pos) -> entity {
+        return entity_spawn(primitive_type, pos, quat_euler(0.0, 0.0, 0.0))
+    }
+
+    # ------------------------------------------------------------------------
+    # Coroutines, Delayed Invokes & Prefab Lifecycle
+    # ------------------------------------------------------------------------
+
+    fn start_coroutine(str script_path) -> int {
+        return script_run(script_path)
+    }
+
+    fn stop_coroutine(str script_name) {
+        script_stop(script_name)
+    }
+
+    fn invoke(str event_name, float delay) {
+        if delay > 0.0 {
+            wait(delay)
+        }
+        event_emit(event_name)
+    }
+
+    fn invoke_repeating(str event_name, float delay, float interval, int repeats) {
+        if delay > 0.0 {
+            wait(delay)
+        }
+        for int i = 0, i < repeats, i++ {
+            event_emit(event_name)
+            if interval > 0.0 {
+                wait(interval)
+            }
+        }
+    }
+
+    fn instantiate(str prefab, vec3 pos, quat rot) -> entity {
+        return entity_spawn(prefab, pos, rot)
+    }
+
+    fn destroy(entity target, float delay) {
+        if target == self.game_object {
+            self.on_destroy()
+        }
+        entity_destroy(target, delay)
+    }
+}
+
+# Standard polymorphic lifecycle driver for any GameMain subclass
+fn gamemain_run(GameMain obj, int max_frames) {
+    obj.awake()
+    if obj.active {
+        obj.on_enable()
+        obj.start()
+        obj.started = true
+    }
+
+    for int frame = 0, frame < max_frames, frame++ {
+        if obj.active {
+            if !obj.started {
+                obj.start()
+                obj.started = true
+            }
+            obj.fixed_update()
+            obj.update()
+            obj.late_update()
+        }
+        wait(0.0)
+    }
+
+    if obj.active {
+        obj.set_active(false)
+    }
+    obj.on_destroy()
+}

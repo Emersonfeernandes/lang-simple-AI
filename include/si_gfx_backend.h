@@ -1,0 +1,62 @@
+#ifndef SI_GFX_BACKEND_H
+#define SI_GFX_BACKEND_H
+
+#include "si_common.h"
+#include <stdbool.h>
+
+/*
+ * Pluggable Graphics, Window, Input, Resource, 2D, and 3D Backend vtable.
+ * Keeps the Simple core (compiler, VM, stdlib, headless CLI) 100% decoupled
+ * from raylib.h while allowing motor_si (or any host engine) to bind real
+ * implementations with zero malloc in the game loop.
+ */
+typedef struct {
+    /* Window */
+    void     (*window_set_size)(int w, int h);
+    void     (*window_set_title)(const char* title);
+
+    /* Extended Input (mouse wheel & gamepad) */
+    float    (*input_mouse_wheel)(void);
+    bool     (*input_gamepad_available)(int pad);
+    bool     (*input_gamepad_button_pressed)(int pad, int btn);
+    float    (*input_gamepad_axis)(int pad, int axis);
+
+    /* Resources (generational handles) */
+    SiHandle (*image_load)(const char* path);
+    void     (*image_unload)(SiHandle h);
+    SiHandle (*texture_load)(const char* path);
+    SiHandle (*texture_from_image)(SiHandle img);
+    void     (*texture_unload)(SiHandle h);
+
+    /* 2D Drawing */
+    void     (*draw_texture)(SiHandle tex, float x, float y, SiColor tint);
+    void     (*draw_texture_ex)(SiHandle tex, SiVec2 pos, float rot, float scale, SiColor tint);
+    void     (*draw_rect)(float x, float y, float w, float h, SiColor col);
+    void     (*draw_circle)(float x, float y, float radius, SiColor col);
+
+    /* 3D Models & Skeletal Animation */
+    SiHandle (*model_load)(const char* path);
+    void     (*model_unload)(SiHandle h);
+    void     (*model_draw)(SiHandle mdl, SiVec3 pos, float scale, SiColor tint);
+    void     (*model_draw_ex)(SiHandle mdl, SiVec3 pos, SiVec3 axis, float angle, SiVec3 scale, SiColor tint);
+    SiHandle (*anim_load)(const char* path);
+    void     (*anim_unload)(SiHandle h);
+    void     (*anim_update)(SiHandle mdl, SiHandle anim, int anim_idx, int frame);
+    bool     (*anim_is_valid)(SiHandle mdl, SiHandle anim, int anim_idx);
+
+    /* Audio */
+    void     (*audio_play_2d)(const char* sound_id, float volume, float pitch);
+    void     (*audio_play_3d)(const char* sound_id, SiVec3 pos, float volume, SiVec3 listener_pos);
+    void     (*audio_play_music)(const char* track_id, float volume, bool loop);
+    void     (*audio_stop_music)(void);
+
+    /* GLSL Shaders */
+    SiHandle (*shader_load)(const char* vert_path, const char* frag_path);
+    void     (*shader_unload)(SiHandle h);
+    void     (*shader_begin)(SiHandle h);
+    void     (*shader_end)(void);
+    void     (*shader_set_float)(SiHandle h, const char* uniform_name, float value);
+    void     (*shader_set_vec3)(SiHandle h, const char* uniform_name, SiVec3 value);
+} SiGfxBackend;
+
+#endif /* SI_GFX_BACKEND_H */

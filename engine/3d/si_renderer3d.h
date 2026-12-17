@@ -1,0 +1,16 @@
+#ifndef SI_ENGINE_RENDERER3D_H
+#define SI_ENGINE_RENDERER3D_H
+
+#include "si_common.h"
+#include <stdbool.h>
+
+void si_model_draw(SiHandle model, SiVec3 pos, float scale, SiColor tint);
+void si_model_draw_ex(SiHandle model, SiVec3 pos, SiVec3 rot_axis, float rot_angle,
+                      SiVec3 scale, SiColor tint);
+
+/* 3D Skeletal Animation */
+void si_anim_update(SiHandle model, SiHandle anim_set, int anim_idx, int frame);
+void si_anim_update_bones(SiHandle model, SiHandle anim_set, int anim_idx, int frame);
+bool si_anim_is_model_valid(SiHandle model, SiHandle anim_set, int anim_idx);
+
+#endif /* SI_ENGINE_RENDERER3D_H */

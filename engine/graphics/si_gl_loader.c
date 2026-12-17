@@ -1,0 +1,87 @@
+#include "si_gl_loader.h"
+#include <string.h>
+
+PFNGLGENBUFFERSPROC              si_glGenBuffers         = NULL;
+PFNGLBINDBUFFERPROC              si_glBindBuffer         = NULL;
+PFNGLBUFFERDATAPROC              si_glBufferData         = NULL;
+PFNGLDELETEBUFFERSPROC           si_glDeleteBuffers      = NULL;
+
+PFNGLCREATESHADERPROC            si_glCreateShader       = NULL;
+PFNGLSHADERSOURCEPROC            si_glShaderSource       = NULL;
+PFNGLCOMPILESHADERPROC           si_glCompileShader      = NULL;
+PFNGLGETSHADERIVPROC             si_glGetShaderiv        = NULL;
+PFNGLGETSHADERINFOLOGPROC        si_glGetShaderInfoLog   = NULL;
+PFNGLDELETESHADERPROC            si_glDeleteShader       = NULL;
+
+PFNGLCREATEPROGRAMPROC           si_glCreateProgram      = NULL;
+PFNGLATTACHSHADERPROC            si_glAttachShader       = NULL;
+PFNGLLINKPROGRAMPROC             si_glLinkProgram        = NULL;
+PFNGLGETPROGRAMIVPROC            si_glGetProgramiv       = NULL;
+PFNGLGETPROGRAMINFOLOGPROC       si_glGetProgramInfoLog  = NULL;
+PFNGLUSEPROGRAMPROC              si_glUseProgram         = NULL;
+PFNGLDELETEPROGRAMPROC           si_glDeleteProgram      = NULL;
+
+PFNGLGETUNIFORMLOCATIONPROC      si_glGetUniformLocation = NULL;
+PFNGLUNIFORM1FPROC               si_glUniform1f          = NULL;
+PFNGLUNIFORM1IPROC               si_glUniform1i          = NULL;
+PFNGLUNIFORM3FPROC               si_glUniform3f          = NULL;
+PFNGLUNIFORM4FPROC               si_glUniform4f          = NULL;
+PFNGLUNIFORMMATRIX4FVPROC        si_glUniformMatrix4fv   = NULL;
+
+static bool g_has_vbos    = false;
+static bool g_has_shaders = false;
+
+#define SI_LOAD_GL(dst, name)                                     \
+    do {                                                          \
+        PROC p_ = wglGetProcAddress(name);                        \
+        if (p_) memcpy(&(dst), &p_, sizeof(dst));                 \
+        else    (dst) = NULL;                                     \
+    } while (0)
+
+void si_gl_load_extensions(void) {
+    SI_LOAD_GL(si_glGenBuffers,          "glGenBuffers");
+    SI_LOAD_GL(si_glBindBuffer,          "glBindBuffer");
+    SI_LOAD_GL(si_glBufferData,          "glBufferData");
+    SI_LOAD_GL(si_glDeleteBuffers,       "glDeleteBuffers");
+
+    SI_LOAD_GL(si_glCreateShader,        "glCreateShader");
+    SI_LOAD_GL(si_glShaderSource,        "glShaderSource");
+    SI_LOAD_GL(si_glCompileShader,       "glCompileShader");
+    SI_LOAD_GL(si_glGetShaderiv,         "glGetShaderiv");
+    SI_LOAD_GL(si_glGetShaderInfoLog,    "glGetShaderInfoLog");
+    SI_LOAD_GL(si_glDeleteShader,        "glDeleteShader");
+
+    SI_LOAD_GL(si_glCreateProgram,       "glCreateProgram");
+    SI_LOAD_GL(si_glAttachShader,        "glAttachShader");
+    SI_LOAD_GL(si_glLinkProgram,         "glLinkProgram");
+    SI_LOAD_GL(si_glGetProgramiv,        "glGetProgramiv");
+    SI_LOAD_GL(si_glGetProgramInfoLog,   "glGetProgramInfoLog");
+    SI_LOAD_GL(si_glUseProgram,          "glUseProgram");
+    SI_LOAD_GL(si_glDeleteProgram,       "glDeleteProgram");
+
+    SI_LOAD_GL(si_glGetUniformLocation,  "glGetUniformLocation");
+    SI_LOAD_GL(si_glUniform1f,           "glUniform1f");
+    SI_LOAD_GL(si_glUniform1i,           "glUniform1i");
+    SI_LOAD_GL(si_glUniform3f,           "glUniform3f");
+    SI_LOAD_GL(si_glUniform4f,           "glUniform4f");
+    SI_LOAD_GL(si_glUniformMatrix4fv,    "glUniformMatrix4fv");
+
+    g_has_vbos = (si_glGenBuffers && si_glBindBuffer &&
+                  si_glBufferData && si_glDeleteBuffers);
+
+    g_has_shaders = (si_glCreateShader && si_glShaderSource &&
+                     si_glCompileShader && si_glGetShaderiv &&
+                     si_glDeleteShader && si_glCreateProgram &&
+                     si_glAttachShader && si_glLinkProgram &&
+                     si_glGetProgramiv && si_glUseProgram &&
+                     si_glDeleteProgram && si_glGetUniformLocation &&
+                     si_glUniform1f && si_glUniform3f);
+}
+
+bool si_gl_has_vbos(void) {
+    return g_has_vbos;
+}
+
+bool si_gl_has_shaders(void) {
+    return g_has_shaders;
+}

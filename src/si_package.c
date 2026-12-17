@@ -44,7 +44,8 @@ static bool copy_bytes(FILE* src, FILE* dst, size_t total_bytes) {
     return true;
 }
 
-bool si_package_build_exe(const char* stub_exe_path, const char* sic_path, const char* out_exe_path) {
+bool si_package_build_exe(const char* stub_exe_path, const char* sic_path,
+                          const char* out_exe_path, bool window_mode) {
     FILE* fstub = fopen(stub_exe_path, "rb");
     if (!fstub) {
         fprintf(stderr, "[Build] Nao foi possivel abrir o runtime base '%s'.\n", stub_exe_path);
@@ -81,7 +82,7 @@ bool si_package_build_exe(const char* stub_exe_path, const char* sic_path, const
         SiBundleFooter footer;
         footer.payload_size = (uint64_t)sic_size;
         footer.magic        = SI_BUNDLE_MAGIC;
-        footer.version      = SI_BUNDLE_VERSION;
+        footer.version      = window_mode ? SI_BUNDLE_VERSION_WINDOW : SI_BUNDLE_VERSION_CONSOLE;
         ok = (fwrite(&footer, sizeof(footer), 1, fout) == 1);
     }
 
@@ -96,7 +97,8 @@ fail_inputs:
     return false;
 }
 
-bool si_package_load_self(const char* argv0, SiChunk* out_chunk) {
+bool si_package_load_self(const char* argv0, SiChunk* out_chunk, bool* out_window_mode) {
+    if (out_window_mode) *out_window_mode = false;
     char self_path[1024];
     if (!si_get_self_exe_path(argv0, self_path, sizeof(self_path))) {
         return false;
@@ -117,9 +119,13 @@ bool si_package_load_self(const char* argv0, SiChunk* out_chunk) {
     SiBundleFooter footer;
     if (fread(&footer, sizeof(footer), 1, f) != 1) { fclose(f); return false; }
 
-    if (footer.magic != SI_BUNDLE_MAGIC || footer.version != SI_BUNDLE_VERSION) {
+    if (footer.magic != SI_BUNDLE_MAGIC ||
+        (footer.version != SI_BUNDLE_VERSION_CONSOLE && footer.version != SI_BUNDLE_VERSION_WINDOW)) {
         fclose(f);
         return false;
+    }
+    if (out_window_mode) {
+        *out_window_mode = (footer.version == SI_BUNDLE_VERSION_WINDOW);
     }
 
     if (footer.payload_size == 0 ||

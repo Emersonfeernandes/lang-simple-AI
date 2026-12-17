@@ -1,37 +1,87 @@
 CC           = gcc
-CFLAGS       = -std=c11 -Wall -Wextra -Wpedantic -O3 -Iinclude
+CFLAGS       = -std=c11 -Wall -Wextra -Wpedantic -O3 -Iinclude -I.
 LDFLAGS      = -lm
-RAYLIB_FLAGS = -lraylib -lopengl32 -lgdi32 -lwinmm -lm
 
 SRC_DIR      = src
-INC_DIR      = include
 BLD_DIR      = build
 
 CORE_SRCS    = $(SRC_DIR)/si_lexer.c $(SRC_DIR)/si_compiler.c $(SRC_DIR)/si_vm.c $(SRC_DIR)/si_stdlib.c $(SRC_DIR)/si_physics_default.c $(SRC_DIR)/si_scheduler.c $(SRC_DIR)/si_events.c $(SRC_DIR)/si_disasm.c $(SRC_DIR)/si_package.c $(SRC_DIR)/si_codegen_c.c
 CORE_OBJS    = $(patsubst $(SRC_DIR)/%.c,$(BLD_DIR)/%.o,$(CORE_SRCS))
-HEADERS      = $(INC_DIR)/si_common.h $(INC_DIR)/si_simd.h $(INC_DIR)/si_lexer.h $(INC_DIR)/si_compiler.h $(INC_DIR)/si_vm.h $(INC_DIR)/si_stdlib.h $(INC_DIR)/si_physics.h $(INC_DIR)/si_scheduler.h $(INC_DIR)/si_events.h $(INC_DIR)/si_disasm.h $(INC_DIR)/si_package.h $(INC_DIR)/si_codegen_c.h
 
-all: simple motor_si
+# On Windows, embed the full 2D/3D OpenGL + Audio + Shader engine directly into simple.exe (zero external deps!)
+ifeq ($(OS),Windows_NT)
+CFLAGS      += -DSI_ENABLE_ENGINE
+ENGINE_OBJS  = $(BLD_DIR)/eng_window.o $(BLD_DIR)/eng_timer.o $(BLD_DIR)/eng_bind.o $(BLD_DIR)/eng_runner.o $(BLD_DIR)/eng_input.o $(BLD_DIR)/eng_gl_loader.o $(BLD_DIR)/eng_renderer.o $(BLD_DIR)/eng_shader.o $(BLD_DIR)/eng_resources.o $(BLD_DIR)/eng_renderer2d.o $(BLD_DIR)/eng_renderer3d.o $(BLD_DIR)/eng_audio.o
+LDFLAGS      = -lopengl32 -lgdi32 -lwinmm -luser32 -lole32 -lm
+else
+ENGINE_OBJS  =
+endif
 
-# 1. Headless CLI (compiles .si -> .sic, --disasm, simple build, and 60 FPS sim)
-simple: $(CORE_OBJS) $(BLD_DIR)/main.o
-	$(CC) $(CFLAGS) -o $@ $(CORE_OBJS) $(BLD_DIR)/main.o $(LDFLAGS)
+all: simple
 
-# 2. 3D Engine with Raylib + Multi-Script Scheduler + Event Bus
-motor_si: $(CORE_OBJS) $(BLD_DIR)/motor_raylib.o
-	$(CC) $(CFLAGS) -o $@ $(CORE_OBJS) $(BLD_DIR)/motor_raylib.o $(RAYLIB_FLAGS)
+# Unified Simple CLI + VM + AOT + 2D/3D Engine (pure C11, ZERO external dependencies)
+simple: $(CORE_OBJS) $(ENGINE_OBJS) $(BLD_DIR)/main.o
+	$(CC) $(CFLAGS) -o $@ $(CORE_OBJS) $(ENGINE_OBJS) $(BLD_DIR)/main.o $(LDFLAGS)
 
-$(BLD_DIR)/%.o: $(SRC_DIR)/%.c $(HEADERS)
+$(BLD_DIR)/%.o: $(SRC_DIR)/%.c
+	@mkdir -p $(BLD_DIR)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BLD_DIR)/eng_window.o: engine/core/si_window.c
+	@mkdir -p $(BLD_DIR)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BLD_DIR)/eng_timer.o: engine/core/si_timer.c
+	@mkdir -p $(BLD_DIR)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BLD_DIR)/eng_bind.o: engine/core/si_backend_bind.c
+	@mkdir -p $(BLD_DIR)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BLD_DIR)/eng_runner.o: engine/core/si_engine_runner.c
+	@mkdir -p $(BLD_DIR)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BLD_DIR)/eng_input.o: engine/input/si_input.c
+	@mkdir -p $(BLD_DIR)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BLD_DIR)/eng_gl_loader.o: engine/graphics/si_gl_loader.c
+	@mkdir -p $(BLD_DIR)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BLD_DIR)/eng_renderer.o: engine/graphics/si_renderer.c
+	@mkdir -p $(BLD_DIR)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BLD_DIR)/eng_shader.o: engine/graphics/si_shader.c
+	@mkdir -p $(BLD_DIR)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BLD_DIR)/eng_resources.o: engine/resources/si_resources.c
+	@mkdir -p $(BLD_DIR)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BLD_DIR)/eng_renderer2d.o: engine/2d/si_renderer2d.c
+	@mkdir -p $(BLD_DIR)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BLD_DIR)/eng_renderer3d.o: engine/3d/si_renderer3d.c
+	@mkdir -p $(BLD_DIR)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BLD_DIR)/eng_audio.o: engine/audio/si_audio.c
 	@mkdir -p $(BLD_DIR)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 run: simple
 	./simple examples/v02_demo.si
 
-run-motor: motor_si
-	./motor_si examples/missao.si
+play: simple
+	./simple play examples/missao.si
 
 clean:
-	rm -rf $(BLD_DIR)/*.o simple simple.exe motor_si motor_si.exe examples/*.sic
+	rm -rf $(BLD_DIR)/*.o simple simple.exe examples/*.sic
 
-.PHONY: all simple motor_si run run-motor clean
+.PHONY: all simple run play clean

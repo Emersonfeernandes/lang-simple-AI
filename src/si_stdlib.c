@@ -5,6 +5,21 @@
 #include <stdio.h>
 #include <string.h>
 
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+#pragma GCC diagnostic ignored "-Wsign-conversion"
+#pragma GCC diagnostic ignored "-Wconversion"
+#pragma GCC diagnostic ignored "-Wpedantic"
+#endif
+#define STB_PERLIN_IMPLEMENTATION
+#include "third_party/stb_perlin.h"
+#define RPRAND_IMPLEMENTATION
+#include "third_party/rprand.h"
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
+
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
 #endif
@@ -63,6 +78,8 @@ static const SiNativeSig k_stdlib_sigs[] = {
     { "math_min",                 SI_TYPE_FLOAT,   2, { SI_TYPE_FLOAT, SI_TYPE_FLOAT } },
     { "math_max",                 SI_TYPE_FLOAT,   2, { SI_TYPE_FLOAT, SI_TYPE_FLOAT } },
     { "math_random_range",        SI_TYPE_FLOAT,   2, { SI_TYPE_FLOAT, SI_TYPE_FLOAT } },
+    { "math_random_seed",         SI_TYPE_VOID,    1, { SI_TYPE_INT } },
+    { "math_perlin",              SI_TYPE_FLOAT,   3, { SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_FLOAT } },
 
     /* C. Time */
     { "time_delta",               SI_TYPE_FLOAT,   0, { SI_TYPE_VOID } },
@@ -139,7 +156,42 @@ static const SiNativeSig k_stdlib_sigs[] = {
     /* L. Event Bus (SiEventBus) */
     { "event_on",                 SI_TYPE_BOOL,    2, { SI_TYPE_STR, SI_TYPE_STR } },
     { "event_off",                SI_TYPE_VOID,    1, { SI_TYPE_STR } },
-    { "event_emit",               SI_TYPE_VOID,   -1, { SI_TYPE_STR } }
+    { "event_emit",               SI_TYPE_VOID,   -1, { SI_TYPE_STR } },
+
+    /* M. Window, Extended Input, Resources, 2D & 3D (via SiGfxBackend) */
+    { "window_set_size",              SI_TYPE_VOID,  2, { SI_TYPE_INT, SI_TYPE_INT } },
+    { "window_set_title",             SI_TYPE_VOID,  1, { SI_TYPE_STR } },
+    { "input_mouse_wheel",            SI_TYPE_FLOAT, 0, { SI_TYPE_VOID } },
+    { "input_gamepad_available",      SI_TYPE_BOOL,  1, { SI_TYPE_INT } },
+    { "input_gamepad_button_pressed", SI_TYPE_BOOL,  2, { SI_TYPE_INT, SI_TYPE_INT } },
+    { "input_gamepad_axis",           SI_TYPE_FLOAT, 2, { SI_TYPE_INT, SI_TYPE_INT } },
+    { "image_load",                   SI_TYPE_INT,   1, { SI_TYPE_STR } },
+    { "image_unload",                 SI_TYPE_VOID,  1, { SI_TYPE_INT } },
+    { "texture_load",                 SI_TYPE_INT,   1, { SI_TYPE_STR } },
+    { "texture_from_image",           SI_TYPE_INT,   1, { SI_TYPE_INT } },
+    { "texture_unload",               SI_TYPE_VOID,  1, { SI_TYPE_INT } },
+    { "draw_texture",                 SI_TYPE_VOID,  4, { SI_TYPE_INT, SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_COLOR } },
+    { "draw_texture_ex",              SI_TYPE_VOID,  5, { SI_TYPE_INT, SI_TYPE_VEC2, SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_COLOR } },
+    { "draw_rect",                    SI_TYPE_VOID,  5, { SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_COLOR } },
+    { "draw_circle",                  SI_TYPE_VOID,  4, { SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_COLOR } },
+    { "model_load",                   SI_TYPE_INT,   1, { SI_TYPE_STR } },
+    { "model_unload",                 SI_TYPE_VOID,  1, { SI_TYPE_INT } },
+    { "model_draw",                   SI_TYPE_VOID,  4, { SI_TYPE_INT, SI_TYPE_VEC3, SI_TYPE_FLOAT, SI_TYPE_COLOR } },
+    { "model_draw_ex",                SI_TYPE_VOID,  6, { SI_TYPE_INT, SI_TYPE_VEC3, SI_TYPE_VEC3, SI_TYPE_FLOAT, SI_TYPE_VEC3, SI_TYPE_COLOR } },
+    { "anim_load",                    SI_TYPE_INT,   1, { SI_TYPE_STR } },
+    { "anim_unload",                  SI_TYPE_VOID,  1, { SI_TYPE_INT } },
+    { "anim_update",                  SI_TYPE_VOID,  4, { SI_TYPE_INT, SI_TYPE_INT, SI_TYPE_INT, SI_TYPE_INT } },
+    { "anim_is_valid",                SI_TYPE_BOOL,  3, { SI_TYPE_INT, SI_TYPE_INT, SI_TYPE_INT } },
+    { "shader_load",                  SI_TYPE_INT,   2, { SI_TYPE_STR, SI_TYPE_STR } },
+    { "shader_unload",                SI_TYPE_VOID,  1, { SI_TYPE_INT } },
+    { "shader_begin",                 SI_TYPE_VOID,  1, { SI_TYPE_INT } },
+    { "shader_end",                   SI_TYPE_VOID,  0, { SI_TYPE_VOID } },
+    { "shader_set_float",             SI_TYPE_VOID,  3, { SI_TYPE_INT, SI_TYPE_STR, SI_TYPE_FLOAT } },
+    { "shader_set_vec3",              SI_TYPE_VOID,  3, { SI_TYPE_INT, SI_TYPE_STR, SI_TYPE_VEC3 } },
+    { "entity_find_with_tag",         SI_TYPE_ENTITY, 1, { SI_TYPE_STR } },
+    { "entity_count_with_tag",        SI_TYPE_INT,    1, { SI_TYPE_STR } },
+    { "entity_add_component",         SI_TYPE_INT,    2, { SI_TYPE_ENTITY, SI_TYPE_STR } },
+    { "entity_get_component",         SI_TYPE_INT,    2, { SI_TYPE_ENTITY, SI_TYPE_STR } }
 };
 
 const SiNativeSig* si_stdlib_lookup_sig(const char* name, uint32_t name_len) {
@@ -638,17 +690,22 @@ static SiValue nat_math_max(SiVM* vm, int argc, SiValue* argv) {
 }
 
 static SiValue nat_math_random_range(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
-    SiEngineContext* ctx = get_ctx(vm);
-    uint32_t x = ctx ? ctx->rng_state : 0x12345678U;
-    x ^= x << 13;
-    x ^= x >> 17;
-    x ^= x << 5;
-    if (ctx) ctx->rng_state = x;
-
-    float norm = (float)(x & 0x00FFFFFFU) / (float)0x01000000U;
+    (void)vm; (void)argc;
+    uint32_t raw = (uint32_t)rprand_get_value_raw();
+    float norm = (float)(raw & 0x00FFFFFFU) / (float)0x01000000U;
     float mn = arg_f(&argv[0]), mx = arg_f(&argv[1]);
     return si_val_float(mn + (mx - mn) * norm);
+}
+
+static SiValue nat_math_random_seed(SiVM* vm, int argc, SiValue* argv) {
+    (void)vm; (void)argc;
+    rprand_set_seed((unsigned long long)(uint64_t)argv[0].as.i);
+    return si_val_void();
+}
+
+static SiValue nat_math_perlin(SiVM* vm, int argc, SiValue* argv) {
+    (void)vm; (void)argc;
+    return si_val_float(stb_perlin_noise3(arg_f(&argv[0]), arg_f(&argv[1]), arg_f(&argv[2]), 0, 0, 0));
 }
 
 /* ============================================================================
@@ -1076,17 +1133,30 @@ static SiValue nat_camera_world_to_screen(SiVM* vm, int argc, SiValue* argv) {
  * ============================================================================ */
 
 static SiValue nat_audio_play_2d(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
-    printf("[AUDIO 2D] '%s' (vol=%.2f, pitch=%.2f)\n",
-           argv[0].as.s ? argv[0].as.s : "", arg_f(&argv[1]), arg_f(&argv[2]));
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    const char* snd = argv[0].as.s ? argv[0].as.s : "";
+    float vol = arg_f(&argv[1]);
+    float pitch = arg_f(&argv[2]);
+    if (ctx && ctx->gfx.audio_play_2d) {
+        ctx->gfx.audio_play_2d(snd, vol, pitch);
+    } else {
+        printf("[AUDIO 2D] '%s' (vol=%.2f, pitch=%.2f)\n", snd, vol, pitch);
+    }
     return si_val_void();
 }
 
 static SiValue nat_audio_play_3d(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    const char* snd = argv[0].as.s ? argv[0].as.s : "";
     SiVec3 p = argv[1].as.v3;
-    printf("[AUDIO 3D] '%s' pos=(%.2f, %.2f, %.2f) vol=%.2f\n",
-           argv[0].as.s ? argv[0].as.s : "", p.x, p.y, p.z, arg_f(&argv[2]));
+    float vol = arg_f(&argv[2]);
+    if (ctx && ctx->gfx.audio_play_3d) {
+        ctx->gfx.audio_play_3d(snd, p, vol, ctx->cam_pos);
+    } else {
+        printf("[AUDIO 3D] '%s' pos=(%.2f, %.2f, %.2f) vol=%.2f\n", snd, p.x, p.y, p.z, vol);
+    }
     return si_val_void();
 }
 
@@ -1094,12 +1164,17 @@ static SiValue nat_audio_play_music(SiVM* vm, int argc, SiValue* argv) {
     (void)argc;
     SiEngineContext* ctx = get_ctx(vm);
     const char* track = argv[0].as.s ? argv[0].as.s : "";
+    float vol = arg_f(&argv[1]);
+    bool loop = argv[2].as.b;
     if (ctx) {
         snprintf(ctx->current_music, sizeof(ctx->current_music), "%s", track);
         ctx->music_playing = true;
     }
-    printf("[MUSIC] Play '%s' (vol=%.2f, loop=%s)\n",
-           track, arg_f(&argv[1]), argv[2].as.b ? "true" : "false");
+    if (ctx && ctx->gfx.audio_play_music) {
+        ctx->gfx.audio_play_music(track, vol, loop);
+    } else {
+        printf("[MUSIC] Play '%s' (vol=%.2f, loop=%s)\n", track, vol, loop ? "true" : "false");
+    }
     return si_val_void();
 }
 
@@ -1107,7 +1182,11 @@ static SiValue nat_audio_stop_music(SiVM* vm, int argc, SiValue* argv) {
     (void)argc; (void)argv;
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx) ctx->music_playing = false;
-    printf("[MUSIC] Stop\n");
+    if (ctx && ctx->gfx.audio_stop_music) {
+        ctx->gfx.audio_stop_music();
+    } else {
+        printf("[MUSIC] Stop\n");
+    }
     return si_val_void();
 }
 
@@ -1174,6 +1253,258 @@ static SiValue nat_debug_draw_line(SiVM* vm, int argc, SiValue* argv) {
 }
 
 /* ============================================================================
+ * M. Window, Extended Input, Resources, 2D & 3D (Dispatched via SiGfxBackend)
+ * ============================================================================ */
+
+static SiValue nat_window_set_size(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.window_set_size) ctx->gfx.window_set_size((int)arg_i(&argv[0]), (int)arg_i(&argv[1]));
+    return si_val_void();
+}
+
+static SiValue nat_window_set_title(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.window_set_title) ctx->gfx.window_set_title(argv[0].as.s);
+    return si_val_void();
+}
+
+static SiValue nat_input_mouse_wheel(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc; (void)argv;
+    SiEngineContext* ctx = get_ctx(vm);
+    return si_val_float((ctx && ctx->gfx.input_mouse_wheel) ? ctx->gfx.input_mouse_wheel() : 0.0f);
+}
+
+static SiValue nat_input_gamepad_available(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    return si_val_bool((ctx && ctx->gfx.input_gamepad_available) ? ctx->gfx.input_gamepad_available((int)arg_i(&argv[0])) : false);
+}
+
+static SiValue nat_input_gamepad_button_pressed(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    return si_val_bool((ctx && ctx->gfx.input_gamepad_button_pressed) ? ctx->gfx.input_gamepad_button_pressed((int)arg_i(&argv[0]), (int)arg_i(&argv[1])) : false);
+}
+
+static SiValue nat_input_gamepad_axis(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    return si_val_float((ctx && ctx->gfx.input_gamepad_axis) ? ctx->gfx.input_gamepad_axis((int)arg_i(&argv[0]), (int)arg_i(&argv[1])) : 0.0f);
+}
+
+static SiValue nat_image_load(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    return si_val_int((ctx && ctx->gfx.image_load) ? (int64_t)ctx->gfx.image_load(argv[0].as.s) : 0);
+}
+
+static SiValue nat_image_unload(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.image_unload) ctx->gfx.image_unload((SiHandle)arg_i(&argv[0]));
+    return si_val_void();
+}
+
+static SiValue nat_texture_load(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    return si_val_int((ctx && ctx->gfx.texture_load) ? (int64_t)ctx->gfx.texture_load(argv[0].as.s) : 0);
+}
+
+static SiValue nat_texture_from_image(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    return si_val_int((ctx && ctx->gfx.texture_from_image) ? (int64_t)ctx->gfx.texture_from_image((SiHandle)arg_i(&argv[0])) : 0);
+}
+
+static SiValue nat_texture_unload(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.texture_unload) ctx->gfx.texture_unload((SiHandle)arg_i(&argv[0]));
+    return si_val_void();
+}
+
+static SiValue nat_draw_texture(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.draw_texture) ctx->gfx.draw_texture((SiHandle)arg_i(&argv[0]), arg_f(&argv[1]), arg_f(&argv[2]), argv[3].as.c);
+    return si_val_void();
+}
+
+static SiValue nat_draw_texture_ex(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.draw_texture_ex) ctx->gfx.draw_texture_ex((SiHandle)arg_i(&argv[0]), argv[1].as.v2, arg_f(&argv[2]), arg_f(&argv[3]), argv[4].as.c);
+    return si_val_void();
+}
+
+static SiValue nat_draw_rect(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.draw_rect) ctx->gfx.draw_rect(arg_f(&argv[0]), arg_f(&argv[1]), arg_f(&argv[2]), arg_f(&argv[3]), argv[4].as.c);
+    return si_val_void();
+}
+
+static SiValue nat_draw_circle(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.draw_circle) ctx->gfx.draw_circle(arg_f(&argv[0]), arg_f(&argv[1]), arg_f(&argv[2]), argv[3].as.c);
+    return si_val_void();
+}
+
+static SiValue nat_model_load(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    return si_val_int((ctx && ctx->gfx.model_load) ? (int64_t)ctx->gfx.model_load(argv[0].as.s) : 0);
+}
+
+static SiValue nat_model_unload(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.model_unload) ctx->gfx.model_unload((SiHandle)arg_i(&argv[0]));
+    return si_val_void();
+}
+
+static SiValue nat_model_draw(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.model_draw) ctx->gfx.model_draw((SiHandle)arg_i(&argv[0]), argv[1].as.v3, arg_f(&argv[2]), argv[3].as.c);
+    return si_val_void();
+}
+
+static SiValue nat_model_draw_ex(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.model_draw_ex) ctx->gfx.model_draw_ex((SiHandle)arg_i(&argv[0]), argv[1].as.v3, argv[2].as.v3, arg_f(&argv[3]), argv[4].as.v3, argv[5].as.c);
+    return si_val_void();
+}
+
+static SiValue nat_anim_load(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    return si_val_int((ctx && ctx->gfx.anim_load) ? (int64_t)ctx->gfx.anim_load(argv[0].as.s) : 0);
+}
+
+static SiValue nat_anim_unload(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.anim_unload) ctx->gfx.anim_unload((SiHandle)arg_i(&argv[0]));
+    return si_val_void();
+}
+
+static SiValue nat_anim_update(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.anim_update) ctx->gfx.anim_update((SiHandle)arg_i(&argv[0]), (SiHandle)arg_i(&argv[1]), (int)arg_i(&argv[2]), (int)arg_i(&argv[3]));
+    return si_val_void();
+}
+
+static SiValue nat_anim_is_valid(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    return si_val_bool((ctx && ctx->gfx.anim_is_valid) ? ctx->gfx.anim_is_valid((SiHandle)arg_i(&argv[0]), (SiHandle)arg_i(&argv[1]), (int)arg_i(&argv[2])) : false);
+}
+
+static SiValue nat_shader_load(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    const char* vp = argv[0].as.s ? argv[0].as.s : "";
+    const char* fp = argv[1].as.s ? argv[1].as.s : "";
+    return si_val_int((ctx && ctx->gfx.shader_load) ? (int64_t)ctx->gfx.shader_load(vp, fp) : 0);
+}
+
+static SiValue nat_shader_unload(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.shader_unload) ctx->gfx.shader_unload((SiHandle)arg_i(&argv[0]));
+    return si_val_void();
+}
+
+static SiValue nat_shader_begin(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.shader_begin) ctx->gfx.shader_begin((SiHandle)arg_i(&argv[0]));
+    return si_val_void();
+}
+
+static SiValue nat_shader_end(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc; (void)argv;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.shader_end) ctx->gfx.shader_end();
+    return si_val_void();
+}
+
+static SiValue nat_shader_set_float(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.shader_set_float) ctx->gfx.shader_set_float((SiHandle)arg_i(&argv[0]), argv[1].as.s ? argv[1].as.s : "", arg_f(&argv[2]));
+    return si_val_void();
+}
+
+static SiValue nat_shader_set_vec3(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.shader_set_vec3) ctx->gfx.shader_set_vec3((SiHandle)arg_i(&argv[0]), argv[1].as.s ? argv[1].as.s : "", argv[2].as.v3);
+    return si_val_void();
+}
+
+static SiValue nat_entity_find_with_tag(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    const char* tag = argv[0].as.s ? argv[0].as.s : "";
+    if (!ctx || !tag[0]) return si_val_entity(SI_HANDLE_NULL);
+    for (int i = 0; i < SI_ENGINE_MAX_ENTITIES; i++) {
+        SiEntitySlot* e = &ctx->entities[i];
+        if (e->occupied && e->active && strcmp(e->tag, tag) == 0) {
+            return si_val_entity(((uint32_t)e->generation << 16) | (uint32_t)(i + 1));
+        }
+    }
+    return si_val_entity(SI_HANDLE_NULL);
+}
+
+static SiValue nat_entity_count_with_tag(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    const char* tag = argv[0].as.s ? argv[0].as.s : "";
+    if (!ctx || !tag[0]) return si_val_int(0);
+    int count = 0;
+    for (int i = 0; i < SI_ENGINE_MAX_ENTITIES; i++) {
+        SiEntitySlot* e = &ctx->entities[i];
+        if (e->occupied && e->active && strcmp(e->tag, tag) == 0) count++;
+    }
+    return si_val_int(count);
+}
+
+static SiValue nat_entity_add_component(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    SiEntitySlot* e = si_engine_get_entity(ctx, argv[0].as.handle);
+    const char* cname = argv[1].as.s ? argv[1].as.s : "";
+    if (!e || !cname[0]) return si_val_int(0);
+    for (int i = 0; i < e->component_count; i++) {
+        if (strcmp(e->components[i], cname) == 0) return si_val_int(i + 1);
+    }
+    if (e->component_count >= SI_ENTITY_MAX_COMPONENTS) return si_val_int(0);
+    int idx = e->component_count++;
+    snprintf(e->components[idx], sizeof(e->components[idx]), "%s", cname);
+    return si_val_int(idx + 1);
+}
+
+static SiValue nat_entity_get_component(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    SiEntitySlot* e = si_engine_get_entity(ctx, argv[0].as.handle);
+    const char* cname = argv[1].as.s ? argv[1].as.s : "";
+    if (!e || !cname[0]) return si_val_int(0);
+    for (int i = 0; i < e->component_count; i++) {
+        if (strcmp(e->components[i], cname) == 0) return si_val_int(i + 1);
+    }
+    return si_val_int(0);
+}
+
+/* ============================================================================
  * Bulk Registration in the VM (via si_register_native)
  * ============================================================================ */
 
@@ -1222,6 +1553,8 @@ bool si_stdlib_register_all(SiVM* vm) {
     ok &= si_register_native(vm, "math_min",              nat_math_min);
     ok &= si_register_native(vm, "math_max",              nat_math_max);
     ok &= si_register_native(vm, "math_random_range",     nat_math_random_range);
+    ok &= si_register_native(vm, "math_random_seed",      nat_math_random_seed);
+    ok &= si_register_native(vm, "math_perlin",           nat_math_perlin);
 
     /* C. Time */
     ok &= si_register_native(vm, "time_delta",            nat_time_delta);
@@ -1289,6 +1622,41 @@ bool si_stdlib_register_all(SiVM* vm) {
     ok &= si_register_native(vm, "debug_warn",            nat_debug_warn);
     ok &= si_register_native(vm, "debug_error",           nat_debug_error);
     ok &= si_register_native(vm, "debug_draw_line",       nat_debug_draw_line);
+
+    /* M. Window, Extended Input, Resources, 2D & 3D */
+    ok &= si_register_native(vm, "window_set_size",              nat_window_set_size);
+    ok &= si_register_native(vm, "window_set_title",             nat_window_set_title);
+    ok &= si_register_native(vm, "input_mouse_wheel",            nat_input_mouse_wheel);
+    ok &= si_register_native(vm, "input_gamepad_available",      nat_input_gamepad_available);
+    ok &= si_register_native(vm, "input_gamepad_button_pressed", nat_input_gamepad_button_pressed);
+    ok &= si_register_native(vm, "input_gamepad_axis",           nat_input_gamepad_axis);
+    ok &= si_register_native(vm, "image_load",                   nat_image_load);
+    ok &= si_register_native(vm, "image_unload",                 nat_image_unload);
+    ok &= si_register_native(vm, "texture_load",                 nat_texture_load);
+    ok &= si_register_native(vm, "texture_from_image",           nat_texture_from_image);
+    ok &= si_register_native(vm, "texture_unload",               nat_texture_unload);
+    ok &= si_register_native(vm, "draw_texture",                 nat_draw_texture);
+    ok &= si_register_native(vm, "draw_texture_ex",              nat_draw_texture_ex);
+    ok &= si_register_native(vm, "draw_rect",                    nat_draw_rect);
+    ok &= si_register_native(vm, "draw_circle",                  nat_draw_circle);
+    ok &= si_register_native(vm, "model_load",                   nat_model_load);
+    ok &= si_register_native(vm, "model_unload",                 nat_model_unload);
+    ok &= si_register_native(vm, "model_draw",                   nat_model_draw);
+    ok &= si_register_native(vm, "model_draw_ex",                nat_model_draw_ex);
+    ok &= si_register_native(vm, "anim_load",                    nat_anim_load);
+    ok &= si_register_native(vm, "anim_unload",                  nat_anim_unload);
+    ok &= si_register_native(vm, "anim_update",                  nat_anim_update);
+    ok &= si_register_native(vm, "anim_is_valid",                nat_anim_is_valid);
+    ok &= si_register_native(vm, "shader_load",                  nat_shader_load);
+    ok &= si_register_native(vm, "shader_unload",                nat_shader_unload);
+    ok &= si_register_native(vm, "shader_begin",                 nat_shader_begin);
+    ok &= si_register_native(vm, "shader_end",                   nat_shader_end);
+    ok &= si_register_native(vm, "shader_set_float",             nat_shader_set_float);
+    ok &= si_register_native(vm, "shader_set_vec3",              nat_shader_set_vec3);
+    ok &= si_register_native(vm, "entity_find_with_tag",         nat_entity_find_with_tag);
+    ok &= si_register_native(vm, "entity_count_with_tag",        nat_entity_count_with_tag);
+    ok &= si_register_native(vm, "entity_add_component",         nat_entity_add_component);
+    ok &= si_register_native(vm, "entity_get_component",         nat_entity_get_component);
 
     return ok;
 }

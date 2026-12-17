@@ -11,5 +11,6 @@
             "comments": "off",
             "strings": "off"
         }
-    }
+    },
+    "cmake.sourceDirectory": "C:/Users/emers/OneDrive/Área de Trabalho/Ideias de Projetos/Ling Simples/raylib-master"
 }

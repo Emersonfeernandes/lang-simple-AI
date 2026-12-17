@@ -384,6 +384,15 @@ SiVMState si_vm_step(SiVM* vm, float delta_time) {
                 break;
             }
 
+            case OP_DUP: {
+                if (vm->sp < 1) {
+                    vm_runtime_error(vm, "Stack underflow em OP_DUP.");
+                    return SI_VM_ERROR;
+                }
+                if (!vm_push(vm, vm->stack[vm->sp - 1])) return SI_VM_ERROR;
+                break;
+            }
+
             case OP_DUP2: {
                 if (vm->sp < 2) {
                     vm_runtime_error(vm, "Stack underflow em OP_DUP2.");
@@ -679,6 +688,49 @@ SiVMState si_vm_step(SiVM* vm, float delta_time) {
             case OP_LOOP: {
                 uint16_t offset = READ_U16();
                 vm->ip -= offset;
+                break;
+            }
+
+            case OP_CALL_VIRTUAL: {
+                uint8_t method_slot = READ_BYTE();
+                uint8_t argc        = READ_BYTE();
+
+                if (vm->frame_count >= SI_FRAMES_MAX) {
+                    vm_runtime_error(vm, "Call stack overflow (limite de %d frames).", SI_FRAMES_MAX);
+                    return SI_VM_ERROR;
+                }
+                if (argc < 1 || vm->sp < (int32_t)argc) {
+                    vm_runtime_error(vm, "Stack underflow em OP_CALL_VIRTUAL.");
+                    return SI_VM_ERROR;
+                }
+
+                SiValue recv = vm->stack[vm->sp - (int32_t)argc];
+                if (recv.type != SI_TYPE_STRUCT || recv.as.struct_id < 0 ||
+                    recv.as.struct_id >= vm->struct_count) {
+                    vm_runtime_error(vm, "Receptor invalido em chamada virtual (objeto nulo ou invalido).");
+                    return SI_VM_ERROR;
+                }
+
+                uint8_t def_idx = vm->structs[recv.as.struct_id].def_idx;
+                if (def_idx >= vm->chunk->struct_count ||
+                    method_slot >= vm->chunk->structs[def_idx].method_count) {
+                    vm_runtime_error(vm, "Slot de vtable invalido (%u) para classe #%u.",
+                                     method_slot, def_idx);
+                    return SI_VM_ERROR;
+                }
+
+                int16_t func_idx = vm->chunk->structs[def_idx].vtable[method_slot];
+                if (func_idx < 0 || (uint32_t)func_idx >= vm->chunk->function_count) {
+                    vm_runtime_error(vm, "Metodo virtual nao implementado no slot %u.", method_slot);
+                    return SI_VM_ERROR;
+                }
+
+                const SiFunctionEntry* fn = &vm->chunk->functions[func_idx];
+                SiCallFrame* frame = &vm->frames[vm->frame_count++];
+                frame->return_ip = vm->ip;
+                frame->base_sp = vm->sp - (int32_t)argc;
+                frame->discard_return = false;
+                vm->ip = fn->entry_ip;
                 break;
             }
 

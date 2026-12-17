@@ -1,0 +1,71 @@
+# Demonstration of inheriting from 'abstract class GameMain'
+use "../stdlib/game_main.si"
+
+class Jogador : GameMain {
+    int   frame_count
+    float velocidade
+
+    fn init(str nome_jogador, float vel) {
+        self.name = nome_jogador
+        self.tag = "jogador"
+        self.active = true
+        self.started = false
+        self.frame_count = 0
+        self.velocidade = vel
+        self.game_object = self.find("Player")
+    }
+
+    override fn awake() {
+        print("[awake]", self.name, "carregado! Adicionando componentes...")
+        int rb = self.add_component("RigidBody")
+        int col = self.add_component("BoxCollider")
+        print("  RigidBody id:", rb, "| BoxCollider id:", col, "| get_component:", self.get_component("RigidBody"))
+    }
+
+    override fn on_enable() {
+        print("[on_enable]", self.name, "ativado na cena!")
+    }
+
+    override fn start() {
+        print("[start]", self.name, "tag=='jogador'?", self.compare_tag("jogador"),
+              "| total com tag 'jogador':", self.find_game_objects_with_tag("jogador"))
+        entity caixa = self.create_primitive("Cube", vec3(3.0, 0.5, 2.0))
+        print("  Primitiva 'Cube' criada! Valida?", entity_is_valid(caixa))
+        self.on_collision_enter(caixa)
+    }
+
+    override fn fixed_update() {
+        self.frame_count++
+    }
+
+    override fn update() {
+        print("[update] frame", self.frame_count, "| vel:", self.velocidade)
+    }
+
+    override fn late_update() {
+        if self.frame_count == 2 {
+            entity moeda = self.instantiate("Moeda", vec3(1.0, 1.0, 0.0), quat_euler(0.0, 0.0, 0.0))
+            self.on_trigger_enter(moeda)
+            self.destroy(moeda, 0.0)
+        }
+    }
+
+    override fn on_collision_enter(entity other) {
+        print("[on_collision_enter] Colidiu com entidade valida?", entity_is_valid(other))
+    }
+
+    override fn on_trigger_enter(entity other) {
+        print("[on_trigger_enter] Atravessou trigger! Valida?", entity_is_valid(other))
+    }
+
+    override fn on_disable() {
+        print("[on_disable]", self.name, "desativado!")
+    }
+
+    override fn on_destroy() {
+        print("[on_destroy]", self.name, "destruido com sucesso!")
+    }
+}
+
+Jogador p = Jogador("Heroi", 7.5)
+gamemain_run(p, 3)

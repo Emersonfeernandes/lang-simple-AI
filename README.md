@@ -1,6 +1,6 @@
 # Language Simple (`.si`)
 
-An open-source, lightweight, statically typed programming language written in **pure C11**, built for **game development** with a stack-based bytecode VM (`.sic`), cooperative coroutines (`wait`), zero-`malloc` runtime execution, and native Raylib 3D integration.
+An open-source, lightweight, statically typed programming language written in **pure C11**, built for **game development** with **zero external dependencies**, a stack-based bytecode VM (`.sic` v4), portable 128-bit SIMD acceleration, an AOT C11 transpiler (`--aot`), cooperative coroutines (`wait`), full Level-3 OOP (`class`, `abstract class`, inheritance, O(1) static vtable polymorphism), and an embedded **native Win32 + OpenGL + `miniaudio` + GLSL Shader** 2D/3D engine — all inside a single unified `simple.exe`.
 
 > **Built with C. Improved by the community.**
 
@@ -12,51 +12,43 @@ An open-source, lightweight, statically typed programming language written in **
 
 ## Highlights
 
-- **Clean Python-inspired syntax with `{ }` blocks**: no mandatory semicolons, no mandatory parentheses around `if`/`while`/`for` conditions, `#` comments.
-- **Fast Stack-Based VM & Binary Bytecode (`.sic`)**: static type checking at compile time, `O(1)` local/global variable slots, `O(1)` native function dispatch, and **zero heap allocations inside `si_vm_step()`**.
-- **Cooperative Coroutines (`wait`)**: Rockstar-style non-blocking `wait(seconds)` and `wait(0.0)` (yield 1 frame), even inside nested `fn` calls, with per-frame instruction budget protection against infinite loops.
-- **Full v0.2 Language Features**: functions (`fn`/`return` + Call Stack + recursion), custom `struct`s, fixed-size arrays, vector/color field access (`.x/.y/.z/.w`, `.r/.g/.b/.a`), compound assignments (`+=`, `-=`, `*=`, `/=`), `for`/`break`/`continue`, short-circuit `&&`/`||`, and string concatenation (`+`).
-- **94 Built-in Game Runtime Natives**: `vec2`, `vec3`, `quat`, `color`, `math_*`, `time_*`, `entity_*`, `transform_*`, `physics_*` (with a pluggable `SiPhysicsBackend` for JoltC/ODE/Box2D), `input_*`, `camera_*`, `audio_*`, `scene_*`, `debug_*`, `script_*` (multi-script `SiScheduler` + bytecode cache), and `event_*` (`SiEventBus`).
-- **Standalone Double-Click Packaging**: `simple build script.si` bundles your compiled `.sic` into a self-contained `.exe`.
-- **Built-in Disassembler**: inspect compiled `.sic` bytecode with `simple --disasm <file.sic>`.
+- **100% Zero External Dependencies**: No Raylib, no SDL, no GLFW, no GLAD required. Compiles directly with GCC/Clang using only standard OS libraries (`-lopengl32 -lgdi32 -lwinmm -luser32 -lole32 -lm` on Windows, `-lm` on Linux/macOS).
+- **Single Unified Executable (`simple.exe`)**: Compiler, bytecode VM, disassembler, AOT C11 transpiler, standalone packager, and the full 2D/3D OpenGL + Audio + Shader engine in one binary.
+- **Clean Python-inspired Syntax with `{ }` Blocks**: No mandatory semicolons, no mandatory parentheses around `if`/`while`/`for` conditions, `#` comments, `i++`/`i--`, compound assignments (`+=`, `-=`, `*=`, `/=`), and modular imports (`use "file.si"` / `use structs from "file.si"`).
+- **Full Level-3 OOP (Zero `malloc`, Zero GC)**: `class`, `abstract class`, single inheritance (`class Boss : Entidade`), constructors (`fn init`), implicit `self`, and polymorphic `override` dispatched in **O(1)** via a static vtable (`OP_CALL_VIRTUAL`), including `wait()` inside methods!
+- **`stdlib/game_main.si` (`abstract class GameMain`)**: Unity-inspired MonoBehaviour/GameObject lifecycle base class (`awake`, `on_enable`, `start`, `fixed_update`, `update`, `late_update`, `on_collision_*`, `on_trigger_*`, `set_active`, `add_component`, `get_component`, `instantiate`, `destroy`, `invoke`, `start_coroutine`).
+- **SIMD Acceleration & AOT C11 Backend**: Portable 128-bit SIMD (`x86 SSE` / `ARM NEON` / scalar fallback) + `simple build --aot` transpiling `.si` (including `wait()` stackless coroutines) to native `-O3 -march=native` C11 binaries.
+- **120+ Built-in Game Runtime Natives**: `vec2`, `vec3`, `quat`, `color`, `math_*` (including `math_perlin` and deterministic Xoshiro128** `math_random_seed`), `time_*`, `window_*`, `input_*` (keyboard, mouse, scroll wheel, XInput gamepad), `image_*`, `texture_*`, `draw_*`, `model_*` (`.glb`/`.gltf` with GPU VBOs), `anim_*`, `shader_*` (GLSL), `entity_*` (tags & components), `transform_*`, `physics_*`, `camera_*`, `audio_*` (`miniaudio.h`), `scene_*`, `debug_*`, `script_*`, and `event_*`.
 
 ---
 
-## Example (`.si`)
+## Example (`.si`) — OOP & `GameMain`
 
-```c
-struct Soldado {
-    entity ent
-    float vida
-}
+```simple
+use "../stdlib/game_main.si"
 
-fn aplicar_dano(Soldado s, float dano) {
-    s.vida -= dano
-    debug_log("Vida restante: " + s.vida)
-    wait(0.1)
-}
+class Jogador : GameMain {
+    float velocidade
 
-entity jogador = entity_find("Player")
-Soldado s
-s.ent = entity_spawn("Soldado", vec3(10.0, 0.0, 25.0), quat_euler(0.0, 180.0, 0.0))
-s.vida = 100.0
-
-while entity_is_valid(s.ent) {
-    vec3 pj = transform_get_pos(jogador)
-    vec3 ps = transform_get_pos(s.ent)
-
-    if vec3_distance(pj, ps) < 15.0 {
-        transform_look_at(s.ent, pj)
-        if physics_raycast(ps, transform_get_forward(s.ent), 15.0) {
-            debug_draw_line(ps, pj, color(1.0, 0.0, 0.0, 1.0), 0.2)
-            audio_play_3d("tiro.wav", ps, 0.8)
-            aplicar_dano(s, 10.0)
-            wait(1.0)
-        }
+    fn init(str nome, float vel) {
+        self.name = nome
+        self.tag = "jogador"
+        self.active = true
+        self.velocidade = vel
+        self.game_object = self.find("Player")
     }
 
-    wait(0.0)
+    override fn awake() {
+        self.add_component("RigidBody")
+    }
+
+    override fn update() {
+        print(self.name, "movendo com velocidade:", self.velocidade)
+    }
 }
+
+Jogador p = Jogador("Heroi", 7.5)
+gamemain_run(p, 3)
 ```
 
 ---
@@ -64,27 +56,18 @@ while entity_is_valid(s.ent) {
 ## Building from Source
 
 ### Prerequisites
-- A C11 compiler (`gcc`, `clang`, or MSVC).
-- *(Optional, for `motor_si`)* [Raylib](https://www.raylib.com/) installed for the 3D engine frontend.
+- Only a C11 compiler (`gcc`, `clang`, or MSVC). **No external libraries to install.**
 
 ### Compile
 
 ```bash
-# Build headless CLI (pure C11, zero external dependencies)
-make simple
-
-# Build 3D Raylib engine frontend
-make motor_si
-
-# Or compile both
-make all
+# Builds unified simple / simple.exe (includes 2D/3D OpenGL + Audio + Shaders on Windows)
+make
 ```
 
-Manual GCC commands (Windows MSYS2/MinGW):
+Manual GCC command (Windows MSYS2/MinGW):
 ```powershell
-gcc -std=c11 -Wall -Wextra -Wpedantic -O2 -Iinclude src/main.c src/si_lexer.c src/si_compiler.c src/si_vm.c src/si_stdlib.c src/si_physics_default.c src/si_scheduler.c src/si_events.c src/si_disasm.c src/si_package.c -o simple.exe -lm
-
-gcc -std=c11 -Wall -Wextra -Wpedantic -O2 -Iinclude src/motor_raylib.c src/si_lexer.c src/si_compiler.c src/si_vm.c src/si_stdlib.c src/si_physics_default.c src/si_scheduler.c src/si_events.c src/si_disasm.c src/si_package.c -o motor_si.exe -lraylib -lopengl32 -lgdi32 -lwinmm -lm
+gcc -std=c11 -Wall -Wextra -Wpedantic -O3 -march=native -DSI_ENABLE_ENGINE -Iinclude -I. src/si_lexer.c src/si_compiler.c src/si_vm.c src/si_stdlib.c src/si_physics_default.c src/si_scheduler.c src/si_events.c src/si_disasm.c src/si_package.c src/si_codegen_c.c engine/core/si_window.c engine/core/si_timer.c engine/core/si_backend_bind.c engine/core/si_engine_runner.c engine/input/si_input.c engine/graphics/si_gl_loader.c engine/graphics/si_renderer.c engine/graphics/si_shader.c engine/resources/si_resources.c engine/2d/si_renderer2d.c engine/3d/si_renderer3d.c engine/audio/si_audio.c src/main.c -o simple.exe -lopengl32 -lgdi32 -lwinmm -luser32 -lole32 -lm
 ```
 
 ---
@@ -93,18 +76,23 @@ gcc -std=c11 -Wall -Wextra -Wpedantic -O2 -Iinclude src/motor_raylib.c src/si_le
 
 ```bash
 # Compile .si -> .sic and run in the 60 FPS headless simulator
-./simple examples/v02_demo.si
+./simple examples/oop_demo.si
+./simple examples/gamemain_demo.si
 
-# Inspect compiled bytecode with the disassembler
-./simple --disasm examples/v02_demo.sic
+# Open the interactive 2D/3D OpenGL + Audio + Shader engine window
+./simple play examples/missao.si
 
-# Package a .si script into a standalone double-click executable
+# Package a .si script into a standalone double-click executable (2D/3D Window or Console)
 ./simple build examples/missao.si
 ./simple build examples/teste.si --console
 ./simple build examples/missao.si -o my_game.exe
 
-# Run interactively in the 3D Raylib engine (WASD = move, SPACE = spawn parallel drone script)
-./motor_si examples/missao.si
+# Transpile to C11 AOT and compile with GCC -O3 -march=native
+./simple --emit-c benchmarks/particles.si
+./simple build --aot benchmarks/particles.si -o particles_aot.exe
+
+# Inspect compiled bytecode with the disassembler
+./simple --disasm examples/oop_demo.sic
 ```
 
 ---
@@ -114,10 +102,21 @@ gcc -std=c11 -Wall -Wextra -Wpedantic -O2 -Iinclude src/motor_raylib.c src/si_le
 ```text
 lang-simple-AI/
 ├── .github/                 # Issue templates, PR template, and GitHub Actions CI
-├── docs/                    # Full language documentation (docs/LINGUAGEM_SIMPLE.md)
-├── examples/                # Sample .si scripts (teste, soldado, missao, v02_demo)
-├── include/                 # Public C11 headers (si_common, si_compiler, si_vm, si_stdlib, ...)
-├── src/                     # Compiler, VM, Stdlib, Physics, Scheduler, EventBus, Disasm, Packager
+├── benchmarks/              # Performance benchmarks (particles.si)
+├── docs/                    # Full documentation (SIMPLE_LANGUAGE.md & LINGUAGEM_SIMPLE.md)
+├── engine/                  # Zero-dependency modular 2D/3D engine (Win32, OpenGL, VBOs, GLSL, XInput, miniaudio)
+│   ├── core/                # Window, high-res timer, backend vtable binder, engine runner
+│   ├── input/               # Keyboard, mouse, scroll wheel, dynamic XInput gamepad
+│   ├── graphics/            # OpenGL extension loader (SDL_opengl_glext.h), 3D renderer, GLSL shaders
+│   ├── resources/           # Generational-handle pools (stb_image, cgltf, GPU VBOs/EBOs)
+│   ├── 2d/                  # 2D orthographic sprites, rectangles, circles
+│   ├── 3d/                  # Indexed VBO mesh drawing & glTF keyframe animations
+│   └── audio/               # 2D/3D spatialized sound & music streaming (miniaudio.h)
+├── examples/                # Sample scripts (teste, soldado, missao, v02_demo, use_demo, oop_demo, gamemain_demo)
+├── include/                 # Public C11 headers + single-header third_party/ libraries
+├── src/                     # Compiler, VM, Stdlib, SIMD, AOT C11 Codegen, Physics, Scheduler, EventBus, Packager
+├── stdlib/                  # Standard .si libraries (game_main.si — abstract class GameMain)
+├── vscode-si/               # VS Code syntax highlighting & snippets extension
 ├── Makefile
 ├── CONTRIBUTING.md
 ├── CODE_OF_CONDUCT.md

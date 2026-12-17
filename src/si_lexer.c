@@ -94,7 +94,14 @@ static SiTokenType check_keyword(const SiLexer* lexer, uint32_t offset,
 
 static SiTokenType identifier_type(const SiLexer* lexer) {
     switch (lexer->start[0]) {
-        case 'a': return check_keyword(lexer, 1, 2, "nd", TOKEN_KW_AND);
+        case 'a':
+            if (lexer->current - lexer->start > 1) {
+                switch (lexer->start[1]) {
+                    case 'b': return check_keyword(lexer, 2, 6, "stract", TOKEN_KW_ABSTRACT);
+                    case 'n': return check_keyword(lexer, 2, 1, "d",      TOKEN_KW_AND);
+                }
+            }
+            break;
         case 'b':
             if (lexer->current - lexer->start > 1) {
                 switch (lexer->start[1]) {
@@ -106,7 +113,14 @@ static SiTokenType identifier_type(const SiLexer* lexer) {
         case 'c':
             if (lexer->current - lexer->start > 1) {
                 switch (lexer->start[1]) {
-                    case 'l': return check_keyword(lexer, 2, 2, "ip", TOKEN_KW_CLIP);
+                    case 'l':
+                        if (lexer->current - lexer->start > 2) {
+                            switch (lexer->start[2]) {
+                                case 'a': return check_keyword(lexer, 3, 2, "ss", TOKEN_KW_CLASS);
+                                case 'i': return check_keyword(lexer, 3, 1, "p",  TOKEN_KW_CLIP);
+                            }
+                        }
+                        break;
                     case 'o':
                         if (lexer->current - lexer->start > 2) {
                             switch (lexer->start[2]) {
@@ -146,7 +160,14 @@ static SiTokenType identifier_type(const SiLexer* lexer) {
             }
             break;
         case 'n': return check_keyword(lexer, 1, 2, "ot",    TOKEN_KW_NOT);
-        case 'o': return check_keyword(lexer, 1, 1, "r",     TOKEN_KW_OR);
+        case 'o':
+            if (lexer->current - lexer->start > 1) {
+                switch (lexer->start[1]) {
+                    case 'r': return check_keyword(lexer, 2, 0, "",      TOKEN_KW_OR);
+                    case 'v': return check_keyword(lexer, 2, 6, "erride", TOKEN_KW_OVERRIDE);
+                }
+            }
+            break;
         case 'q': return check_keyword(lexer, 1, 3, "uat",   TOKEN_KW_QUAT);
         case 'r': return check_keyword(lexer, 1, 5, "eturn", TOKEN_KW_RETURN);
         case 's':
@@ -250,6 +271,7 @@ SiToken si_lexer_next_token(SiLexer* lexer) {
         case ']': return make_token(lexer, TOKEN_RBRACKET);
         case ',': return make_token(lexer, TOKEN_COMMA);
         case '.': return make_token(lexer, TOKEN_DOT);
+        case ':': return make_token(lexer, TOKEN_COLON);
         case ';': return make_token(lexer, TOKEN_SEMICOLON);
         case '+':
             if (match(lexer, '+')) return make_token(lexer, TOKEN_PLUS_PLUS);

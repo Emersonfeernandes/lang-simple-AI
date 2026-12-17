@@ -387,6 +387,27 @@ static int find_struct_field(const SiStructDef* def, const char* name, uint32_t 
     return -1;
 }
 
+static int find_class_method(const SiStructDef* def, const char* name, uint32_t len) {
+    for (uint32_t i = 0; i < def->method_count; i++) {
+        if (strlen(def->method_names[i]) == len &&
+            memcmp(def->method_names[i], name, len) == 0) {
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
+static bool is_struct_assignable(const SiChunk* chunk, int target_st, int value_st) {
+    if (target_st < 0 || value_st < 0) return true;
+    int cur = value_st;
+    int guard = 0;
+    while (cur >= 0 && cur < (int)chunk->struct_count && guard++ < SI_MAX_STRUCT_DEFS) {
+        if (cur == target_st) return true;
+        cur = chunk->structs[cur].parent_struct;
+    }
+    return false;
+}
+
 static int find_function(const SiChunk* chunk, const char* name, uint32_t len) {
     for (uint32_t i = 0; i < chunk->function_count; i++) {
         if (strlen(chunk->functions[i].name) == len &&
@@ -556,10 +577,53 @@ static void       parse_block(SiParser* p);
 
 static SiExprType parse_call(SiParser* p, SiToken name_tok) {
     /* '(' has already been consumed */
-    /* 1. Struct constructor: StructName() */
+    /* 1. Struct / Class constructor: StructName() or ClassName(args...) */
     int st_idx = find_struct_def(p->chunk, name_tok.start, name_tok.length);
     if (st_idx >= 0) {
-        consume(p, TOKEN_RPAREN, "Construtor de struct nao recebe argumentos; use '()'.");
+        SiStructDef* def = &p->chunk->structs[st_idx];
+        if (def->is_abstract) {
+            char msg[160];
+            snprintf(msg, sizeof(msg),
+                     "Classe abstrata '%s' nao pode ser instanciada diretamente; deve ser herdada.",
+                     def->name);
+            error_at(p, &name_tok, msg);
+            return expr_struct(st_idx);
+        }
+        if (def->init_func_idx >= 0) {
+            SiFunctionEntry* init_fn = &p->chunk->functions[def->init_func_idx];
+            emit_byte(p, OP_NEW_STRUCT);
+            emit_byte(p, (uint8_t)st_idx);
+            emit_byte(p, OP_DUP);
+
+            uint8_t init_args = 0;
+            if (!check(p, TOKEN_RPAREN)) {
+                do {
+                    if (init_args >= 15) {
+                        error_current(p, "Maximo de 15 argumentos em construtor init.");
+                        break;
+                    }
+                    parse_expression(p);
+                    init_args++;
+                } while (match_token(p, TOKEN_COMMA));
+            }
+            consume(p, TOKEN_RPAREN, "Esperado ')' apos argumentos do construtor.");
+
+            if ((uint8_t)(1 + init_args) != init_fn->arity) {
+                char msg[128];
+                snprintf(msg, sizeof(msg),
+                         "Construtor '%s.init' espera %u argumento(s), mas recebeu %u.",
+                         def->name, (unsigned)(init_fn->arity - 1), init_args);
+                error_at(p, &name_tok, msg);
+            }
+
+            emit_byte(p, OP_CALL);
+            emit_byte(p, (uint8_t)def->init_func_idx);
+            emit_byte(p, (uint8_t)(1 + init_args));
+            emit_byte(p, OP_POP); /* Discard void return; initialized object stays on stack */
+            return expr_struct(st_idx);
+        }
+
+        consume(p, TOKEN_RPAREN, "Construtor de struct sem 'fn init' nao recebe argumentos; use '()'.");
         emit_byte(p, OP_NEW_STRUCT);
         emit_byte(p, (uint8_t)st_idx);
         return expr_struct(st_idx);
@@ -780,17 +844,57 @@ static SiExprType parse_primary(SiParser* p) {
             }
         }
 
-        /* 4. Field access via '.': pos.y = expr | s1.vida -= 10.0 | s1.ent */
+        /* 4. Field access or polymorphic method call via '.' */
         if (!p->current.preceded_by_newline && match_token(p, TOKEN_DOT)) {
             int field_idx = -1;
             SiExprType field_info = expr_type(SI_TYPE_FLOAT);
 
             if (var_info.type == SI_TYPE_STRUCT && var_info.struct_idx >= 0) {
                 SiStructDef* def = &p->chunk->structs[var_info.struct_idx];
-                consume(p, TOKEN_IDENTIFIER, "Esperado nome do campo da struct apos '.'.");
-                field_idx = find_struct_field(def, p->previous.start, p->previous.length);
+                consume(p, TOKEN_IDENTIFIER, "Esperado nome do campo ou metodo apos '.'.");
+                SiToken mem_tok = p->previous;
+
+                /* Polymorphic method call: obj.method(args...) */
+                if (!p->current.preceded_by_newline && match_token(p, TOKEN_LPAREN)) {
+                    int mslot = find_class_method(def, mem_tok.start, mem_tok.length);
+                    if (mslot < 0) {
+                        error_at(p, &mem_tok, "Metodo inexistente nesta classe/struct.");
+                        return expr_type(SI_TYPE_VOID);
+                    }
+                    SiFunctionEntry* mfn = &p->chunk->functions[def->vtable[mslot]];
+                    emit_byte(p, get_op);
+                    emit_byte(p, (uint8_t)slot);
+
+                    uint8_t margs = 0;
+                    if (!check(p, TOKEN_RPAREN)) {
+                        do {
+                            if (margs >= 15) {
+                                error_current(p, "Maximo de 15 argumentos em chamada de metodo.");
+                                break;
+                            }
+                            parse_expression(p);
+                            margs++;
+                        } while (match_token(p, TOKEN_COMMA));
+                    }
+                    consume(p, TOKEN_RPAREN, "Esperado ')' apos argumentos do metodo.");
+
+                    if ((uint8_t)(1 + margs) != mfn->arity) {
+                        char msg[128];
+                        snprintf(msg, sizeof(msg),
+                                 "Metodo '%s.%.*s' espera %u argumento(s), mas recebeu %u.",
+                                 def->name, (int)mem_tok.length, mem_tok.start,
+                                 (unsigned)(mfn->arity - 1), margs);
+                        error_at(p, &mem_tok, msg);
+                    }
+                    emit_byte(p, OP_CALL_VIRTUAL);
+                    emit_byte(p, (uint8_t)mslot);
+                    emit_byte(p, (uint8_t)(1 + margs));
+                    return expr_type((SiType)mfn->return_type);
+                }
+
+                field_idx = find_struct_field(def, mem_tok.start, mem_tok.length);
                 if (field_idx < 0) {
-                    error_previous(p, "Campo inexistente nesta struct.");
+                    error_at(p, &mem_tok, "Campo inexistente nesta struct/classe.");
                     return expr_type(SI_TYPE_VOID);
                 }
                 SiType ft = (SiType)def->field_types[field_idx];
@@ -904,10 +1008,48 @@ static SiExprType parse_postfix(SiParser* p) {
         if (!p->current.preceded_by_newline && match_token(p, TOKEN_DOT)) {
             if (t.type == SI_TYPE_STRUCT && t.struct_idx >= 0) {
                 SiStructDef* def = &p->chunk->structs[t.struct_idx];
-                consume(p, TOKEN_IDENTIFIER, "Esperado nome do campo da struct apos '.'.");
-                int field_idx = find_struct_field(def, p->previous.start, p->previous.length);
+                consume(p, TOKEN_IDENTIFIER, "Esperado nome do campo ou metodo apos '.'.");
+                SiToken mem_tok = p->previous;
+
+                /* Chained polymorphic method call: arr[i].method(args...) */
+                if (!p->current.preceded_by_newline && match_token(p, TOKEN_LPAREN)) {
+                    int mslot = find_class_method(def, mem_tok.start, mem_tok.length);
+                    if (mslot < 0) {
+                        error_at(p, &mem_tok, "Metodo inexistente nesta classe/struct.");
+                        return expr_type(SI_TYPE_VOID);
+                    }
+                    SiFunctionEntry* mfn = &p->chunk->functions[def->vtable[mslot]];
+                    uint8_t margs = 0;
+                    if (!check(p, TOKEN_RPAREN)) {
+                        do {
+                            if (margs >= 15) {
+                                error_current(p, "Maximo de 15 argumentos em chamada de metodo.");
+                                break;
+                            }
+                            parse_expression(p);
+                            margs++;
+                        } while (match_token(p, TOKEN_COMMA));
+                    }
+                    consume(p, TOKEN_RPAREN, "Esperado ')' apos argumentos do metodo.");
+
+                    if ((uint8_t)(1 + margs) != mfn->arity) {
+                        char msg[128];
+                        snprintf(msg, sizeof(msg),
+                                 "Metodo '%s.%.*s' espera %u argumento(s), mas recebeu %u.",
+                                 def->name, (int)mem_tok.length, mem_tok.start,
+                                 (unsigned)(mfn->arity - 1), margs);
+                        error_at(p, &mem_tok, msg);
+                    }
+                    emit_byte(p, OP_CALL_VIRTUAL);
+                    emit_byte(p, (uint8_t)mslot);
+                    emit_byte(p, (uint8_t)(1 + margs));
+                    t = expr_type((SiType)mfn->return_type);
+                    continue;
+                }
+
+                int field_idx = find_struct_field(def, mem_tok.start, mem_tok.length);
                 if (field_idx < 0) {
-                    error_previous(p, "Campo inexistente nesta struct.");
+                    error_at(p, &mem_tok, "Campo inexistente nesta struct/classe.");
                     return expr_type(SI_TYPE_VOID);
                 }
                 emit_byte(p, OP_GET_FIELD);
@@ -1174,29 +1316,209 @@ static void parse_block(SiParser* p) {
  * Declarations: Struct, Function (fn), and Variable / Array
  * ============================================================================ */
 
-static void parse_struct_declaration(SiParser* p) {
-    if (p->function_depth > 0 || p->scope_depth > 0) {
-        error_previous(p, "Structs devem ser declaradas no escopo raiz do script.");
+static void parse_method_declaration(SiParser* p, uint32_t def_idx, bool is_override) {
+    SiStructDef* def = &p->chunk->structs[def_idx];
+    consume(p, TOKEN_IDENTIFIER, "Esperado nome do metodo apos 'fn'.");
+    SiToken fn_name = p->previous;
+
+    if (p->chunk->function_count >= SI_FUNCTIONS_MAX) {
+        error_at(p, &fn_name, "Limite maximo de funcoes/metodos atingido.");
+        return;
     }
 
-    consume(p, TOKEN_IDENTIFIER, "Esperado nome da struct apos 'struct'.");
+    bool is_init = (fn_name.length == 4 && memcmp(fn_name.start, "init", 4) == 0);
+    if (is_init && is_override) {
+        error_at(p, &fn_name, "Construtor 'init' nao deve usar 'override'.");
+    }
+
+    /* Snapshot globals */
+    p->global_count = p->local_count;
+    if (p->global_count > 0) {
+        memcpy(p->globals, p->locals, sizeof(SiLocal) * p->global_count);
+    }
+
+    uint32_t skip_jump = emit_jump(p, OP_JUMP);
+
+    uint32_t func_idx = p->chunk->function_count++;
+    SiFunctionEntry* fn_entry = &p->chunk->functions[func_idx];
+    memset(fn_entry, 0, sizeof(SiFunctionEntry));
+    snprintf(fn_entry->name, sizeof(fn_entry->name), "%.30s__%.*s",
+             def->name, (int)(fn_name.length < 30 ? fn_name.length : 30), fn_name.start);
+    fn_entry->entry_ip = p->chunk->code_count;
+    fn_entry->arity = 0;
+    fn_entry->return_type = (uint8_t)SI_TYPE_ANY;
+
+    /* Register into constructor slot or O(1) static vtable */
+    if (is_init) {
+        def->init_func_idx = (int16_t)func_idx;
+    } else {
+        int existing = find_class_method(def, fn_name.start, fn_name.length);
+        if (is_override) {
+            if (existing < 0) {
+                error_at(p, &fn_name, "Metodo marcado com 'override' nao existe na classe pai.");
+            } else {
+                def->vtable[existing] = (int16_t)func_idx;
+            }
+        } else if (existing >= 0) {
+            def->vtable[existing] = (int16_t)func_idx;
+        } else {
+            if (def->method_count >= SI_MAX_CLASS_METHODS) {
+                error_at(p, &fn_name, "Limite maximo de metodos por classe atingido (16).");
+            } else {
+                uint32_t mslot = def->method_count++;
+                uint32_t mlen = fn_name.length < 31 ? fn_name.length : 31;
+                memcpy(def->method_names[mslot], fn_name.start, mlen);
+                def->method_names[mslot][mlen] = '\0';
+                def->vtable[mslot] = (int16_t)func_idx;
+            }
+        }
+    }
+
+    /* Isolate local slots for this method's CallFrame */
+    SiLocal saved_locals[SI_VARS_MAX];
+    uint32_t saved_local_count = p->local_count;
+    if (saved_local_count > 0) {
+        memcpy(saved_locals, p->locals, sizeof(SiLocal) * saved_local_count);
+    }
+    p->local_count = 0;
+    p->function_depth++;
+    p->scope_depth++;
+    p->current_fn_return = SI_TYPE_VOID;
+
+    /* Implicit local slot 0: 'self' typed as the owning class */
+    SiToken self_tok = { TOKEN_IDENTIFIER, "self", 4, fn_name.line, false };
+    declare_local(p, &self_tok, expr_struct((int)def_idx));
+    fn_entry->arity = 1;
+
+    consume(p, TOKEN_LPAREN, "Esperado '(' apos nome do metodo.");
+    if (!check(p, TOKEN_RPAREN)) {
+        do {
+            SiType ptype = SI_TYPE_VOID;
+            int pstruct = -1;
+            if (!match_builtin_type(p, &ptype)) {
+                if (check(p, TOKEN_IDENTIFIER)) {
+                    int st = find_struct_def(p->chunk, p->current.start, p->current.length);
+                    if (st >= 0) {
+                        advance_token(p);
+                        ptype = SI_TYPE_STRUCT;
+                        pstruct = st;
+                    } else {
+                        error_current(p, "Esperado tipo valido do parametro.");
+                    }
+                } else {
+                    error_current(p, "Esperado tipo do parametro.");
+                }
+            }
+            consume(p, TOKEN_IDENTIFIER, "Esperado nome do parametro.");
+            SiExprType pinfo = (ptype == SI_TYPE_STRUCT) ? expr_struct(pstruct) : expr_type(ptype);
+            declare_local(p, &p->previous, pinfo);
+            fn_entry->arity++;
+        } while (match_token(p, TOKEN_COMMA));
+    }
+    consume(p, TOKEN_RPAREN, "Esperado ')' apos parametros do metodo.");
+
+    /* Optional explicit return annotation: -> Type */
+    if (match_token(p, TOKEN_MINUS)) {
+        consume(p, TOKEN_GREATER, "Esperado '>' apos '-' na anotacao de retorno '->'.");
+        SiType rtype = SI_TYPE_VOID;
+        if (match_builtin_type(p, &rtype)) {
+            fn_entry->return_type = (uint8_t)rtype;
+            p->current_fn_return = rtype;
+        } else if (check(p, TOKEN_IDENTIFIER) &&
+                   find_struct_def(p->chunk, p->current.start, p->current.length) >= 0) {
+            advance_token(p);
+            fn_entry->return_type = (uint8_t)SI_TYPE_STRUCT;
+            p->current_fn_return = SI_TYPE_STRUCT;
+        } else {
+            error_current(p, "Tipo de retorno invalido apos '->'.");
+        }
+    }
+
+    consume(p, TOKEN_LBRACE, "Esperado '{' para iniciar corpo do metodo.");
+
+    while (!check(p, TOKEN_RBRACE) && !check(p, TOKEN_EOF)) {
+        parse_declaration(p);
+        if (p->panic_mode) synchronize(p);
+    }
+    consume(p, TOKEN_RBRACE, "Esperado '}' para fechar corpo do metodo.");
+
+    emit_constant(p, si_val_void());
+    emit_byte(p, OP_RETURN);
+
+    if (p->current_fn_return != SI_TYPE_VOID) {
+        fn_entry->return_type = (uint8_t)p->current_fn_return;
+    }
+
+    p->function_depth--;
+    p->scope_depth--;
+    p->local_count = saved_local_count;
+    if (saved_local_count > 0) {
+        memcpy(p->locals, saved_locals, sizeof(SiLocal) * saved_local_count);
+    }
+
+    patch_jump(p, skip_jump);
+}
+
+static void parse_struct_declaration_ex(SiParser* p, bool is_abstract) {
+    if (p->function_depth > 0 || p->scope_depth > 0) {
+        error_previous(p, "Structs e classes devem ser declaradas no escopo raiz do script.");
+    }
+
+    consume(p, TOKEN_IDENTIFIER, "Esperado nome da struct/classe.");
     SiToken sname = p->previous;
 
     if (p->chunk->struct_count >= SI_MAX_STRUCT_DEFS) {
-        error_at(p, &sname, "Limite maximo de definicoes de struct atingido.");
+        error_at(p, &sname, "Limite maximo de definicoes de struct/classe atingido.");
         return;
     }
 
     uint32_t def_idx = p->chunk->struct_count++;
     SiStructDef* def = &p->chunk->structs[def_idx];
     memset(def, 0, sizeof(SiStructDef));
+    def->is_abstract   = is_abstract;
+    def->parent_struct = -1;
+    def->init_func_idx = -1;
+    for (int m = 0; m < SI_MAX_CLASS_METHODS; m++) def->vtable[m] = -1;
+
     uint32_t len = sname.length < 63 ? sname.length : 63;
     memcpy(def->name, sname.start, len);
     def->name[len] = '\0';
 
-    consume(p, TOKEN_LBRACE, "Esperado '{' para abrir campos da struct.");
+    /* Optional single inheritance: class Child : Parent */
+    if (match_token(p, TOKEN_COLON)) {
+        consume(p, TOKEN_IDENTIFIER, "Esperado nome da classe pai apos ':'.");
+        int parent_idx = find_struct_def(p->chunk, p->previous.start, p->previous.length);
+        if (parent_idx < 0 || parent_idx == (int)def_idx) {
+            error_previous(p, "Classe pai nao encontrada ou heranca circular invalida.");
+        } else {
+            const SiStructDef* parent = &p->chunk->structs[parent_idx];
+            def->parent_struct = (int16_t)parent_idx;
+            /* Inherit parent's exact field prefix (O(1) offset compatibility) */
+            def->field_count = parent->field_count;
+            memcpy(def->fields, parent->fields, sizeof(def->fields));
+            memcpy(def->field_types, parent->field_types, sizeof(def->field_types));
+            memcpy(def->field_struct_types, parent->field_struct_types, sizeof(def->field_struct_types));
+            /* Inherit parent's vtable & constructor */
+            def->init_func_idx = parent->init_func_idx;
+            def->method_count = parent->method_count;
+            memcpy(def->method_names, parent->method_names, sizeof(def->method_names));
+            memcpy(def->vtable, parent->vtable, sizeof(def->vtable));
+        }
+    }
+
+    consume(p, TOKEN_LBRACE, "Esperado '{' para abrir corpo da struct/classe.");
 
     while (!check(p, TOKEN_RBRACE) && !check(p, TOKEN_EOF)) {
+        if (match_token(p, TOKEN_KW_OVERRIDE)) {
+            consume(p, TOKEN_KW_FN, "Esperado 'fn' apos 'override'.");
+            parse_method_declaration(p, def_idx, true);
+            continue;
+        }
+        if (match_token(p, TOKEN_KW_FN)) {
+            parse_method_declaration(p, def_idx, false);
+            continue;
+        }
+
         SiType ftype = SI_TYPE_VOID;
         int fstruct = -1;
 
@@ -1208,18 +1530,18 @@ static void parse_struct_declaration(SiParser* p) {
                     ftype = SI_TYPE_STRUCT;
                     fstruct = nested;
                 } else {
-                    error_current(p, "Esperado tipo valido do campo na struct.");
+                    error_current(p, "Esperado tipo valido do campo ou 'fn' na classe/struct.");
                     break;
                 }
             } else {
-                error_current(p, "Esperado tipo do campo dentro da struct.");
+                error_current(p, "Esperado campo ou metodo dentro da classe/struct.");
                 break;
             }
         }
 
-        consume(p, TOKEN_IDENTIFIER, "Esperado nome do campo na struct.");
+        consume(p, TOKEN_IDENTIFIER, "Esperado nome do campo na classe/struct.");
         if (def->field_count >= SI_MAX_STRUCT_FIELDS) {
-            error_previous(p, "Limite maximo de campos por struct atingido (16).");
+            error_previous(p, "Limite maximo de campos por classe/struct atingido (16).");
         } else {
             uint32_t flen = p->previous.length < 31 ? p->previous.length : 31;
             uint32_t fi = def->field_count++;
@@ -1233,7 +1555,11 @@ static void parse_struct_declaration(SiParser* p) {
         match_token(p, TOKEN_SEMICOLON);
     }
 
-    consume(p, TOKEN_RBRACE, "Esperado '}' para fechar definicao da struct.");
+    consume(p, TOKEN_RBRACE, "Esperado '}' para fechar definicao da classe/struct.");
+}
+
+static void parse_struct_declaration(SiParser* p) {
+    parse_struct_declaration_ex(p, false);
 }
 
 static void parse_function_declaration(SiParser* p) {
@@ -1354,7 +1680,9 @@ static void parse_var_declaration(SiParser* p, SiType var_type, int struct_idx) 
 
     if (match_token(p, TOKEN_EQUAL)) {
         SiExprType rhs = parse_expression(p);
-        if (!p->had_error && !types_assignable(var_type, rhs.type)) {
+        if (!p->had_error && (!types_assignable(var_type, rhs.type) ||
+            (var_type == SI_TYPE_STRUCT && rhs.type == SI_TYPE_STRUCT &&
+             !is_struct_assignable(p->chunk, struct_idx, rhs.struct_idx)))) {
             char msg[128];
             snprintf(msg, sizeof(msg),
                      "Tipo incompativel na declaracao: esperado '%s', obtido '%s'.",
@@ -1364,7 +1692,15 @@ static void parse_var_declaration(SiParser* p, SiType var_type, int struct_idx) 
         }
         declare_local(p, &name_tok, info);
     } else if (var_type == SI_TYPE_STRUCT && struct_idx >= 0) {
-        /* Auto-instantiate struct: e.g. Soldier s1 */
+        /* Auto-instantiate struct: e.g. Soldier s1 (forbidden for abstract classes) */
+        if (p->chunk->structs[struct_idx].is_abstract) {
+            char msg[160];
+            snprintf(msg, sizeof(msg),
+                     "Classe abstrata '%s' nao pode ser instanciada diretamente; inicialize com uma subclasse.",
+                     p->chunk->structs[struct_idx].name);
+            error_at(p, &name_tok, msg);
+            return;
+        }
         emit_byte(p, OP_NEW_STRUCT);
         emit_byte(p, (uint8_t)struct_idx);
         declare_local(p, &name_tok, info);
@@ -1744,7 +2080,7 @@ static void parse_use_declaration(SiParser* p) {
                 parse_declaration(p);
             }
         } else if (mode == SI_IMPORT_STRUCTS_ONLY) {
-            if (match_token(p, TOKEN_KW_STRUCT)) {
+            if (match_token(p, TOKEN_KW_STRUCT) || match_token(p, TOKEN_KW_CLASS)) {
                 if (check(p, TOKEN_IDENTIFIER) &&
                     find_struct_def(p->chunk, p->current.start, p->current.length) >= 0) {
                     skip_top_level_item(p);
@@ -1770,7 +2106,7 @@ static void parse_use_declaration(SiParser* p) {
                 skip_top_level_item(p);
             }
         } else { /* SI_IMPORT_NAMED */
-            if (match_token(p, TOKEN_KW_STRUCT)) {
+            if (match_token(p, TOKEN_KW_STRUCT) || match_token(p, TOKEN_KW_CLASS)) {
                 int match_i = -1;
                 if (check(p, TOKEN_IDENTIFIER)) {
                     for (int k = 0; k < req_count; k++) {
@@ -1850,7 +2186,10 @@ static void parse_declaration(SiParser* p) {
     SiType builtin_type = SI_TYPE_VOID;
     if (match_token(p, TOKEN_KW_USE)) {
         parse_use_declaration(p);
-    } else if (match_token(p, TOKEN_KW_STRUCT)) {
+    } else if (match_token(p, TOKEN_KW_ABSTRACT)) {
+        consume(p, TOKEN_KW_CLASS, "Esperado 'class' apos 'abstract'.");
+        parse_struct_declaration_ex(p, true);
+    } else if (match_token(p, TOKEN_KW_STRUCT) || match_token(p, TOKEN_KW_CLASS)) {
         parse_struct_declaration(p);
     } else if (match_token(p, TOKEN_KW_FN)) {
         parse_function_declaration(p);
