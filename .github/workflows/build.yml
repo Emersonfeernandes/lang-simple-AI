@@ -29,7 +29,9 @@ jobs:
           ./simple examples/soldado.si
           ./simple examples/v02_demo.si
           ./simple examples/use_demo.si
-          ./simple --disasm examples/v02_demo.sic
+          ./simple examples/oop_demo.si
+          ./simple examples/gamemain_demo.si
+          ./simple --disasm examples/oop_demo.sic
 
       - name: Test standalone build (--console)
         run: |
@@ -54,13 +56,18 @@ jobs:
           msystem: UCRT64
           install: mingw-w64-ucrt-x86_64-gcc
 
-      - name: Compile simple.exe (strict C11)
+      - name: Compile unified simple.exe (strict C11 + Engine)
         run: |
-          gcc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 -Iinclude \
+          gcc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 -DSI_ENABLE_ENGINE -Iinclude -I. \
             src/main.c src/si_lexer.c src/si_compiler.c src/si_vm.c \
             src/si_stdlib.c src/si_physics_default.c src/si_scheduler.c \
             src/si_events.c src/si_disasm.c src/si_package.c src/si_codegen_c.c \
-            -o simple.exe -lm
+            engine/core/si_window.c engine/core/si_timer.c engine/core/si_backend_bind.c \
+            engine/core/si_engine_runner.c engine/input/si_input.c \
+            engine/graphics/si_gl_loader.c engine/graphics/si_renderer.c engine/graphics/si_shader.c \
+            engine/resources/si_resources.c engine/2d/si_renderer2d.c \
+            engine/3d/si_renderer3d.c engine/audio/si_audio.c \
+            -o simple.exe -static -lopengl32 -lgdi32 -lwinmm -luser32 -lole32 -lm
 
       - name: Run example scripts & standalone build test
         run: |
@@ -68,5 +75,7 @@ jobs:
           ./simple.exe examples/soldado.si
           ./simple.exe examples/v02_demo.si
           ./simple.exe examples/use_demo.si
+          ./simple.exe examples/oop_demo.si
+          ./simple.exe examples/gamemain_demo.si
           ./simple.exe build examples/teste.si --console -o teste_pkg.exe
           ./teste_pkg.exe --no-pause

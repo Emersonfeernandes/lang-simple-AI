@@ -12,7 +12,7 @@ CORE_OBJS    = $(patsubst $(SRC_DIR)/%.c,$(BLD_DIR)/%.o,$(CORE_SRCS))
 ifeq ($(OS),Windows_NT)
 CFLAGS      += -DSI_ENABLE_ENGINE
 ENGINE_OBJS  = $(BLD_DIR)/eng_window.o $(BLD_DIR)/eng_timer.o $(BLD_DIR)/eng_bind.o $(BLD_DIR)/eng_runner.o $(BLD_DIR)/eng_input.o $(BLD_DIR)/eng_gl_loader.o $(BLD_DIR)/eng_renderer.o $(BLD_DIR)/eng_shader.o $(BLD_DIR)/eng_resources.o $(BLD_DIR)/eng_renderer2d.o $(BLD_DIR)/eng_renderer3d.o $(BLD_DIR)/eng_audio.o
-LDFLAGS      = -lopengl32 -lgdi32 -lwinmm -luser32 -lole32 -lm
+LDFLAGS      = -static -lopengl32 -lgdi32 -lwinmm -luser32 -lole32 -lm
 else
 ENGINE_OBJS  =
 endif

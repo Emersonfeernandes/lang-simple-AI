@@ -206,6 +206,7 @@ static int handle_build_command(int argc, char** argv) {
 #ifdef SI_ENABLE_ENGINE
     bool window_mode = !console_mode;
 #else
+    (void)console_mode;
     bool window_mode = false;
 #endif
     const char* mode_label = window_mode ? "Janela 2D/3D (Simple Engine)" : "Console";
