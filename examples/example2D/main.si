@@ -1,0 +1,888 @@
+# ============================================================================
+# Ninja vs Zombie — Complete 2D Action Platformer in Simple (.si)
+# Ported from examples/example2D/main.py (Pygame) to pure Simple (.si)
+#
+# Controls:
+#   Left / Right (or A / D) : Move
+#   SPACE                   : Jump  (DOWN + SPACE drops through one-way platforms)
+#   W                       : Melee Attack
+#   E                       : Throw Kunai
+#   SHIFT                   : Slide (invulnerable dash)
+#   F1                      : Toggle debug hitboxes
+#   R                       : Restart after Game Over
+#   ESC                     : Quit
+#
+# Run from project root:
+#   .\simple.exe play examples\example2D\main.si
+# Or build standalone double-click .exe:
+#   .\simple.exe build examples\example2D\main.si -o examples\example2D\ninja_vs_zombie.exe
+# ============================================================================
+
+# --- Tile / Platform Rectangle (kind: 1 = SOLID, 2 = ONE_WAY; style: 0=grass, 1=stone, 2=grass_plat) ---
+class PlatRect {
+    float x
+    float y
+    float w
+    float h
+    int   kind
+    int   style
+
+    fn init(float px, float py, float pw, float ph, int pk, int ps) {
+        self.x = px
+        self.y = py
+        self.w = pw
+        self.h = ph
+        self.kind = pk
+        self.style = ps
+    }
+}
+
+# --- Kunai Projectile ---
+class Kunai {
+    bool  active
+    float x
+    float y
+    float start_x
+    float dir
+
+    fn init() {
+        self.active = false
+        self.x = 0.0
+        self.y = 0.0
+        self.start_x = 0.0
+        self.dir = 1.0
+    }
+}
+
+# --- Player (Ninja) ---
+class Ninja {
+    float x
+    float y
+    float vy
+    bool  on_ground
+    bool  facing_left
+    int   state       # 0=idle 1=run 2=jump 3=attack 4=throw 5=slide 6=dead
+    float anim_idx
+    int   damage
+    int   max_damage
+    float last_hit
+    float last_throw
+    float last_slide
+    float drop_timer
+    float chk_x
+    float chk_y
+    bool  hit_sent
+
+    fn init(float sx, float sy) {
+        self.x = sx
+        self.y = sy
+        self.vy = 0.0
+        self.on_ground = false
+        self.facing_left = false
+        self.state = 0
+        self.anim_idx = 0.0
+        self.damage = 0
+        self.max_damage = 50
+        self.last_hit = -10.0
+        self.last_throw = -10.0
+        self.last_slide = -10.0
+        self.drop_timer = 0.0
+        self.chk_x = sx
+        self.chk_y = sy
+        self.hit_sent = false
+    }
+
+    fn is_invulnerable() -> bool {
+        return self.state == 5 || (time_elapsed() - self.last_hit) < 0.8
+    }
+
+    fn take_damage(int amount) -> bool {
+        if self.state == 6 || self.is_invulnerable() {
+            return false
+        }
+        self.last_hit = time_elapsed()
+        self.damage += amount
+        if self.damage >= self.max_damage {
+            self.damage = self.max_damage
+            self.state = 6
+            self.anim_idx = 0.0
+        }
+        return true
+    }
+}
+
+# --- Enemy (Wolf & Zombie share compact OOP class!) ---
+class Enemy {
+    int   kind        # 0 = Wolf, 1 = Zombie
+    float x
+    float y
+    float vy
+    float knock_x
+    bool  on_ground
+    bool  facing_left
+    bool  aggro
+    int   state       # 0=idle 1=walk 2=run 3=jump 4=attack 5=hurt 6=dead
+    float anim_idx
+    int   hp
+    int   max_hp
+    float last_attack
+    float state_timer
+    bool  hit_done
+    bool  alive
+
+    fn init(int k, float sx, float sy, int mhp) {
+        self.kind = k
+        self.x = sx
+        self.y = sy
+        self.vy = 0.0
+        self.knock_x = 0.0
+        self.on_ground = false
+        self.facing_left = true
+        self.aggro = false
+        self.state = 0
+        self.anim_idx = 0.0
+        self.hp = mhp
+        self.max_hp = mhp
+        self.last_attack = -10.0
+        self.state_timer = 0.0
+        self.hit_done = false
+        self.alive = true
+    }
+
+    fn take_damage(int amount, float src_x) {
+        if !self.alive || self.state == 6 {
+            return
+        }
+        self.hp -= amount
+        self.aggro = true
+        if self.hp <= 0 {
+            self.hp = 0
+            self.state = 6
+            self.anim_idx = 0.0
+            self.state_timer = time_elapsed()
+            return
+        }
+        if self.x > src_x {
+            self.knock_x = 240.0
+        } else {
+            self.knock_x = -240.0
+        }
+        self.state = 5
+        self.anim_idx = 0.0
+        self.state_timer = time_elapsed()
+    }
+}
+
+# ============================================================================
+# Setup Window & Asset Root Detection
+# ============================================================================
+scene_set_mode_2d(true)
+window_set_size(1080, 720)
+window_set_title("Ninja vs Zombie — Simple (.si) Engine")
+window_clear(color(0.45, 0.72, 0.90, 1.0))
+
+# Auto-detect asset path whether launched from repo root or examples/example2D
+str IMG = "examples/example2D/img/"
+int atlas = texture_load(IMG + "scene/tileMap.png")
+if atlas == 0 {
+    IMG = "img/"
+    atlas = texture_load(IMG + "scene/tileMap.png")
+}
+
+# Load Life HUD (10 images: life_0.png .. life_9.png)
+int life_tex[10]
+for int i = 0, i < 10, i++ {
+    life_tex[i] = texture_load(IMG + "life/life_" + i + ".png")
+}
+
+# Load Ninja frames (4 crisp keyframes per state: 0, 3, 6, 9)
+int p_idle[4]
+int p_run[4]
+int p_jump[4]
+int p_atk[4]
+int p_thr[4]
+int p_sld[4]
+int p_ded[4]
+
+int kf[4]
+kf[0] = 0
+kf[1] = 3
+kf[2] = 6
+kf[3] = 9
+
+for int i = 0, i < 4, i++ {
+    int f = kf[i]
+    p_idle[i] = texture_load(IMG + "player/Idle__00" + f + ".png")
+    p_run[i]  = texture_load(IMG + "player/Run__00" + f + ".png")
+    p_jump[i] = texture_load(IMG + "player/Jump__00" + f + ".png")
+    p_atk[i]  = texture_load(IMG + "player/Attack__00" + f + ".png")
+    p_thr[i]  = texture_load(IMG + "player/Throw__00" + f + ".png")
+    p_sld[i]  = texture_load(IMG + "player/Slide__00" + f + ".png")
+    p_ded[i]  = texture_load(IMG + "player/Dead__00" + f + ".png")
+}
+
+# Load Wolf sprite sheets
+int w_idle = texture_load(IMG + "enemy/Black_Werewolf/Idle.png")
+int w_walk = texture_load(IMG + "enemy/Black_Werewolf/walk.png")
+int w_run  = texture_load(IMG + "enemy/Black_Werewolf/Run.png")
+int w_jump = texture_load(IMG + "enemy/Black_Werewolf/Jump.png")
+int w_atk  = texture_load(IMG + "enemy/Black_Werewolf/Attack_1.png")
+int w_hurt = texture_load(IMG + "enemy/Black_Werewolf/Hurt.png")
+int w_dead = texture_load(IMG + "enemy/Black_Werewolf/Dead.png")
+
+# Load Zombie frames (4 keyframes per state)
+int z_idle[4]
+int z_walk[4]
+int z_atk[4]
+int z_dead[4]
+for int i = 0, i < 4, i++ {
+    int fi = 1 + i * 3
+    int fw = 1 + i * 2
+    int fa = 1 + i * 2
+    int fd = 1 + i * 3
+    z_idle[i] = texture_load(IMG + "zombie/male/Idle (" + fi + ").png")
+    z_walk[i] = texture_load(IMG + "zombie/male/Walk (" + fw + ").png")
+    z_atk[i]  = texture_load(IMG + "zombie/male/Attack (" + fa + ").png")
+    z_dead[i] = texture_load(IMG + "zombie/male/Dead (" + fd + ").png")
+}
+
+# ============================================================================
+# Build Level Geometry (exact match to obj/level.py: T=64, 100x12 tiles)
+# ============================================================================
+float T = 64.0
+float GR_Y = 11.0 * T
+float WORLD_W = 100.0 * T
+float WORLD_H = 12.0 * T
+float VIEW_W = 1080.0
+float VIEW_H = 720.0
+
+PlatRect plats[16]
+int plat_count = 16
+
+# 3 ground segments with 2 pits
+plats[0]  = PlatRect(0.0 * T,  GR_Y, 22.0 * T, T, 1, 0)
+plats[1]  = PlatRect(25.0 * T, GR_Y, 30.0 * T, T, 1, 0)
+plats[2]  = PlatRect(58.0 * T, GR_Y, 42.0 * T, T, 1, 0)
+
+# 8 one-way platforms (kind = 2)
+plats[3]  = PlatRect(22.0 * T, 9.0 * T, 3.0 * T, 28.0, 2, 1)
+plats[4]  = PlatRect(55.0 * T, 9.0 * T, 3.0 * T, 28.0, 2, 1)
+plats[5]  = PlatRect(8.0 * T,  9.0 * T, 4.0 * T, 34.0, 2, 2)
+plats[6]  = PlatRect(13.0 * T, 7.0 * T, 4.0 * T, 34.0, 2, 2)
+plats[7]  = PlatRect(29.0 * T, 9.0 * T, 5.0 * T, 28.0, 2, 1)
+plats[8]  = PlatRect(35.0 * T, 7.0 * T, 4.0 * T, 28.0, 2, 1)
+plats[9]  = PlatRect(62.0 * T, 9.0 * T, 4.0 * T, 34.0, 2, 2)
+plats[10] = PlatRect(68.0 * T, 7.0 * T, 5.0 * T, 28.0, 2, 1)
+
+# Stone staircase & wall (solid, kind = 1)
+plats[11] = PlatRect(41.0 * T, 10.0 * T, 8.0 * T, T, 1, 1)
+plats[12] = PlatRect(43.0 * T, 9.0 * T,  6.0 * T, T, 1, 1)
+plats[13] = PlatRect(45.0 * T, 8.0 * T,  4.0 * T, T, 1, 1)
+plats[14] = PlatRect(80.0 * T, 9.0 * T,  T, 2.0 * T, 1, 1)
+plats[15] = PlatRect(81.0 * T, 10.0 * T, T, T, 1, 1)
+
+# --- Projectiles pool (zero malloc) ---
+Kunai kunais[8]
+for int i = 0, i < 8, i++ {
+    kunais[i] = Kunai()
+}
+
+# --- Actors ---
+Ninja player = Ninja(3.0 * T, GR_Y)
+Enemy enemies[2]
+enemies[0] = Enemy(0, 1700.0, GR_Y, 60)   # Black Werewolf
+enemies[1] = Enemy(1, 3100.0, GR_Y, 30)   # Male Zombie
+
+float cam_x = 0.0
+float cam_y = 48.0
+float shake_timer = 0.0
+int   last_dmg = 0
+bool  debug_mode = false
+color WHITE = color(1.0, 1.0, 1.0, 1.0)
+
+# Helper: draw sprite anchored at feet (midbottom = x, y) with optional horizontal flip
+fn draw_actor_tex(int tex, float feet_x, float feet_y, float scale, bool flip_x, color tint) {
+    if tex == 0 {
+        return
+    }
+    vec2 sz = texture_get_size(tex)
+    if sz.x <= 0.0 || sz.y <= 0.0 {
+        return
+    }
+    float dw = sz.x * scale
+    float dh = sz.y * scale
+    float sw = sz.x
+    if flip_x {
+        sw = -sz.x
+    }
+    draw_texture_pro(tex, vec2(0.0, 0.0), vec2(sw, sz.y),
+                     vec2(feet_x - dw * 0.5, feet_y - dh), vec2(dw, dh), tint)
+}
+
+# Helper: draw horizontal sprite sheet frame anchored at feet
+fn draw_sheet_frame(int tex, int frame_count, int frame_idx, float feet_x, float feet_y,
+                    float scale, bool flip_x, color tint) {
+    if tex == 0 || frame_count <= 0 {
+        return
+    }
+    vec2 sz = texture_get_size(tex)
+    if sz.x <= 0.0 || sz.y <= 0.0 {
+        return
+    }
+    float fw = sz.x / frame_count
+    float fh = sz.y
+    float dw = fw * scale
+    float dh = fh * scale
+    float sx = frame_idx * fw
+    float sw = fw
+    if flip_x {
+        sw = -fw
+    }
+    draw_texture_pro(tex, vec2(sx, 0.0), vec2(sw, fh),
+                     vec2(feet_x - dw * 0.5, feet_y - dh), vec2(dw, dh), tint)
+}
+
+# ============================================================================
+# Main Game Loop (60 FPS cooperative coroutine)
+# ============================================================================
+while true {
+    float dt = time_delta()
+    if dt <= 0.0 { dt = 0.016 }
+    if dt > 0.05 { dt = 0.05 }
+    float now = time_elapsed()
+
+    # Toggle debug hitboxes with F1 (VK_F1 = 112)
+    if input_key_pressed(112) {
+        debug_mode = !debug_mode
+    }
+
+    # Restart with R (82) if dead
+    if player.state == 6 && input_key_pressed(82) {
+        player = Ninja(3.0 * T, GR_Y)
+        enemies[0] = Enemy(0, 1700.0, GR_Y, 60)
+        enemies[1] = Enemy(1, 3100.0, GR_Y, 30)
+        last_dmg = 0
+    }
+
+    # --- 1. Player Input ---
+    bool wants_move = false
+    bool locked = (player.state == 6 || player.state == 5 || (player.on_ground && (player.state == 3 || player.state == 4)))
+
+    if player.state != 6 {
+        # Attack (W = 87)
+        if input_key_pressed(87) && player.state < 3 {
+            player.state = 3
+            player.anim_idx = 0.0
+            player.hit_sent = false
+        }
+        # Throw Kunai (E = 69)
+        if input_key_pressed(69) && player.state < 3 && (now - player.last_throw) >= 0.5 {
+            player.last_throw = now
+            player.state = 4
+            player.anim_idx = 0.0
+            player.hit_sent = false
+        }
+        # Slide (SHIFT = 16)
+        if input_key_pressed(16) && player.on_ground && player.state < 3 && (now - player.last_slide) >= 0.7 {
+            player.last_slide = now
+            player.state = 5
+            player.anim_idx = 0.0
+        }
+        # Jump / Drop-through (SPACE = 32, DOWN = 40 or S = 83)
+        if input_key_pressed(32) && player.on_ground && player.state < 3 {
+            if input_key_down(40) || input_key_down(83) {
+                player.drop_timer = 0.25
+                player.on_ground = false
+            } else {
+                player.vy = -780.0
+                player.on_ground = false
+                player.state = 2
+                player.anim_idx = 0.0
+            }
+        }
+
+        # Horizontal movement (Arrows 37/39 or A/D 65/68)
+        bool move_r = input_key_down(39) || input_key_down(68)
+        bool move_l = input_key_down(37) || input_key_down(65)
+        if !locked {
+            if move_r && !move_l {
+                player.facing_left = false
+                wants_move = true
+                player.x += 260.0 * dt
+            } else if move_l && !move_r {
+                player.facing_left = true
+                wants_move = true
+                player.x -= 260.0 * dt
+            }
+        }
+        if player.state == 5 {
+            if player.facing_left {
+                player.x -= 420.0 * dt
+            } else {
+                player.x += 420.0 * dt
+            }
+        }
+    }
+
+    # Keep inside world X bounds + solid wall collision
+    player.x = math_clamp(player.x, 30.0, WORLD_W - 30.0)
+    float p_bw = 60.0
+    float p_bh = 190.0
+    for int i = 0, i < plat_count, i++ {
+        PlatRect pr = plats[i]
+        if pr.kind == 1 {
+            if collide_rect_2d(vec2(player.x - p_bw * 0.5, player.y - p_bh), vec2(p_bw, p_bh),
+                               vec2(pr.x, pr.y), vec2(pr.w, pr.h)) {
+                if player.x < pr.x + pr.w * 0.5 {
+                    player.x = pr.x - p_bw * 0.5
+                } else {
+                    player.x = pr.x + pr.w + p_bw * 0.5
+                }
+            }
+        }
+    }
+
+    # --- 2. Player Vertical Physics ---
+    float prev_y = player.y
+    player.vy = math_min(player.vy + 1900.0 * dt, 1050.0)
+    player.y += player.vy * dt
+    player.on_ground = false
+    bool dropping = player.drop_timer > 0.0
+    if player.drop_timer > 0.0 {
+        player.drop_timer -= dt
+    }
+
+    for int i = 0, i < plat_count, i++ {
+        PlatRect pr = plats[i]
+        if collide_rect_2d(vec2(player.x - p_bw * 0.5, player.y - p_bh), vec2(p_bw, p_bh),
+                           vec2(pr.x, pr.y), vec2(pr.w, pr.h)) {
+            if pr.kind == 1 {
+                if player.vy >= 0.0 && prev_y <= pr.y + 24.0 {
+                    player.y = pr.y
+                    player.vy = 0.0
+                    player.on_ground = true
+                } else if player.vy < 0.0 {
+                    player.y = pr.y + pr.h + p_bh
+                    player.vy = 0.0
+                }
+            } else if pr.kind == 2 && !dropping && player.vy >= 0.0 && prev_y <= pr.y + 18.0 {
+                player.y = pr.y
+                player.vy = 0.0
+                player.on_ground = true
+            }
+        }
+    }
+
+    # Pit fall check & checkpoint save
+    if player.y > WORLD_H + 120.0 {
+        player.take_damage(10)
+        if player.state != 6 {
+            player.x = player.chk_x
+            player.y = player.chk_y
+            player.vy = 0.0
+            player.state = 0
+        }
+    } else if player.on_ground && player.state != 6 {
+        player.chk_x = player.x
+        player.chk_y = player.y
+    }
+
+    # --- 3. Player State Machine & Combat ---
+    if player.state == 6 {
+        player.anim_idx = math_min(player.anim_idx + 6.0 * dt, 3.0)
+    } else {
+        if player.state == 0 || player.state == 1 {
+            if !player.on_ground {
+                player.state = 2
+                player.anim_idx = 2.0
+            } else if wants_move {
+                player.state = 1
+            } else {
+                player.state = 0
+            }
+        }
+
+        if player.state == 0 || player.state == 1 {
+            player.anim_idx += 9.0 * dt
+            if player.anim_idx >= 4.0 { player.anim_idx -= 4.0 }
+        } else if player.state == 2 {
+            player.anim_idx = math_min(player.anim_idx + 8.0 * dt, 3.0)
+            if player.on_ground {
+                player.state = 0
+                player.anim_idx = 0.0
+            }
+        } else if player.state == 3 {
+            player.anim_idx += 13.0 * dt
+            if !player.hit_sent && player.anim_idx >= 1.2 {
+                player.hit_sent = true
+                float hx = player.x
+                if player.facing_left { hx = player.x - 130.0 }
+                for int e = 0, e < 2, e++ {
+                    Enemy en = enemies[e]
+                    if en.alive && en.state != 6 {
+                        if collide_rect_2d(vec2(hx, player.y - p_bh), vec2(130.0, p_bh),
+                                           vec2(en.x - 45.0, en.y - 140.0), vec2(90.0, 140.0)) {
+                            en.take_damage(12, player.x)
+                        }
+                    }
+                }
+            }
+            if player.anim_idx >= 4.0 {
+                player.state = 0
+                player.anim_idx = 0.0
+            }
+        } else if player.state == 4 {
+            player.anim_idx += 13.0 * dt
+            if !player.hit_sent && player.anim_idx >= 1.5 {
+                player.hit_sent = true
+                for int k = 0, k < 8, k++ {
+                    Kunai kn = kunais[k]
+                    if !kn.active {
+                        kn.active = true
+                        kn.dir = 1.0
+                        if player.facing_left { kn.dir = -1.0 }
+                        kn.x = player.x + kn.dir * 48.0
+                        kn.y = player.y - p_bh * 0.45
+                        kn.start_x = kn.x
+                        break
+                    }
+                }
+            }
+            if player.anim_idx >= 4.0 {
+                player.state = 0
+                player.anim_idx = 0.0
+            }
+        } else if player.state == 5 {
+            player.anim_idx += 11.0 * dt
+            if player.anim_idx >= 4.0 || !player.on_ground {
+                player.state = 0
+                player.anim_idx = 0.0
+            }
+        }
+    }
+
+    # --- 4. Kunai Projectiles ---
+    for int k = 0, k < 8, k++ {
+        Kunai kn = kunais[k]
+        if kn.active {
+            kn.x += kn.dir * 620.0 * dt
+            if math_abs(kn.x - kn.start_x) > 900.0 {
+                kn.active = false
+            } else {
+                for int e = 0, e < 2, e++ {
+                    Enemy en = enemies[e]
+                    if en.alive && en.state != 6 {
+                        if collide_rect_2d(vec2(kn.x - 20.0, kn.y - 6.0), vec2(40.0, 12.0),
+                                           vec2(en.x - 45.0, en.y - 140.0), vec2(90.0, 140.0)) {
+                            en.take_damage(8, kn.x)
+                            kn.active = false
+                            break
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    # --- 5. Enemies AI & Physics (Wolf & Zombie) ---
+    for int e = 0, e < 2, e++ {
+        Enemy en = enemies[e]
+        if !en.alive {
+            continue
+        }
+
+        float e_prev_y = en.y
+        en.vy = math_min(en.vy + 1600.0 * dt, 900.0)
+        en.y += en.vy * dt
+        en.x += en.knock_x * dt
+        en.knock_x *= 0.84
+        if math_abs(en.knock_x) < 4.0 { en.knock_x = 0.0 }
+        en.on_ground = false
+
+        for int i = 0, i < plat_count, i++ {
+            PlatRect pr = plats[i]
+            if collide_rect_2d(vec2(en.x - 40.0, en.y - 120.0), vec2(80.0, 120.0),
+                               vec2(pr.x, pr.y), vec2(pr.w, pr.h)) {
+                if en.vy >= 0.0 && e_prev_y <= pr.y + 24.0 {
+                    en.y = pr.y
+                    en.vy = 0.0
+                    en.on_ground = true
+                }
+            }
+        }
+
+        if en.state == 6 {
+            en.anim_idx = math_min(en.anim_idx + 6.0 * dt, 3.0)
+            if en.kind == 0 && (now - en.state_timer) > 1.8 {
+                en.alive = false
+            } else if en.kind == 1 && (now - en.state_timer) > 3.0 {
+                float rx = player.x + 1100.0
+                if rx > WORLD_W - 128.0 { rx = player.x - 1100.0 }
+                enemies[e] = Enemy(1, math_clamp(rx, 128.0, WORLD_W - 128.0), GR_Y, 30)
+            }
+            continue
+        }
+
+        if en.state == 5 {
+            en.anim_idx += 8.0 * dt
+            if (now - en.state_timer) > 0.35 {
+                en.state = 0
+                en.anim_idx = 0.0
+            }
+            continue
+        }
+
+        float dx = player.x - en.x
+        float dy = player.y - en.y
+        float dist = math_sqrt(dx * dx + dy * dy)
+        float adx = math_abs(dx)
+
+        if player.state == 6 {
+            en.aggro = false
+        } else if !en.aggro && dist < 650.0 {
+            en.aggro = true
+        } else if en.aggro && dist > 1100.0 {
+            en.aggro = false
+        }
+
+        if en.state == 4 {
+            en.anim_idx += 10.0 * dt
+            if !en.hit_done && en.anim_idx >= 2.0 {
+                en.hit_done = true
+                if adx < 120.0 && math_abs(dy) < 100.0 {
+                    int edmg = 8
+                    if en.kind == 1 { edmg = 5 }
+                    player.take_damage(edmg)
+                }
+            }
+            if en.anim_idx >= 4.0 {
+                en.last_attack = now
+                en.state = 0
+                en.anim_idx = 0.0
+            }
+            continue
+        }
+
+        if !en.aggro {
+            en.state = 0
+            en.anim_idx += 6.0 * dt
+            if en.anim_idx >= 4.0 { en.anim_idx -= 4.0 }
+            continue
+        }
+
+        en.facing_left = dx < 0.0
+        float atk_cd = 0.9
+        if en.kind == 1 { atk_cd = 1.2 }
+
+        if adx <= 100.0 && math_abs(dy) <= 95.0 && (now - en.last_attack) >= atk_cd {
+            en.state = 4
+            en.anim_idx = 0.0
+            en.hit_done = false
+        } else if adx > 75.0 {
+            float spd = 120.0
+            if en.kind == 0 {
+                if adx < 400.0 {
+                    en.state = 2
+                    spd = 250.0
+                } else {
+                    en.state = 1
+                    spd = 130.0
+                }
+            } else {
+                en.state = 1
+                spd = 110.0
+            }
+            if dx > 0.0 {
+                en.x += spd * dt
+            } else {
+                en.x -= spd * dt
+            }
+            en.anim_idx += 9.0 * dt
+            if en.anim_idx >= 4.0 { en.anim_idx -= 4.0 }
+        } else {
+            en.state = 0
+            en.anim_idx += 6.0 * dt
+            if en.anim_idx >= 4.0 { en.anim_idx -= 4.0 }
+        }
+    }
+
+    # --- 6. Smooth Camera Follow + Damage Shake ---
+    if player.damage > last_dmg {
+        shake_timer = 0.25
+    }
+    last_dmg = player.damage
+
+    float look_ahead = 90.0
+    if player.facing_left { look_ahead = -90.0 }
+    float target_cx = math_clamp(player.x + look_ahead - VIEW_W * 0.5, 0.0, WORLD_W - VIEW_W)
+    cam_x = math_lerp(cam_x, target_cx, math_clamp(8.0 * dt, 0.0, 1.0))
+
+    float sx_off = 0.0
+    float sy_off = 0.0
+    if shake_timer > 0.0 {
+        shake_timer -= dt
+        sx_off = math_random_range(-7.0, 7.0)
+        sy_off = math_random_range(-7.0, 7.0)
+    }
+
+    float draw_cx = cam_x + sx_off
+    float draw_cy = cam_y + sy_off
+
+    # ========================================================================
+    # 7. Render Scene (Background Parallax -> World Tiles -> Actors -> HUD)
+    # ========================================================================
+    camera2d_set(vec2(draw_cx, draw_cy), 1.0)
+
+    # Parallax Sky (bg_sky region: 17, 269, 386, 164)
+    if atlas != 0 {
+        float sky_x = draw_cx * 0.97
+        draw_texture_pro(atlas, vec2(17.0, 269.0), vec2(386.0, 164.0),
+                         vec2(sky_x - 20.0, draw_cy), vec2(VIEW_W + 40.0, VIEW_H), WHITE)
+
+        # Distant Forest Parallax Strip (trees_row: 15, 454, 342, 198)
+        float band_w = 580.0
+        float band_h = 336.0
+        for int b = 0, b < 5, b++ {
+            float bx = draw_cx * 0.75 + b * band_w - 200.0
+            draw_texture_pro(atlas, vec2(15.0, 454.0), vec2(342.0, 198.0),
+                             vec2(bx, GR_Y + 30.0 - band_h), vec2(band_w, band_h), WHITE)
+        }
+
+        # Background decorative trees along the map
+        for int t = 0, t < 12, t++ {
+            float tx = 220.0 + t * 520.0
+            if tx > draw_cx - 220.0 && tx < draw_cx + VIEW_W + 220.0 {
+                draw_texture_pro(atlas, vec2(17.0, 9.0), vec2(165.0, 229.0),
+                                 vec2(tx, GR_Y + 6.0 - 229.0), vec2(165.0, 229.0), WHITE)
+            }
+        }
+    }
+
+    # Draw Level Ground, Platforms & Stone Stairs
+    for int i = 0, i < plat_count, i++ {
+        PlatRect pr = plats[i]
+        if pr.x + pr.w < draw_cx - 64.0 || pr.x > draw_cx + VIEW_W + 64.0 {
+            continue
+        }
+        if atlas != 0 {
+            if pr.style == 0 {
+                draw_texture_pro(atlas, vec2(67.0, 1061.0), vec2(1121.0, 70.0),
+                                 vec2(pr.x, pr.y), vec2(pr.w, pr.h), WHITE)
+            } else if pr.style == 1 {
+                draw_texture_pro(atlas, vec2(131.0, 1151.0), vec2(992.0, 85.0),
+                                 vec2(pr.x, pr.y), vec2(pr.w, pr.h), WHITE)
+            } else {
+                draw_texture_pro(atlas, vec2(544.0, 102.0), vec2(431.0, 129.0),
+                                 vec2(pr.x, pr.y), vec2(pr.w, pr.h), WHITE)
+            }
+        } else {
+            draw_rect(pr.x, pr.y, pr.w, pr.h, color(0.25, 0.65, 0.25, 1.0))
+        }
+    }
+
+    # Draw Enemies
+    for int e = 0, e < 2, e++ {
+        Enemy en = enemies[e]
+        if !en.alive { continue }
+        if en.x < draw_cx - 220.0 || en.x > draw_cx + VIEW_W + 220.0 { continue }
+
+        color etint = WHITE
+        if en.state == 5 { etint = color(1.0, 0.35, 0.35, 1.0) }
+
+        if en.kind == 0 {
+            int fi = 0
+            if en.anim_idx >= 3.0 { fi = 3 }
+            else if en.anim_idx >= 2.0 { fi = 2 }
+            else if en.anim_idx >= 1.0 { fi = 1 }
+
+            int wtex = w_idle
+            int wcnt = 8
+            if en.state == 1 { wtex = w_walk; wcnt = 11 }
+            else if en.state == 2 { wtex = w_run; wcnt = 9 }
+            else if en.state == 3 { wtex = w_jump; wcnt = 11 }
+            else if en.state == 4 { wtex = w_atk; wcnt = 6 }
+            else if en.state == 5 { wtex = w_hurt; wcnt = 2; fi = fi - (fi / 2) * 2 }
+            else if en.state == 6 { wtex = w_dead; wcnt = 2; fi = 1 }
+
+            draw_sheet_frame(wtex, wcnt, fi, en.x, en.y, 1.3, !en.facing_left, etint)
+        } else {
+            int fi = 0
+            if en.anim_idx >= 3.0 { fi = 3 }
+            else if en.anim_idx >= 2.0 { fi = 2 }
+            else if en.anim_idx >= 1.0 { fi = 1 }
+
+            int ztex = z_idle[fi]
+            if en.state == 1 { ztex = z_walk[fi] }
+            else if en.state == 4 { ztex = z_atk[fi] }
+            else if en.state == 6 { ztex = z_dead[fi] }
+
+            draw_actor_tex(ztex, en.x, en.y, 0.48, en.facing_left, etint)
+        }
+
+        if en.state != 6 {
+            float ratio = en.hp * 1.0 / en.max_hp
+            draw_rect(en.x - 32.0, en.y - 165.0, 64.0, 7.0, color(0.15, 0.15, 0.15, 0.85))
+            draw_rect(en.x - 32.0, en.y - 165.0, 64.0 * ratio, 7.0, color(0.92, 0.2, 0.2, 1.0))
+        }
+    }
+
+    # Draw Ninja Player (with invulnerability blink)
+    bool blink = (player.state != 6 && (now - player.last_hit) < 0.8 && math_sin(now * 45.0) > 0.0)
+    if !blink {
+        int pi = 0
+        if player.anim_idx >= 3.0 { pi = 3 }
+        else if player.anim_idx >= 2.0 { pi = 2 }
+        else if player.anim_idx >= 1.0 { pi = 1 }
+
+        int ptex = p_idle[pi]
+        if player.state == 1 { ptex = p_run[pi] }
+        else if player.state == 2 { ptex = p_jump[pi] }
+        else if player.state == 3 { ptex = p_atk[pi] }
+        else if player.state == 4 { ptex = p_thr[pi] }
+        else if player.state == 5 { ptex = p_sld[pi] }
+        else if player.state == 6 { ptex = p_ded[pi] }
+
+        draw_actor_tex(ptex, player.x, player.y, 0.45, player.facing_left, WHITE)
+    }
+
+    # Draw Kunai projectiles
+    for int k = 0, k < 8, k++ {
+        Kunai kn = kunais[k]
+        if kn.active {
+            draw_rect(kn.x - 16.0, kn.y - 3.0, 32.0, 6.0, color(0.85, 0.88, 0.94, 1.0))
+            draw_rect(kn.x - 18.0 * kn.dir, kn.y - 2.0, 10.0, 4.0, color(0.45, 0.28, 0.16, 1.0))
+        }
+    }
+
+    # Foreground decorative trees (700, 2900, 5200)
+    if atlas != 0 {
+        draw_texture_pro(atlas, vec2(539.0, 274.0), vec2(97.0, 155.0),
+                         vec2(700.0, GR_Y + 6.0 - 155.0), vec2(97.0, 155.0), WHITE)
+        draw_texture_pro(atlas, vec2(539.0, 274.0), vec2(97.0, 155.0),
+                         vec2(2900.0, GR_Y + 6.0 - 155.0), vec2(97.0, 155.0), WHITE)
+        draw_texture_pro(atlas, vec2(539.0, 274.0), vec2(97.0, 155.0),
+                         vec2(5200.0, GR_Y + 6.0 - 155.0), vec2(97.0, 155.0), WHITE)
+    }
+
+    # Debug hitboxes (F1)
+    if debug_mode {
+        draw_rect(player.x - p_bw * 0.5, player.y - p_bh, p_bw, p_bh, color(0.0, 1.0, 0.0, 0.25))
+    }
+
+    # --- Fixed Screen-Space HUD (Life bar image + Controls / Game Over) ---
+    if player.state != 6 {
+        int lidx = (player.damage * 9) / player.max_damage
+        if lidx > 9 { lidx = 9 }
+        if lidx < 0 { lidx = 0 }
+        if life_tex[lidx] != 0 {
+            draw_texture(life_tex[lidx], draw_cx + 20.0, draw_cy + 20.0, WHITE)
+        }
+        draw_text("Arrows/AD: Move | SPACE: Jump | W: Attack | E: Kunai | SHIFT: Slide | F1: Debug",
+                  20.0, 685.0, 18, color(0.95, 0.97, 1.0, 1.0))
+    } else {
+        draw_text("GAME OVER — Press R to Restart or ESC to Quit",
+                  VIEW_W * 0.5 - 240.0, VIEW_H * 0.5, 28, color(0.95, 0.15, 0.15, 1.0))
+    }
+
+    wait(0.0)
+}

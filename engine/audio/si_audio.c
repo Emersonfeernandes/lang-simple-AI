@@ -174,5 +174,29 @@ void si_audio_play_music(const char* track_id, float volume, bool loop) {
 void si_audio_stop_music(void) {
     if (g_audio_ready && g_music_loaded) {
         ma_sound_stop(&g_current_music);
+        ma_sound_seek_to_pcm_frame(&g_current_music, 0);
     }
+}
+
+void si_audio_pause_music(void) {
+    if (g_audio_ready && g_music_loaded) {
+        ma_sound_stop(&g_current_music);
+    }
+}
+
+void si_audio_resume_music(void) {
+    if (g_audio_ready && g_music_loaded) {
+        ma_sound_start(&g_current_music);
+    }
+}
+
+void si_audio_set_music_volume(float volume) {
+    if (g_audio_ready && g_music_loaded) {
+        ma_sound_set_volume(&g_current_music, clampf_audio(volume, 0.0f, 1.0f));
+    }
+}
+
+bool si_audio_is_music_playing(void) {
+    if (!g_audio_ready || !g_music_loaded) return false;
+    return ma_sound_is_playing(&g_current_music) == MA_TRUE;
 }

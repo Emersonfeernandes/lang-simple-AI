@@ -191,7 +191,31 @@ static const SiNativeSig k_stdlib_sigs[] = {
     { "entity_find_with_tag",         SI_TYPE_ENTITY, 1, { SI_TYPE_STR } },
     { "entity_count_with_tag",        SI_TYPE_INT,    1, { SI_TYPE_STR } },
     { "entity_add_component",         SI_TYPE_INT,    2, { SI_TYPE_ENTITY, SI_TYPE_STR } },
-    { "entity_get_component",         SI_TYPE_INT,    2, { SI_TYPE_ENTITY, SI_TYPE_STR } }
+    { "entity_get_component",         SI_TYPE_INT,    2, { SI_TYPE_ENTITY, SI_TYPE_STR } },
+
+    /* N. 2D/3D Best-of-Breed (Pygame + Unity 6 + Godot 4 — Zero Malloc) */
+    { "window_clear",                 SI_TYPE_VOID,   1, { SI_TYPE_COLOR } },
+    { "window_get_width",             SI_TYPE_INT,    0, { SI_TYPE_VOID } },
+    { "window_get_height",            SI_TYPE_INT,    0, { SI_TYPE_VOID } },
+    { "scene_set_mode_2d",            SI_TYPE_VOID,   1, { SI_TYPE_BOOL } },
+    { "camera2d_set",                 SI_TYPE_VOID,   2, { SI_TYPE_VEC2, SI_TYPE_FLOAT } },
+    { "texture_set_filter",           SI_TYPE_VOID,   2, { SI_TYPE_INT, SI_TYPE_BOOL } },
+    { "texture_get_size",             SI_TYPE_VEC2,   1, { SI_TYPE_INT } },
+    { "draw_texture_rec",             SI_TYPE_VOID,   5, { SI_TYPE_INT, SI_TYPE_VEC2, SI_TYPE_VEC2, SI_TYPE_VEC2, SI_TYPE_COLOR } },
+    { "draw_texture_pro",             SI_TYPE_VOID,   6, { SI_TYPE_INT, SI_TYPE_VEC2, SI_TYPE_VEC2, SI_TYPE_VEC2, SI_TYPE_VEC2, SI_TYPE_COLOR } },
+    { "draw_line_2d",                 SI_TYPE_VOID,   4, { SI_TYPE_VEC2, SI_TYPE_VEC2, SI_TYPE_FLOAT, SI_TYPE_COLOR } },
+    { "draw_text",                    SI_TYPE_VOID,   5, { SI_TYPE_STR, SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_INT, SI_TYPE_COLOR } },
+    { "collide_rect_2d",              SI_TYPE_BOOL,   4, { SI_TYPE_VEC2, SI_TYPE_VEC2, SI_TYPE_VEC2, SI_TYPE_VEC2 } },
+    { "collide_point_rect_2d",        SI_TYPE_BOOL,   3, { SI_TYPE_VEC2, SI_TYPE_VEC2, SI_TYPE_VEC2 } },
+    { "collide_circle_2d",            SI_TYPE_BOOL,   4, { SI_TYPE_VEC2, SI_TYPE_FLOAT, SI_TYPE_VEC2, SI_TYPE_FLOAT } },
+    { "light_set_dir",                SI_TYPE_VOID,   3, { SI_TYPE_VEC3, SI_TYPE_COLOR, SI_TYPE_FLOAT } },
+    { "light_set_ambient",            SI_TYPE_VOID,   1, { SI_TYPE_COLOR } },
+    { "physics_check_sphere",         SI_TYPE_BOOL,   2, { SI_TYPE_VEC3, SI_TYPE_FLOAT } },
+    { "physics_move_and_slide",       SI_TYPE_BOOL,   2, { SI_TYPE_ENTITY, SI_TYPE_VEC3 } },
+    { "audio_pause_music",            SI_TYPE_VOID,   0, { SI_TYPE_VOID } },
+    { "audio_resume_music",           SI_TYPE_VOID,   0, { SI_TYPE_VOID } },
+    { "audio_set_music_volume",       SI_TYPE_VOID,   1, { SI_TYPE_FLOAT } },
+    { "audio_is_music_playing",       SI_TYPE_BOOL,   0, { SI_TYPE_VOID } }
 };
 
 const SiNativeSig* si_stdlib_lookup_sig(const char* name, uint32_t name_len) {
@@ -1505,6 +1529,222 @@ static SiValue nat_entity_get_component(SiVM* vm, int argc, SiValue* argv) {
 }
 
 /* ============================================================================
+ * N. 2D/3D Best-of-Breed (Pygame + Unity 6 + Godot 4 — Zero Malloc)
+ * ============================================================================ */
+
+static SiValue nat_window_clear(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.window_clear) ctx->gfx.window_clear(argv[0].as.c);
+    return si_val_void();
+}
+
+static SiValue nat_window_get_width(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc; (void)argv;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.window_get_width) return si_val_int(ctx->gfx.window_get_width());
+    return si_val_int(ctx ? (int64_t)ctx->screen_width : 1280);
+}
+
+static SiValue nat_window_get_height(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc; (void)argv;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.window_get_height) return si_val_int(ctx->gfx.window_get_height());
+    return si_val_int(ctx ? (int64_t)ctx->screen_height : 720);
+}
+
+static SiValue nat_scene_set_mode_2d(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.scene_set_mode_2d) ctx->gfx.scene_set_mode_2d(argv[0].as.b);
+    return si_val_void();
+}
+
+static SiValue nat_camera2d_set(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.camera2d_set) ctx->gfx.camera2d_set(argv[0].as.v2, arg_f(&argv[1]));
+    return si_val_void();
+}
+
+static SiValue nat_texture_set_filter(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.texture_set_filter) ctx->gfx.texture_set_filter((SiHandle)arg_i(&argv[0]), argv[1].as.b);
+    return si_val_void();
+}
+
+static SiValue nat_texture_get_size(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.texture_get_size) {
+        SiVec2 s = ctx->gfx.texture_get_size((SiHandle)arg_i(&argv[0]));
+        return si_val_vec2(s.x, s.y);
+    }
+    return si_val_vec2(0.0f, 0.0f);
+}
+
+static SiValue nat_draw_texture_rec(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.draw_texture_rec) {
+        SiVec2 sp = argv[1].as.v2, ss = argv[2].as.v2, dp = argv[3].as.v2;
+        ctx->gfx.draw_texture_rec((SiHandle)arg_i(&argv[0]), sp.x, sp.y, ss.x, ss.y, dp, argv[4].as.c);
+    }
+    return si_val_void();
+}
+
+static SiValue nat_draw_texture_pro(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.draw_texture_pro) {
+        ctx->gfx.draw_texture_pro((SiHandle)arg_i(&argv[0]),
+                                  argv[1].as.v2, argv[2].as.v2,
+                                  argv[3].as.v2, argv[4].as.v2,
+                                  argv[5].as.c);
+    }
+    return si_val_void();
+}
+
+static SiValue nat_draw_line_2d(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.draw_line_2d) {
+        ctx->gfx.draw_line_2d(argv[0].as.v2, argv[1].as.v2, arg_f(&argv[2]), argv[3].as.c);
+    }
+    return si_val_void();
+}
+
+static SiValue nat_draw_text(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.draw_text_2d) {
+        ctx->gfx.draw_text_2d(argv[0].as.s ? argv[0].as.s : "",
+                              arg_f(&argv[1]), arg_f(&argv[2]),
+                              (int)arg_i(&argv[3]), argv[4].as.c);
+    }
+    return si_val_void();
+}
+
+static SiValue nat_collide_rect_2d(SiVM* vm, int argc, SiValue* argv) {
+    (void)vm; (void)argc;
+    SiVec2 pa = argv[0].as.v2, sa = argv[1].as.v2;
+    SiVec2 pb = argv[2].as.v2, sb = argv[3].as.v2;
+    bool hit = (pa.x < pb.x + sb.x) && (pa.x + sa.x > pb.x) &&
+               (pa.y < pb.y + sb.y) && (pa.y + sa.y > pb.y);
+    return si_val_bool(hit);
+}
+
+static SiValue nat_collide_point_rect_2d(SiVM* vm, int argc, SiValue* argv) {
+    (void)vm; (void)argc;
+    SiVec2 pt = argv[0].as.v2, rp = argv[1].as.v2, rs = argv[2].as.v2;
+    bool hit = (pt.x >= rp.x) && (pt.x <= rp.x + rs.x) &&
+               (pt.y >= rp.y) && (pt.y <= rp.y + rs.y);
+    return si_val_bool(hit);
+}
+
+static SiValue nat_collide_circle_2d(SiVM* vm, int argc, SiValue* argv) {
+    (void)vm; (void)argc;
+    SiVec2 ca = argv[0].as.v2, cb = argv[2].as.v2;
+    float ra = arg_f(&argv[1]), rb = arg_f(&argv[3]);
+    float dx = ca.x - cb.x, dy = ca.y - cb.y;
+    float rsum = ra + rb;
+    return si_val_bool((dx * dx + dy * dy) <= (rsum * rsum));
+}
+
+static SiValue nat_light_set_dir(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.light_set_dir) {
+        ctx->gfx.light_set_dir(argv[0].as.v3, argv[1].as.c, arg_f(&argv[2]));
+    }
+    return si_val_void();
+}
+
+static SiValue nat_light_set_ambient(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.light_set_ambient) ctx->gfx.light_set_ambient(argv[0].as.c);
+    return si_val_void();
+}
+
+static SiValue nat_physics_check_sphere(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (!ctx || !ctx->physics.overlap_sphere) return si_val_bool(false);
+    int count = ctx->physics.overlap_sphere(ctx->physics.user_data, ctx, argv[0].as.v3, arg_f(&argv[1]));
+    return si_val_bool(count > 0);
+}
+
+static SiValue nat_physics_move_and_slide(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    SiEntitySlot* e = si_engine_get_entity(ctx, argv[0].as.handle);
+    if (!e || !ctx) return si_val_bool(false);
+
+    float dt = ctx->delta_time > 0.0f ? ctx->delta_time : 0.016f;
+    SiVec3 vel = argv[1].as.v3;
+    e->pos.x += vel.x * dt;
+    e->pos.y += vel.y * dt;
+    e->pos.z += vel.z * dt;
+
+    bool collided = false;
+    float r_self = e->radius > 0.0f ? e->radius : 0.5f;
+    for (int i = 0; i < SI_ENGINE_MAX_ENTITIES; i++) {
+        SiEntitySlot* o = &ctx->entities[i];
+        if (!o->occupied || !o->active || o == e) continue;
+        float dx = e->pos.x - o->pos.x;
+        float dy = e->pos.y - o->pos.y;
+        float dz = e->pos.z - o->pos.z;
+        float dist_sq = dx * dx + dy * dy + dz * dz;
+        float min_d = r_self + (o->radius > 0.0f ? o->radius : 0.5f);
+        if (dist_sq < min_d * min_d) {
+            collided = true;
+            float dist = sqrtf(dist_sq);
+            if (dist > 1e-5f) {
+                float push = min_d - dist;
+                e->pos.x += (dx / dist) * push;
+                e->pos.y += (dy / dist) * push;
+                e->pos.z += (dz / dist) * push;
+            } else {
+                e->pos.x += min_d;
+            }
+        }
+    }
+    return si_val_bool(collided);
+}
+
+static SiValue nat_audio_pause_music(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc; (void)argv;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx) ctx->music_playing = false;
+    if (ctx && ctx->gfx.audio_pause_music) ctx->gfx.audio_pause_music();
+    return si_val_void();
+}
+
+static SiValue nat_audio_resume_music(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc; (void)argv;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx) ctx->music_playing = true;
+    if (ctx && ctx->gfx.audio_resume_music) ctx->gfx.audio_resume_music();
+    return si_val_void();
+}
+
+static SiValue nat_audio_set_music_volume(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.audio_set_music_volume) ctx->gfx.audio_set_music_volume(arg_f(&argv[0]));
+    return si_val_void();
+}
+
+static SiValue nat_audio_is_music_playing(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc; (void)argv;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.audio_is_music_playing) return si_val_bool(ctx->gfx.audio_is_music_playing());
+    return si_val_bool(ctx ? ctx->music_playing : false);
+}
+
+/* ============================================================================
  * Bulk Registration in the VM (via si_register_native)
  * ============================================================================ */
 
@@ -1657,6 +1897,30 @@ bool si_stdlib_register_all(SiVM* vm) {
     ok &= si_register_native(vm, "entity_count_with_tag",        nat_entity_count_with_tag);
     ok &= si_register_native(vm, "entity_add_component",         nat_entity_add_component);
     ok &= si_register_native(vm, "entity_get_component",         nat_entity_get_component);
+
+    /* N. 2D/3D Best-of-Breed */
+    ok &= si_register_native(vm, "window_clear",                 nat_window_clear);
+    ok &= si_register_native(vm, "window_get_width",             nat_window_get_width);
+    ok &= si_register_native(vm, "window_get_height",            nat_window_get_height);
+    ok &= si_register_native(vm, "scene_set_mode_2d",            nat_scene_set_mode_2d);
+    ok &= si_register_native(vm, "camera2d_set",                 nat_camera2d_set);
+    ok &= si_register_native(vm, "texture_set_filter",           nat_texture_set_filter);
+    ok &= si_register_native(vm, "texture_get_size",             nat_texture_get_size);
+    ok &= si_register_native(vm, "draw_texture_rec",             nat_draw_texture_rec);
+    ok &= si_register_native(vm, "draw_texture_pro",             nat_draw_texture_pro);
+    ok &= si_register_native(vm, "draw_line_2d",                 nat_draw_line_2d);
+    ok &= si_register_native(vm, "draw_text",                    nat_draw_text);
+    ok &= si_register_native(vm, "collide_rect_2d",              nat_collide_rect_2d);
+    ok &= si_register_native(vm, "collide_point_rect_2d",        nat_collide_point_rect_2d);
+    ok &= si_register_native(vm, "collide_circle_2d",            nat_collide_circle_2d);
+    ok &= si_register_native(vm, "light_set_dir",                nat_light_set_dir);
+    ok &= si_register_native(vm, "light_set_ambient",            nat_light_set_ambient);
+    ok &= si_register_native(vm, "physics_check_sphere",         nat_physics_check_sphere);
+    ok &= si_register_native(vm, "physics_move_and_slide",       nat_physics_move_and_slide);
+    ok &= si_register_native(vm, "audio_pause_music",            nat_audio_pause_music);
+    ok &= si_register_native(vm, "audio_resume_music",           nat_audio_resume_music);
+    ok &= si_register_native(vm, "audio_set_music_volume",       nat_audio_set_music_volume);
+    ok &= si_register_native(vm, "audio_is_music_playing",       nat_audio_is_music_playing);
 
     return ok;
 }

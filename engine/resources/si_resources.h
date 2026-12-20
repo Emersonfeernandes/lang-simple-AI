@@ -5,7 +5,7 @@
 #include <stdbool.h>
 
 #define SI_MAX_IMAGES    64
-#define SI_MAX_TEXTURES  128
+#define SI_MAX_TEXTURES  256
 #define SI_MAX_MODELS    64
 #define SI_MAX_ANIM_SETS 32
 
@@ -23,6 +23,8 @@ SiHandle si_texture_load(const char* filepath);
 SiHandle si_texture_load_from_image(SiHandle image_handle);
 void     si_texture_unload(SiHandle handle);
 bool     si_texture_is_valid(SiHandle handle);
+void     si_texture_set_filter(SiHandle handle, bool pixel_art);
+SiVec2   si_texture_get_size(SiHandle handle);
 
 /* 3D Models */
 SiHandle si_model_load(const char* filepath);

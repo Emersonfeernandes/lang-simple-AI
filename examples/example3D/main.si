@@ -1,0 +1,302 @@
+# ============================================================================
+# Personagem Mixamo 3D — Ported from C# (Program.cs, Jogador.cs, PersonagemAnimado.cs)
+# to pure Simple (.si) using OOP Level 3 (class + inheritance)!
+#
+# Controls:
+#   W A S D          : Move relative to camera
+#   Q / E or Arrows  : Orbit 3rd-person camera around character
+#   SHIFT            : Run (2x speed)
+#   SPACE            : Jump
+#   F1               : Toggle animation clip test mode (PageUp / PageDown)
+#   ESC              : Quit
+#
+# Run from project root:
+#   .\simple.exe play examples\example3D\main.si
+# Or build standalone double-click .exe:
+#   .\simple.exe build examples\example3D\main.si -o examples\example3D\personagem3d.exe
+# ============================================================================
+
+class PersonagemAnimado {
+    int   modelo
+    int   anim_idle
+    int   anim_walk
+    int   anim_run
+    int   anim_jump
+    int   anim_atual      # 0=idle, 1=walk, 2=run, 3=jump
+    float tempo_anim
+    bool  loop_anim
+    vec3  pos
+    vec3  props           # x = rot_y (deg), y = escala, z = altura
+
+    fn init(str base_dir, float alt_desejada) {
+        self.modelo    = model_load(base_dir + "ca.glb")
+        self.anim_idle = anim_load(base_dir + "idle.glb")
+        self.anim_walk = anim_load(base_dir + "walk.glb")
+        self.anim_run  = anim_load(base_dir + "run.glb")
+        self.anim_jump = anim_load(base_dir + "jump.glb")
+        self.anim_atual = -1
+        self.tempo_anim = 0.0
+        self.loop_anim  = true
+        self.pos        = vec3(0.0, 0.0, 0.0)
+        self.props      = vec3(0.0, 1.0, alt_desejada)
+    }
+
+    fn tocar(int id, bool loop_mode) {
+        if id == self.anim_atual {
+            return
+        }
+        self.anim_atual = id
+        self.tempo_anim = 0.0
+        self.loop_anim  = loop_mode
+    }
+
+    fn atualizar_animacao(float dt) {
+        if self.modelo == 0 || self.anim_atual < 0 {
+            return
+        }
+
+        int aset = self.anim_idle
+        int clip_idx = 0
+        if self.anim_atual == 1 {
+            aset = self.anim_walk
+            clip_idx = 0
+        } else if self.anim_atual == 2 {
+            aset = self.anim_run
+            clip_idx = 3
+            if !anim_is_valid(self.modelo, aset, clip_idx) { clip_idx = 0 }
+        } else if self.anim_atual == 3 {
+            aset = self.anim_jump
+            clip_idx = 1
+            if !anim_is_valid(self.modelo, aset, clip_idx) { clip_idx = 0 }
+        }
+
+        if !anim_is_valid(self.modelo, aset, clip_idx) {
+            return
+        }
+
+        self.tempo_anim += dt * 30.0
+        int frame = 0
+        float f = self.tempo_anim
+        while f >= 1.0 && frame < 120 {
+            f -= 1.0
+            frame++
+        }
+        if !self.loop_anim && frame > 55 {
+            frame = 55
+        }
+        anim_update(self.modelo, aset, clip_idx, frame)
+    }
+
+    fn desenhar() {
+        if self.modelo != 0 {
+            vec3 pr = self.props
+            model_draw_ex(self.modelo, self.pos, vec3(0.0, 1.0, 0.0), pr.x,
+                          vec3(pr.y, pr.y, pr.y), color(1.0, 1.0, 1.0, 1.0))
+        }
+    }
+
+    fn descarregar() {
+        anim_unload(self.anim_idle)
+        anim_unload(self.anim_walk)
+        anim_unload(self.anim_run)
+        anim_unload(self.anim_jump)
+        model_unload(self.modelo)
+    }
+}
+
+class Jogador : PersonagemAnimado {
+    float vel_y
+    bool  no_chao
+    vec3  cam_cfg         # x = distancia, y = altura, z = angulo orbital (deg)
+    vec3  cam_pos
+    vec3  cam_target
+    int   indice_teste    # -1 = normal gameplay, 0..3 = F1 clip test mode
+
+    fn init(str base_dir, float alt, float dist_cam, float alt_cam) {
+        self.modelo    = model_load(base_dir + "ca.glb")
+        self.anim_idle = anim_load(base_dir + "idle.glb")
+        self.anim_walk = anim_load(base_dir + "walk.glb")
+        self.anim_run  = anim_load(base_dir + "run.glb")
+        self.anim_jump = anim_load(base_dir + "jump.glb")
+        self.anim_atual = -1
+        self.tempo_anim = 0.0
+        self.loop_anim  = true
+        self.pos        = vec3(0.0, 0.0, 0.0)
+        self.props      = vec3(0.0, 0.475, alt)
+
+        self.vel_y        = 0.0
+        self.no_chao      = true
+        self.cam_cfg      = vec3(dist_cam, alt_cam, 0.0)
+        self.cam_pos      = vec3(0.0, alt_cam, -dist_cam)
+        self.cam_target   = vec3(0.0, alt * 0.9, 0.0)
+        self.indice_teste = -1
+
+        camera_set_fov(60.0)
+        camera_set_pos(self.cam_pos)
+        camera_set_target(self.cam_target)
+        self.tocar(0, true)
+    }
+
+    fn update(float dt) {
+        vec3 cc = self.cam_cfg
+        vec3 pr = self.props
+        vec3 p  = self.pos
+
+        # --- 1. Orbital camera rotation (Q/Left = -1, E/Right = +1) ---
+        float giro = 0.0
+        if input_key_down(69) || input_key_down(39) { giro += 1.0 }  # E or Right
+        if input_key_down(81) || input_key_down(37) { giro -= 1.0 }  # Q or Left
+        cc.z += giro * 90.0 * dt
+        self.cam_cfg = cc
+
+        # --- 2. Camera-relative horizontal directions ---
+        float cam_rad = cc.z * 0.0174532925
+        vec3 frente  = vec3(math_sin(cam_rad), 0.0, math_cos(cam_rad))
+        vec3 direita = vec3(-math_cos(cam_rad), 0.0, math_sin(cam_rad))
+
+        vec3 direcao = vec3(0.0, 0.0, 0.0)
+        if input_key_down(87) { direcao = vec3_add(direcao, frente) }   # W
+        if input_key_down(83) { direcao = vec3_sub(direcao, frente) }   # S
+        if input_key_down(68) { direcao = vec3_add(direcao, direita) }  # D
+        if input_key_down(65) { direcao = vec3_sub(direcao, direita) }  # A
+
+        bool movendo  = vec3_length(direcao) > 0.01
+        bool correndo = movendo && input_key_down(16) # SHIFT
+
+        if movendo {
+            direcao = vec3_normalize(direcao)
+            float vel = 3.0
+            if correndo { vel = 6.0 }
+
+            p = vec3_add(p, vec3_scale(direcao, vel * dt))
+
+            # Smooth shortest-angle Y rotation toward movement direction (+180 model offset)
+            float alvo = math_atan2(direcao.x, direcao.z) * 57.2957795 + 180.0
+            float dif = alvo - pr.x
+            while dif > 180.0 { dif -= 360.0 }
+            while dif < -180.0 { dif += 360.0 }
+            pr.x += dif * math_min(1.0, 12.0 * dt)
+            self.props = pr
+        }
+
+        # --- 3. Jump & Gravity (SPACE = 32) ---
+        if input_key_pressed(32) && self.no_chao {
+            self.vel_y = 6.0
+            self.no_chao = false
+        }
+
+        if !self.no_chao {
+            self.vel_y -= 18.0 * dt
+            p.y += self.vel_y * dt
+            if p.y <= 0.0 {
+                p.y = 0.0
+                self.vel_y = 0.0
+                self.no_chao = true
+            }
+        }
+        self.pos = p
+
+        # --- 4. Animation state selection ---
+        if self.indice_teste < 0 {
+            if !self.no_chao {
+                self.tocar(3, false)
+            } else if correndo {
+                self.tocar(2, true)
+            } else if movendo {
+                self.tocar(1, true)
+            } else {
+                self.tocar(0, true)
+            }
+        }
+        self.atualizar_animacao(dt)
+
+        # --- 5. Smooth 3rd-person camera follow ---
+        vec3 alvo_cam = vec3(p.x, p.y + pr.z * 0.9, p.z)
+        float ox = math_sin(cam_rad) * cc.x
+        float oz = -math_cos(cam_rad) * cc.x
+        vec3 desejado = vec3(p.x + ox, p.y + cc.y, p.z + oz)
+
+        float suav = math_min(1.0, 10.0 * dt)
+        self.cam_target = vec3_lerp(self.cam_target, alvo_cam, suav)
+        self.cam_pos    = vec3_lerp(self.cam_pos, desejado, suav)
+
+        camera_set_pos(self.cam_pos)
+        camera_set_target(self.cam_target)
+    }
+}
+
+# ============================================================================
+# Program Entry Point
+# ============================================================================
+window_set_size(1280, 720)
+window_set_title("Personagem Mixamo 3D — Simple (.si)")
+window_clear(color(0.78, 0.78, 0.78, 1.0))
+
+light_set_dir(vec3(0.4, 0.9, 0.5), color(1.0, 0.98, 0.95, 1.0), 1.0)
+light_set_ambient(color(0.40, 0.40, 0.42, 1.0))
+
+# Remove default engine demo cube so only our Mixamo 3D character is on stage
+entity demo_player = entity_find("Player")
+if entity_is_valid(demo_player) {
+    entity_destroy(demo_player, 0.0)
+}
+
+# Auto-detect assets path (works from repo root or inside examples/example3D)
+str ASSETS = "examples/example3D/assets/"
+int probe = model_load(ASSETS + "ca.glb")
+if probe != 0 {
+    model_unload(probe)
+} else {
+    ASSETS = "assets/"
+}
+
+Jogador jogador = Jogador(ASSETS, 1.8, 6.0, 2.0)
+
+str clip_nomes[4]
+clip_nomes[0] = "idle (assets/idle.glb)"
+clip_nomes[1] = "walk (assets/walk.glb)"
+clip_nomes[2] = "run  (assets/run.glb)"
+clip_nomes[3] = "jump (assets/jump.glb)"
+
+while true {
+    float dt = time_delta()
+    if dt <= 0.0 { dt = 0.016 }
+    if dt > 0.05 { dt = 0.05 }
+
+    # F1 (112): toggle clip test mode | PageUp (33) / PageDown (34): switch clips
+    if input_key_pressed(112) {
+        if jogador.indice_teste < 0 {
+            jogador.indice_teste = 0
+            jogador.tocar(0, true)
+        } else {
+            jogador.indice_teste = -1
+        }
+    }
+    if jogador.indice_teste >= 0 {
+        if input_key_pressed(33) { # PageUp
+            jogador.indice_teste++
+            if jogador.indice_teste >= 4 { jogador.indice_teste = 0 }
+            jogador.tocar(jogador.indice_teste, true)
+        }
+        if input_key_pressed(34) { # PageDown
+            jogador.indice_teste--
+            if jogador.indice_teste < 0 { jogador.indice_teste = 3 }
+            jogador.tocar(jogador.indice_teste, true)
+        }
+    }
+
+    jogador.update(dt)
+    jogador.desenhar()
+
+    draw_text("W A S D = Mover | Q E / Setas = Girar Camera | SHIFT = Correr | ESPACO = Pular",
+              16.0, 16.0, 18, color(0.15, 0.15, 0.15, 1.0))
+    if jogador.indice_teste >= 0 {
+        draw_text("MODO TESTE (F1 sai) | PageUp/PageDown troca | Clipe: " + clip_nomes[jogador.indice_teste],
+                  16.0, 44.0, 18, color(0.85, 0.1, 0.1, 1.0))
+    } else {
+        draw_text("F1 = Modo de teste de clipes | ESC = Sair",
+                  16.0, 44.0, 16, color(0.35, 0.35, 0.35, 1.0))
+    }
+
+    wait(0.0)
+}

@@ -11,9 +11,16 @@
  * implementations with zero malloc in the game loop.
  */
 typedef struct {
-    /* Window */
+    /* Window & Scene 2D/3D Controls */
     void     (*window_set_size)(int w, int h);
     void     (*window_set_title)(const char* title);
+    int      (*window_get_width)(void);
+    int      (*window_get_height)(void);
+    void     (*window_clear)(SiColor col);
+    void     (*scene_set_mode_2d)(bool enabled);
+    void     (*camera2d_set)(SiVec2 pos, float zoom);
+    void     (*light_set_dir)(SiVec3 dir, SiColor col, float intensity);
+    void     (*light_set_ambient)(SiColor col);
 
     /* Extended Input (mouse wheel & gamepad) */
     float    (*input_mouse_wheel)(void);
@@ -27,12 +34,18 @@ typedef struct {
     SiHandle (*texture_load)(const char* path);
     SiHandle (*texture_from_image)(SiHandle img);
     void     (*texture_unload)(SiHandle h);
+    void     (*texture_set_filter)(SiHandle h, bool pixel_art);
+    SiVec2   (*texture_get_size)(SiHandle h);
 
-    /* 2D Drawing */
+    /* 2D Drawing (queued) */
     void     (*draw_texture)(SiHandle tex, float x, float y, SiColor tint);
     void     (*draw_texture_ex)(SiHandle tex, SiVec2 pos, float rot, float scale, SiColor tint);
+    void     (*draw_texture_rec)(SiHandle tex, float sx, float sy, float sw, float sh, SiVec2 pos, SiColor tint);
+    void     (*draw_texture_pro)(SiHandle tex, SiVec2 src_pos, SiVec2 src_size, SiVec2 dst_pos, SiVec2 dst_size, SiColor tint);
     void     (*draw_rect)(float x, float y, float w, float h, SiColor col);
     void     (*draw_circle)(float x, float y, float radius, SiColor col);
+    void     (*draw_line_2d)(SiVec2 a, SiVec2 b, float thickness, SiColor col);
+    void     (*draw_text_2d)(const char* text, float x, float y, int size, SiColor col);
 
     /* 3D Models & Skeletal Animation */
     SiHandle (*model_load)(const char* path);
@@ -49,6 +62,10 @@ typedef struct {
     void     (*audio_play_3d)(const char* sound_id, SiVec3 pos, float volume, SiVec3 listener_pos);
     void     (*audio_play_music)(const char* track_id, float volume, bool loop);
     void     (*audio_stop_music)(void);
+    void     (*audio_pause_music)(void);
+    void     (*audio_resume_music)(void);
+    void     (*audio_set_music_volume)(float volume);
+    bool     (*audio_is_music_playing)(void);
 
     /* GLSL Shaders */
     SiHandle (*shader_load)(const char* vert_path, const char* frag_path);

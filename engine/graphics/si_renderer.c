@@ -1,6 +1,7 @@
 #include "si_renderer.h"
 #include "../core/si_platform_internal.h"
 #include "../core/si_timer.h"
+#include "../3d/si_renderer3d.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -9,8 +10,28 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-static GLuint g_hud_font_base = 0;
-static bool   g_hud_font_init = false;
+static GLuint  g_hud_font_base = 0;
+static bool    g_hud_font_init = false;
+static SiColor g_clear_color   = { 0.96f, 0.96f, 0.96f, 1.0f };
+static bool    g_mode_2d       = false;
+static SiVec3  g_light_dir     = { 0.4f, 0.8f, 0.5f };
+static SiColor g_light_diffuse = { 0.85f, 0.85f, 0.85f, 1.0f };
+static SiColor g_light_ambient = { 0.35f, 0.35f, 0.35f, 1.0f };
+
+void si_renderer_set_clear_color(SiColor col) { g_clear_color = col; }
+SiColor si_renderer_get_clear_color(void)     { return g_clear_color; }
+void si_renderer_set_mode_2d(bool enabled)    { g_mode_2d = enabled; }
+bool si_renderer_is_mode_2d(void)             { return g_mode_2d; }
+
+void si_light_set_dir(SiVec3 dir, SiColor col, float intensity) {
+    g_light_dir = dir;
+    float s = intensity > 0.0f ? intensity : 0.0f;
+    g_light_diffuse = (SiColor){ col.r * s, col.g * s, col.b * s, 1.0f };
+}
+
+void si_light_set_ambient(SiColor col) {
+    g_light_ambient = col;
+}
 
 static void ensure_hud_font(void) {
     if (g_hud_font_init || !g_si_plat.hdc) return;
@@ -172,9 +193,9 @@ void si_renderer_render_engine_3d(SiEngineContext* engine) {
     glEnable(GL_LIGHT0);
     glEnable(GL_COLOR_MATERIAL);
     glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
-    const float light_dir[4] = { 0.4f, 0.8f, 0.5f, 0.0f };
-    const float light_amb[4] = { 0.35f, 0.35f, 0.35f, 1.0f };
-    const float light_dif[4] = { 0.85f, 0.85f, 0.85f, 1.0f };
+    const float light_dir[4] = { g_light_dir.x, g_light_dir.y, g_light_dir.z, 0.0f };
+    const float light_amb[4] = { g_light_ambient.r, g_light_ambient.g, g_light_ambient.b, 1.0f };
+    const float light_dif[4] = { g_light_diffuse.r, g_light_diffuse.g, g_light_diffuse.b, 1.0f };
     glLightfv(GL_LIGHT0, GL_POSITION, light_dir);
     glLightfv(GL_LIGHT0, GL_AMBIENT,  light_amb);
     glLightfv(GL_LIGHT0, GL_DIFFUSE,  light_dif);
@@ -195,6 +216,9 @@ void si_renderer_render_engine_3d(SiEngineContext* engine) {
         draw_unit_cube_lit();
         glPopMatrix();
     }
+
+    /* 3.5 Queued 3D models (from .si scripts via model_draw / model_draw_ex) */
+    si_renderer3d_flush();
 
     /* 4. Debug lines */
     glDisable(GL_LIGHTING);

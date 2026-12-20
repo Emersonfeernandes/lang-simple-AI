@@ -4,6 +4,7 @@
 PFNGLGENBUFFERSPROC              si_glGenBuffers         = NULL;
 PFNGLBINDBUFFERPROC              si_glBindBuffer         = NULL;
 PFNGLBUFFERDATAPROC              si_glBufferData         = NULL;
+PFNGLBUFFERSUBDATAPROC           si_glBufferSubData      = NULL;
 PFNGLDELETEBUFFERSPROC           si_glDeleteBuffers      = NULL;
 
 PFNGLCREATESHADERPROC            si_glCreateShader       = NULL;
@@ -42,6 +43,7 @@ void si_gl_load_extensions(void) {
     SI_LOAD_GL(si_glGenBuffers,          "glGenBuffers");
     SI_LOAD_GL(si_glBindBuffer,          "glBindBuffer");
     SI_LOAD_GL(si_glBufferData,          "glBufferData");
+    SI_LOAD_GL(si_glBufferSubData,       "glBufferSubData");
     SI_LOAD_GL(si_glDeleteBuffers,       "glDeleteBuffers");
 
     SI_LOAD_GL(si_glCreateShader,        "glCreateShader");

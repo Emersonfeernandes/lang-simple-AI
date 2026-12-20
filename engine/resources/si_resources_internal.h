@@ -5,6 +5,9 @@
 #include "../core/si_platform_internal.h"
 #include <stdint.h>
 
+#define SI_MAX_SUBMESHES 16
+#define SI_MAX_BONES     96
+
 typedef struct {
     unsigned char* pixels;
     int            width;
@@ -18,28 +21,63 @@ typedef struct {
 } SiTextureData;
 
 typedef struct {
-    float*    positions;    /* 3 floats per vertex */
-    float*    normals;      /* 3 floats per vertex (optional) */
-    uint32_t* indices;      /* 3 indices per triangle */
-    int       vertex_count;
-    int       index_count;
-    /* GPU VRAM buffers (0 when using client-side fallback) */
-    GLuint    vbo_pos;
-    GLuint    vbo_nrm;
-    GLuint    ebo_idx;
-    /* Runtime animation pose offset (updated by si_anim_update) */
-    SiVec3    anim_pos;
-    SiVec3    anim_scale;
-} SiModelData;
-
-#define SI_MAX_ANIM_FRAMES 128
+    int     index_offset;
+    int     index_count;
+    GLuint  gl_tex;
+    SiColor base_color;
+} SiSubMesh;
 
 typedef struct {
-    int    frame_count;
-    SiVec3 pos_frames[SI_MAX_ANIM_FRAMES];
-    SiVec3 scale_frames[SI_MAX_ANIM_FRAMES];
-    bool   has_pos;
-    bool   has_scale;
+    char    name[64];
+    int16_t parent;
+    float   inv_bind[16]; /* column-major 4x4 */
+    float   rest_t[3];
+    float   rest_r[4];    /* xyzw quaternion */
+    float   rest_s[3];
+} SiBoneDef;
+
+typedef struct {
+    float*    positions;    /* Bind-pose positions (3 floats/vert) */
+    float*    skinned_pos;  /* Deformed positions (3 floats/vert, if has_skin) */
+    float*    normals;      /* 3 floats/vert */
+    float*    texcoords;    /* 2 floats/vert */
+    uint16_t* joints;       /* 4 bone indices/vert */
+    float*    weights;      /* 4 bone weights/vert */
+    uint32_t* indices;      /* 3 indices/triangle */
+    int       vertex_count;
+    int       index_count;
+
+    /* Per-material submeshes */
+    SiSubMesh submeshes[SI_MAX_SUBMESHES];
+    int       submesh_count;
+
+    /* Skeletal hierarchy (glTF skin) */
+    bool      has_skin;
+    int       bone_count;
+    float     armature_mat[16]; /* World transform of root bone's parent node */
+    SiBoneDef bones[SI_MAX_BONES];
+
+    /* GPU VRAM buffers */
+    GLuint    vbo_pos;
+    GLuint    vbo_nrm;
+    GLuint    vbo_uv;
+    GLuint    ebo_idx;
+} SiModelData;
+
+typedef struct {
+    char   bone_name[64];
+    float* pos_keys;   /* pos_count * 3 */
+    int    pos_count;
+    float* rot_keys;   /* rot_count * 4 (xyzw) */
+    int    rot_count;
+    float* scale_keys; /* scale_count * 3 */
+    int    scale_count;
+} SiAnimBoneTrack;
+
+typedef struct {
+    SiAnimBoneTrack* tracks;
+    int              track_count;
+    int              frame_count;
 } SiAnimClipData;
 
 typedef struct {

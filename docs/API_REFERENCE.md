@@ -1,6 +1,6 @@
 # Simple (`.si`) Scripting API Reference
 
-Complete Unity-style reference for all **129 built-in native functions** in the Simple programming language (94 core runtime & game API functions + 35 native engine, graphics, shader, and component functions).
+Complete Unity-style reference for all **151 built-in native functions** in the Simple programming language (94 core runtime & game API functions + 57 native engine, 2D/3D graphics, skeletal animation, collision, lighting, shader, audio, and component functions).
 
 > **Runtime Guarantees:** All built-in functions have arity and argument types validated at compile time and execute via `O(1)` function-pointer dispatch in the VM with **zero heap allocation (`malloc`)** inside the game loop.
 >
@@ -31,6 +31,7 @@ Complete Unity-style reference for all **129 built-in native functions** in the 
 15. [Cooperative Scripts (`script_*`)](#15-cooperative-scripts-script_)
 16. [Event Bus (`event_*`)](#16-event-bus-event_)
 17. [Window, 2D, 3D Models, Animations & GLSL Shaders](#17-window-2d-3d-models-animations--glsl-shaders)
+18. [2D Camera, Collisions, 3D Lighting, Character Physics & Music Controls](#18-2d-camera-collisions-3d-lighting-character-physics--music-controls)
 
 ---
 
@@ -2764,4 +2765,449 @@ Uploads a `vec3` uniform value (such as light direction or tint color) to the sp
 **Example**
 ```simple
 shader_set_vec3(glow, "u_light_dir", vec3(0.4, 0.8, 0.5))
+```
+
+---
+
+## 18. 2D Camera, Collisions, 3D Lighting, Character Physics & Music Controls
+
+### `window_clear`
+
+**Declaration**
+```simple
+void window_clear(color col)
+```
+
+**Description**
+Sets the background clear color (`glClearColor`) used at the start of every frame.
+
+**Example**
+```simple
+window_clear(color(0.08, 0.10, 0.16, 1.0)) # Dark night sky
+```
+
+---
+
+### `window_get_width`
+
+**Declaration**
+```simple
+int window_get_width()
+```
+
+**Returns**
+`int` — Current window width in pixels.
+
+**Description**
+Queries the active viewport width in pixels.
+
+**Example**
+```simple
+float center_x = window_get_width() * 0.5
+print("Screen center X:", center_x)
+```
+
+---
+
+### `window_get_height`
+
+**Declaration**
+```simple
+int window_get_height()
+```
+
+**Returns**
+`int` — Current window height in pixels.
+
+**Description**
+Queries the active viewport height in pixels.
+
+**Example**
+```simple
+float ground_y = window_get_height() - 64.0
+```
+
+---
+
+### `scene_set_mode_2d`
+
+**Declaration**
+```simple
+void scene_set_mode_2d(bool enabled)
+```
+
+**Description**
+Enables or disables pure 2D mode. When `true`, skips rendering the 3D scene pass and grid so only queued 2D sprites, shapes, and text are drawn.
+
+**Example**
+```simple
+scene_set_mode_2d(true)
+window_clear(color(0.1, 0.12, 0.18, 1.0))
+```
+
+---
+
+### `camera2d_set`
+
+**Declaration**
+```simple
+void camera2d_set(vec2 pos, float zoom)
+```
+
+**Parameters**
+- `pos`: Top-left world offset of the 2D camera in pixels.
+- `zoom`: Scale multiplier (`1.0` = 100%, `2.0` = 2x zoom in).
+
+**Description**
+Configures the 2D orthographic camera transform applied to all queued 2D draw calls (`draw_rect`, `draw_circle`, `draw_line_2d`, `draw_texture*`).
+
+**Example**
+```simple
+camera2d_set(vec2(player_x - 540.0, 0.0), 1.0)
+```
+
+---
+
+### `texture_set_filter`
+
+**Declaration**
+```simple
+void texture_set_filter(int tex, bool pixel_art)
+```
+
+**Parameters**
+- `tex`: GPU texture handle.
+- `pixel_art`: `true` enables crisp `GL_NEAREST` filtering (ideal for pixel art); `false` enables smooth `GL_LINEAR`.
+
+**Description**
+Changes the OpenGL magnification and minification filter mode of a loaded texture.
+
+**Example**
+```simple
+int tile = texture_load("assets/pixel_tiles.png")
+texture_set_filter(tile, true)
+```
+
+---
+
+### `texture_get_size`
+
+**Declaration**
+```simple
+vec2 texture_get_size(int tex)
+```
+
+**Returns**
+`vec2` — Width (`x`) and height (`y`) of the texture in pixels (or `vec2(0.0, 0.0)` if invalid).
+
+**Description**
+Returns the pixel dimensions of a loaded GPU texture. Useful for computing sprite sheet frame sizes dynamically.
+
+**Example**
+```simple
+int sheet = texture_load("assets/wolf_run.png")
+vec2 sz = texture_get_size(sheet)
+float frame_w = sz.x / 9.0
+```
+
+---
+
+### `draw_texture_rec`
+
+**Declaration**
+```simple
+void draw_texture_rec(int tex, vec2 src_pos, vec2 src_size, vec2 dst_pos, color tint)
+```
+
+**Parameters**
+- `tex`: GPU texture handle.
+- `src_pos` / `src_size`: Sub-rectangle in source texture pixels (use negative `src_size.x` to flip horizontally).
+- `dst_pos`: Destination top-left screen/world position.
+- `tint`: RGBA color tint.
+
+**Description**
+Enqueues a sub-rectangle of a sprite sheet at 1:1 pixel scale in the static 2D render queue (zero `malloc`).
+
+**Example**
+```simple
+draw_texture_rec(sheet, vec2(64.0, 0.0), vec2(64.0, 64.0), vec2(200.0, 300.0), color(1.0, 1.0, 1.0, 1.0))
+```
+
+---
+
+### `draw_texture_pro`
+
+**Declaration**
+```simple
+void draw_texture_pro(int tex, vec2 src_pos, vec2 src_size, vec2 dst_pos, vec2 dst_size, color tint)
+```
+
+**Parameters**
+- `tex`: GPU texture handle.
+- `src_pos` / `src_size`: Source region in texture pixels (negative `src_size.x` flips horizontally; negative `src_size.y` flips vertically).
+- `dst_pos` / `dst_size`: Destination position and scaled width/height.
+- `tint`: RGBA color tint.
+
+**Description**
+Enqueues a sub-rectangle of a texture with arbitrary scaling and horizontal/vertical flipping. Ideal for animated 2D characters and parallax backgrounds.
+
+**Example**
+```simple
+# Draw frame 2 of a sprite sheet flipped horizontally at 2x scale
+draw_texture_pro(sheet, vec2(128.0, 0.0), vec2(-64.0, 64.0), vec2(300.0, 400.0), vec2(128.0, 128.0), color(1.0, 1.0, 1.0, 1.0))
+```
+
+---
+
+### `draw_line_2d`
+
+**Declaration**
+```simple
+void draw_line_2d(vec2 a, vec2 b, float thickness, color col)
+```
+
+**Description**
+Enqueues a 2D line segment from `a` to `b` with line width `thickness` in pixels.
+
+**Example**
+```simple
+draw_line_2d(vec2(20.0, 60.0), vec2(400.0, 60.0), 2.0, color(0.3, 0.8, 1.0, 1.0))
+```
+
+---
+
+### `draw_text`
+
+**Declaration**
+```simple
+void draw_text(str text, float x, float y, int size, color col)
+```
+
+**Description**
+Enqueues screen-space HUD text at pixel coordinates `(x, y)` (always fixed to the screen regardless of `camera2d_set`).
+
+**Example**
+```simple
+draw_text("Score: " + score, 24.0, 24.0, 20, color(1.0, 1.0, 1.0, 1.0))
+```
+
+---
+
+### `collide_rect_2d`
+
+**Declaration**
+```simple
+bool collide_rect_2d(vec2 pos_a, vec2 size_a, vec2 pos_b, vec2 size_b)
+```
+
+**Returns**
+`bool` — `true` if axis-aligned bounding boxes A and B overlap.
+
+**Description**
+Ultra-fast `O(1)` 2D AABB vs AABB intersection test (zero `malloc`).
+
+**Example**
+```simple
+if collide_rect_2d(player_pos, vec2(48.0, 48.0), enemy_pos, vec2(44.0, 44.0)) {
+    print("Hit!")
+}
+```
+
+---
+
+### `collide_point_rect_2d`
+
+**Declaration**
+```simple
+bool collide_point_rect_2d(vec2 pt, vec2 rect_pos, vec2 rect_size)
+```
+
+**Returns**
+`bool` — `true` if `pt` lies inside or on the boundary of the rectangle.
+
+**Description**
+`O(1)` point-in-rectangle test. Ideal for clickable UI buttons with `input_mouse_pos()`.
+
+**Example**
+```simple
+if input_mouse_button(0) && collide_point_rect_2d(input_mouse_pos(), vec2(100.0, 100.0), vec2(200.0, 50.0)) {
+    print("Play button clicked!")
+}
+```
+
+---
+
+### `collide_circle_2d`
+
+**Declaration**
+```simple
+bool collide_circle_2d(vec2 center_a, float r_a, vec2 center_b, float r_b)
+```
+
+**Returns**
+`bool` — `true` if the two 2D circles intersect.
+
+**Description**
+`O(1)` squared-distance circle-vs-circle overlap test (no `sqrt`, zero `malloc`).
+
+**Example**
+```simple
+if collide_circle_2d(player_center, 24.0, coin_pos, 16.0) {
+    print("Coin collected!")
+}
+```
+
+---
+
+### `light_set_dir`
+
+**Declaration**
+```simple
+void light_set_dir(vec3 dir, color col, float intensity)
+```
+
+**Description**
+Sets the 3D scene's directional light vector, color, and intensity multiplier.
+
+**Example**
+```simple
+light_set_dir(vec3(0.4, 0.9, 0.5), color(1.0, 0.98, 0.92, 1.0), 1.1)
+```
+
+---
+
+### `light_set_ambient`
+
+**Declaration**
+```simple
+void light_set_ambient(color col)
+```
+
+**Description**
+Sets the global 3D ambient light color applied to all lit meshes and entities.
+
+**Example**
+```simple
+light_set_ambient(color(0.35, 0.35, 0.40, 1.0))
+```
+
+---
+
+### `physics_check_sphere`
+
+**Declaration**
+```simple
+bool physics_check_sphere(vec3 center, float radius)
+```
+
+**Returns**
+`bool` — `true` if any active entity overlaps the sphere.
+
+**Description**
+Fast boolean sphere overlap query (equivalent to `physics_overlap_sphere(center, radius) > 0`).
+
+**Example**
+```simple
+if physics_check_sphere(vec3(0.0, 1.0, 0.0), 3.0) {
+    print("Zone occupied!")
+}
+```
+
+---
+
+### `physics_move_and_slide`
+
+**Declaration**
+```simple
+bool physics_move_and_slide(entity target, vec3 velocity)
+```
+
+**Returns**
+`bool` — `true` if a collision occurred and the entity slid along the obstacle.
+
+**Description**
+Moves `target` by `velocity * time_delta()` and resolves spherical overlaps smoothly against other active entities (zero `malloc`). Inspired by Godot's `CharacterBody3D.MoveAndSlide()`.
+
+**Example**
+```simple
+entity player = entity_find("Player")
+if physics_move_and_slide(player, vec3(4.0, 0.0, 0.0)) {
+    print("Slid along an obstacle!")
+}
+```
+
+---
+
+### `audio_pause_music`
+
+**Declaration**
+```simple
+void audio_pause_music()
+```
+
+**Description**
+Pauses the currently playing background music stream without resetting its playback position.
+
+**Example**
+```simple
+audio_pause_music()
+```
+
+---
+
+### `audio_resume_music`
+
+**Declaration**
+```simple
+void audio_resume_music()
+```
+
+**Description**
+Resumes a paused background music stream from where it left off.
+
+**Example**
+```simple
+audio_resume_music()
+```
+
+---
+
+### `audio_set_music_volume`
+
+**Declaration**
+```simple
+void audio_set_music_volume(float volume)
+```
+
+**Parameters**
+- `volume`: Volume level in `[0.0, 1.0]`.
+
+**Description**
+Dynamically adjusts the volume of the active music stream.
+
+**Example**
+```simple
+audio_set_music_volume(0.35)
+```
+
+---
+
+### `audio_is_music_playing`
+
+**Declaration**
+```simple
+bool audio_is_music_playing()
+```
+
+**Returns**
+`bool` — `true` if a background music stream is currently playing.
+
+**Description**
+Queries whether music playback is currently active.
+
+**Example**
+```simple
+if !audio_is_music_playing() {
+    audio_play_music("assets/menu_theme.ogg", 0.5, true)
+}
 ```

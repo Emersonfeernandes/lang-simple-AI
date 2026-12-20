@@ -9,6 +9,8 @@
 #include "../input/si_input.h"
 #include "../graphics/si_renderer.h"
 #include "../graphics/si_shader.h"
+#include "../2d/si_renderer2d.h"
+#include "../3d/si_renderer3d.h"
 #include "../resources/si_resources.h"
 #include "../audio/si_audio.h"
 
@@ -107,6 +109,7 @@ int si_engine_run_window(const char* argv0, const char* script_path,
     si_scheduler_init(&scheduler, &engine);
     si_scheduler_set_event_bus(&scheduler, &event_bus);
 
+    bool is_default_demo = (!embedded_chunk && (!script_path || !script_path[0]));
     if (embedded_chunk) {
         si_scheduler_run_chunk(&scheduler, "embedded", *embedded_chunk);
     } else if (script_path && script_path[0]) {
@@ -115,7 +118,10 @@ int si_engine_run_window(const char* argv0, const char* script_path,
         si_scheduler_run_source(&scheduler, "missao_principal", SCRIPT_DEMO_MISSAO);
     }
 
-    const SiColor bg_color  = { 0.96f, 0.96f, 0.96f, 1.0f };
+    si_renderer_set_clear_color((SiColor){ 0.96f, 0.96f, 0.96f, 1.0f });
+    si_renderer_set_mode_2d(false);
+    si_camera2d_set((SiVec2){ 0.0f, 0.0f }, 1.0f);
+
     const SiColor text_dark = { 0.31f, 0.31f, 0.31f, 1.0f };
     const SiColor text_red  = { 0.75f, 0.13f, 0.22f, 1.0f };
 
@@ -123,31 +129,43 @@ int si_engine_run_window(const char* argv0, const char* script_path,
         float dt = si_timer_get_delta();
         si_input_sync_to_engine(&engine);
 
-        SiEntitySlot* p = si_engine_get_entity(&engine, player);
-        if (p) {
-            if (si_input_key_down(SI_KEY_W)) p->pos.z -= 5.0f * dt;
-            if (si_input_key_down(SI_KEY_S)) p->pos.z += 5.0f * dt;
-            if (si_input_key_down(SI_KEY_A)) p->pos.x -= 5.0f * dt;
-            if (si_input_key_down(SI_KEY_D)) p->pos.x += 5.0f * dt;
+        if (is_default_demo && !si_renderer_is_mode_2d()) {
+            SiEntitySlot* p = si_engine_get_entity(&engine, player);
+            if (p) {
+                if (si_input_key_down(SI_KEY_W)) p->pos.z -= 5.0f * dt;
+                if (si_input_key_down(SI_KEY_S)) p->pos.z += 5.0f * dt;
+                if (si_input_key_down(SI_KEY_A)) p->pos.x -= 5.0f * dt;
+                if (si_input_key_down(SI_KEY_D)) p->pos.x += 5.0f * dt;
+            }
+
+            if (si_input_key_pressed(SI_KEY_SPACE)) {
+                si_scheduler_run_source(&scheduler, "evento_reforco", SCRIPT_DEMO_REFORCO);
+            }
         }
 
-        if (si_input_key_pressed(SI_KEY_SPACE)) {
-            si_scheduler_run_source(&scheduler, "evento_reforco", SCRIPT_DEMO_REFORCO);
-        }
+        /* Reset static 2D & 3D queues so scripts enqueue this frame's draw calls */
+        si_renderer2d_begin_queue();
+        si_renderer3d_begin_queue();
 
         si_audio_update();
         si_engine_update(&engine, dt);
         si_event_bus_dispatch(&event_bus, &scheduler);
         si_scheduler_update(&scheduler, engine.delta_time);
 
-        si_renderer_begin_frame(bg_color);
-            si_renderer_render_engine_3d(&engine);
-            si_renderer_draw_text("WASD: Move Player | SPACE: Spawn parallel .si Drone", 20, 20, 20, text_dark);
-            char hud_buf[96];
-            snprintf(hud_buf, sizeof(hud_buf), "Active .si scripts: %d / %d",
-                     scheduler.active_count, SI_MAX_CONCURRENT_SCRIPTS);
-            si_renderer_draw_text(hud_buf, 20, 50, 20, text_red);
-            si_renderer_draw_fps(20, 80);
+        si_renderer_begin_frame(si_renderer_get_clear_color());
+            if (!si_renderer_is_mode_2d()) {
+                si_renderer_render_engine_3d(&engine);
+                if (is_default_demo) {
+                    si_renderer_draw_text("WASD: Move Player | SPACE: Spawn parallel .si Drone", 20, 20, 20, text_dark);
+                    char hud_buf[96];
+                    snprintf(hud_buf, sizeof(hud_buf), "Active .si scripts: %d / %d",
+                             scheduler.active_count, SI_MAX_CONCURRENT_SCRIPTS);
+                    si_renderer_draw_text(hud_buf, 20, 50, 20, text_red);
+                }
+                si_renderer_draw_fps(si_window_get_width() - 95, 16);
+            }
+            /* Flush all script-enqueued 2D draw calls AFTER glClear and BEFORE SwapBuffers */
+            si_renderer2d_flush();
         si_renderer_end_frame();
     }
 

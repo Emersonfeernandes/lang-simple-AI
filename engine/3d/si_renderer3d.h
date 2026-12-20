@@ -4,6 +4,10 @@
 #include "si_common.h"
 #include <stdbool.h>
 
+/* Static 3D model draw queue (flushed inside 3D camera pass, zero malloc) */
+void si_renderer3d_begin_queue(void);
+void si_renderer3d_flush(void);
+
 void si_model_draw(SiHandle model, SiVec3 pos, float scale, SiColor tint);
 void si_model_draw_ex(SiHandle model, SiVec3 pos, SiVec3 rot_axis, float rot_angle,
                       SiVec3 scale, SiColor tint);

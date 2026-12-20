@@ -1,0 +1,85 @@
+# Playable 2D Mini-Game in Simple (.si): Dodge & Collect!
+# Run with:   simple play examples\dodge_2d.si
+# Build .exe: simple build examples\dodge_2d.si -o dodge_2d.exe
+
+scene_set_mode_2d(true)
+window_set_title("Simple 2D — Dodge & Collect (WASD / Arrows)")
+window_clear(color(0.08, 0.10, 0.16, 1.0))
+
+float w = window_get_width()
+float h = window_get_height()
+
+vec2 player_pos = vec2(w * 0.5 - 24.0, h - 90.0)
+vec2 player_size = vec2(48.0, 48.0)
+
+vec2 coin_pos = vec2(math_random_range(80.0, w - 80.0), 120.0)
+vec2 enemy_pos = vec2(math_random_range(80.0, w - 80.0), -40.0)
+vec2 enemy_size = vec2(44.0, 44.0)
+float enemy_speed = 240.0
+
+int score = 0
+bool game_over = false
+
+while true {
+    float dt = time_delta()
+
+    if !game_over {
+        # Player movement via WASD / Arrow keys
+        float mx = input_get_axis("Horizontal")
+        float my = input_get_axis("Vertical")
+        player_pos.x = math_clamp(player_pos.x + mx * 420.0 * dt, 16.0, w - player_size.x - 16.0)
+        player_pos.y = math_clamp(player_pos.y - my * 420.0 * dt, 16.0, h - player_size.y - 16.0)
+
+        # Falling red obstacle
+        enemy_pos.y += enemy_speed * dt
+        if enemy_pos.y > h + 40.0 {
+            enemy_pos.y = -50.0
+            enemy_pos.x = math_random_range(40.0, w - 80.0)
+            enemy_speed = math_min(enemy_speed + 12.0, 620.0)
+        }
+
+        # Collect golden coin (circle vs player center)
+        vec2 p_center = vec2(player_pos.x + 24.0, player_pos.y + 24.0)
+        if collide_circle_2d(p_center, 26.0, coin_pos, 18.0) {
+            score++
+            coin_pos.x = math_random_range(80.0, w - 80.0)
+            coin_pos.y = math_random_range(80.0, h - 140.0)
+        }
+
+        # Check AABB collision with red obstacle
+        if collide_rect_2d(player_pos, player_size, enemy_pos, enemy_size) {
+            game_over = true
+        }
+    } else {
+        if input_key_pressed(32) { # SPACE to restart
+            score = 0
+            enemy_speed = 240.0
+            enemy_pos.y = -50.0
+            player_pos = vec2(w * 0.5 - 24.0, h - 90.0)
+            game_over = false
+        }
+    }
+
+    # --- Render 2D Frame (queued safely after glClear!) ---
+    # Arena border lines
+    color border = color(0.25, 0.32, 0.48, 1.0)
+    draw_line_2d(vec2(12.0, 12.0), vec2(w - 12.0, 12.0), 2.0, border)
+    draw_line_2d(vec2(12.0, h - 12.0), vec2(w - 12.0, h - 12.0), 2.0, border)
+
+    # Golden coin
+    draw_circle(coin_pos.x, coin_pos.y, 16.0, color(1.0, 0.82, 0.15, 1.0))
+
+    # Red obstacle
+    draw_rect(enemy_pos.x, enemy_pos.y, enemy_size.x, enemy_size.y, color(0.92, 0.22, 0.25, 1.0))
+
+    # Blue player
+    draw_rect(player_pos.x, player_pos.y, player_size.x, player_size.y, color(0.18, 0.68, 1.0, 1.0))
+
+    # HUD text
+    draw_text("Score: " + score + "  |  WASD/Arrows: Move  |  ESC: Quit", 24.0, 24.0, 20, color(0.95, 0.97, 1.0, 1.0))
+    if game_over {
+        draw_text("GAME OVER! Press SPACE to play again.", w * 0.5 - 190.0, h * 0.5, 24, color(1.0, 0.35, 0.35, 1.0))
+    }
+
+    wait(0.0)
+}

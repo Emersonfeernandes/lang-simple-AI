@@ -9,6 +9,7 @@
 extern PFNGLGENBUFFERSPROC              si_glGenBuffers;
 extern PFNGLBINDBUFFERPROC              si_glBindBuffer;
 extern PFNGLBUFFERDATAPROC              si_glBufferData;
+extern PFNGLBUFFERSUBDATAPROC           si_glBufferSubData;
 extern PFNGLDELETEBUFFERSPROC           si_glDeleteBuffers;
 
 /* GLSL Shaders & Uniforms */

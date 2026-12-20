@@ -22,7 +22,11 @@ void si_audio_play_3d(const char* sound_id, SiVec3 pos, float volume, SiVec3 lis
 /* Streams background music from disk (replaces any active track). */
 void si_audio_play_music(const char* track_id, float volume, bool loop);
 
-/* Stops the currently playing music stream. */
+/* Stops, pauses, resumes, adjusts volume, or queries the active music stream. */
 void si_audio_stop_music(void);
+void si_audio_pause_music(void);
+void si_audio_resume_music(void);
+void si_audio_set_music_volume(float volume);
+bool si_audio_is_music_playing(void);
 
 #endif /* SI_ENGINE_AUDIO_H */
