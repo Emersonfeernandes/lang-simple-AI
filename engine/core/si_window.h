@@ -12,5 +12,6 @@ void si_window_set_title(const char* title);
 void si_window_set_target_fps(int fps);
 int  si_window_get_width(void);
 int  si_window_get_height(void);
+void si_window_set_fullscreen(void);
 
 #endif /* SI_ENGINE_WINDOW_H */

@@ -31,7 +31,14 @@ static LRESULT CALLBACK si_wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_KEYDOWN:
         case WM_SYSKEYDOWN: {
             unsigned int vk = (unsigned int)wp;
-            if (vk == VK_ESCAPE) g_si_plat.should_close = true;
+            /* ESC only acts when window_get_full() is active: minimizes the game window */
+            if (vk == VK_ESCAPE && g_si_plat.is_fullscreen) {
+                ShowWindow(hwnd, SW_MINIMIZE);
+            }
+            /* Shift + F4 closes the game window cleanly */
+            if (vk == VK_F4 && ((GetKeyState(VK_SHIFT) & 0x8000) != 0)) {
+                g_si_plat.should_close = true;
+            }
             if (vk < SI_PLAT_MAX_KEYS) g_si_plat.keys_curr[vk] = 1;
             return 0;
         }
@@ -235,4 +242,31 @@ int si_window_get_width(void) {
 
 int si_window_get_height(void) {
     return g_si_plat.height;
+}
+
+void si_window_set_fullscreen(void) {
+    if (!g_si_plat.hwnd) return;
+    MONITORINFO mi;
+    memset(&mi, 0, sizeof(mi));
+    mi.cbSize = sizeof(mi);
+    HMONITOR mon = MonitorFromWindow(g_si_plat.hwnd, MONITOR_DEFAULTTOPRIMARY);
+    if (!GetMonitorInfoA(mon, &mi)) return;
+
+    int fw = (int)(mi.rcMonitor.right  - mi.rcMonitor.left);
+    int fh = (int)(mi.rcMonitor.bottom - mi.rcMonitor.top);
+    if (fw <= 0 || fh <= 0) return;
+
+    /* Remove title bar, borders, and min/max/close buttons; cover taskbar too */
+    SetWindowLongA(g_si_plat.hwnd, GWL_STYLE, (LONG)(WS_POPUP | WS_VISIBLE));
+    SetWindowLongA(g_si_plat.hwnd, GWL_EXSTYLE, (LONG)WS_EX_APPWINDOW);
+    SetWindowPos(g_si_plat.hwnd, HWND_TOP,
+                 mi.rcMonitor.left, mi.rcMonitor.top, fw, fh,
+                 SWP_NOOWNERZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+
+    g_si_plat.width         = fw;
+    g_si_plat.height        = fh;
+    g_si_plat.is_fullscreen = true;
+    if (g_si_plat.hglrc) {
+        glViewport(0, 0, fw, fh);
+    }
 }

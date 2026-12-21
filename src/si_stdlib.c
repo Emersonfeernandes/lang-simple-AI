@@ -197,6 +197,7 @@ static const SiNativeSig k_stdlib_sigs[] = {
     { "window_clear",                 SI_TYPE_VOID,   1, { SI_TYPE_COLOR } },
     { "window_get_width",             SI_TYPE_INT,    0, { SI_TYPE_VOID } },
     { "window_get_height",            SI_TYPE_INT,    0, { SI_TYPE_VOID } },
+    { "window_get_full",              SI_TYPE_VOID,   0, { SI_TYPE_VOID } },
     { "scene_set_mode_2d",            SI_TYPE_VOID,   1, { SI_TYPE_BOOL } },
     { "camera2d_set",                 SI_TYPE_VOID,   2, { SI_TYPE_VEC2, SI_TYPE_FLOAT } },
     { "texture_set_filter",           SI_TYPE_VOID,   2, { SI_TYPE_INT, SI_TYPE_BOOL } },
@@ -1553,6 +1554,13 @@ static SiValue nat_window_get_height(SiVM* vm, int argc, SiValue* argv) {
     return si_val_int(ctx ? (int64_t)ctx->screen_height : 720);
 }
 
+static SiValue nat_window_get_full(SiVM* vm, int argc, SiValue* argv) {
+    (void)argc; (void)argv;
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.window_get_full) ctx->gfx.window_get_full();
+    return si_val_void();
+}
+
 static SiValue nat_scene_set_mode_2d(SiVM* vm, int argc, SiValue* argv) {
     (void)argc;
     SiEngineContext* ctx = get_ctx(vm);
@@ -1902,6 +1910,7 @@ bool si_stdlib_register_all(SiVM* vm) {
     ok &= si_register_native(vm, "window_clear",                 nat_window_clear);
     ok &= si_register_native(vm, "window_get_width",             nat_window_get_width);
     ok &= si_register_native(vm, "window_get_height",            nat_window_get_height);
+    ok &= si_register_native(vm, "window_get_full",              nat_window_get_full);
     ok &= si_register_native(vm, "scene_set_mode_2d",            nat_scene_set_mode_2d);
     ok &= si_register_native(vm, "camera2d_set",                 nat_camera2d_set);
     ok &= si_register_native(vm, "texture_set_filter",           nat_texture_set_filter);

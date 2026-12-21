@@ -1,6 +1,6 @@
 # Simple (`.si`) Scripting API Reference
 
-Complete Unity-style reference for all **151 built-in native functions** in the Simple programming language (94 core runtime & game API functions + 57 native engine, 2D/3D graphics, skeletal animation, collision, lighting, shader, audio, and component functions).
+Complete Unity-style reference for all **152 built-in native functions** in the Simple programming language (94 core runtime & game API functions + 58 native engine, 2D/3D graphics, skeletal animation, collision, lighting, shader, audio, and component functions).
 
 > **Runtime Guarantees:** All built-in functions have arity and argument types validated at compile time and execute via `O(1)` function-pointer dispatch in the VM with **zero heap allocation (`malloc`)** inside the game loop.
 >
@@ -2825,6 +2825,24 @@ Queries the active viewport height in pixels.
 **Example**
 ```simple
 float ground_y = window_get_height() - 64.0
+```
+
+---
+
+### `window_get_full`
+
+**Declaration**
+```simple
+void window_get_full()
+```
+
+**Description**
+Switches the window into true borderless fullscreen covering the entire monitor (including over the taskbar, removing the title bar and minimize/maximize/close buttons). When `window_get_full()` is active, pressing **`ESC`** minimizes the window (ESC has no default window action outside fullscreen), and **`Shift + F4`** closes the window. `window_get_width()` and `window_get_height()` remain available and return the full monitor dimensions.
+
+**Example**
+```simple
+window_get_full()
+print("Fullscreen resolution:", window_get_width(), "x", window_get_height())
 ```
 
 ---

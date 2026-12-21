@@ -706,7 +706,14 @@ while true {
         }
     }
 
-    # --- 6. Smooth Camera Follow + Damage Shake ---
+    # --- 6. Smooth Camera Follow + Responsive Fullscreen Zoom + Damage Shake ---
+    float win_w = window_get_width()
+    float win_h = window_get_height()
+    if win_w < 320.0 { win_w = VIEW_W }
+    if win_h < 240.0 { win_h = VIEW_H }
+    float cam_zoom = win_h / VIEW_H
+    float vis_w = win_w / cam_zoom
+
     if player.damage > last_dmg {
         shake_timer = 0.25
     }
@@ -714,7 +721,8 @@ while true {
 
     float look_ahead = 90.0
     if player.facing_left { look_ahead = -90.0 }
-    float target_cx = math_clamp(player.x + look_ahead - VIEW_W * 0.5, 0.0, WORLD_W - VIEW_W)
+    float max_cam_x = math_max(0.0, WORLD_W - vis_w)
+    float target_cx = math_clamp(player.x + look_ahead - vis_w * 0.5, 0.0, max_cam_x)
     cam_x = math_lerp(cam_x, target_cx, math_clamp(8.0 * dt, 0.0, 1.0))
 
     float sx_off = 0.0
@@ -725,25 +733,27 @@ while true {
         sy_off = math_random_range(-7.0, 7.0)
     }
 
-    float draw_cx = cam_x + sx_off
+    float draw_cx = math_clamp(cam_x + sx_off, 0.0, max_cam_x)
     float draw_cy = cam_y + sy_off
 
     # ========================================================================
     # 7. Render Scene (Background Parallax -> World Tiles -> Actors -> HUD)
     # ========================================================================
-    camera2d_set(vec2(draw_cx, draw_cy), 1.0)
+    camera2d_set(vec2(draw_cx, draw_cy), cam_zoom)
 
-    # Parallax Sky (bg_sky region: 17, 269, 386, 164)
+    # Parallax Sky (bg_sky region: 17, 269, 386, 164) tiled across full visible width
     if atlas != 0 {
-        float sky_x = draw_cx * 0.97
+        float sky_x = draw_cx
         draw_texture_pro(atlas, vec2(17.0, 269.0), vec2(386.0, 164.0),
-                         vec2(sky_x - 20.0, draw_cy), vec2(VIEW_W + 40.0, VIEW_H), WHITE)
+                         vec2(sky_x - 32.0, draw_cy - 16.0), vec2(vis_w + 64.0, VIEW_H + 32.0), WHITE)
 
         # Distant Forest Parallax Strip (trees_row: 15, 454, 342, 198)
         float band_w = 580.0
         float band_h = 336.0
-        for int b = 0, b < 5, b++ {
-            float bx = draw_cx * 0.75 + b * band_w - 200.0
+        float parallax_offset = draw_cx * 0.25
+        while parallax_offset >= band_w { parallax_offset -= band_w }
+        for int b = 0, b < 6, b++ {
+            float bx = draw_cx - parallax_offset + b * band_w - band_w
             draw_texture_pro(atlas, vec2(15.0, 454.0), vec2(342.0, 198.0),
                              vec2(bx, GR_Y + 30.0 - band_h), vec2(band_w, band_h), WHITE)
         }
@@ -751,7 +761,7 @@ while true {
         # Background decorative trees along the map
         for int t = 0, t < 12, t++ {
             float tx = 220.0 + t * 520.0
-            if tx > draw_cx - 220.0 && tx < draw_cx + VIEW_W + 220.0 {
+            if tx > draw_cx - 220.0 && tx < draw_cx + vis_w + 220.0 {
                 draw_texture_pro(atlas, vec2(17.0, 9.0), vec2(165.0, 229.0),
                                  vec2(tx, GR_Y + 6.0 - 229.0), vec2(165.0, 229.0), WHITE)
             }
@@ -761,7 +771,7 @@ while true {
     # Draw Level Ground, Platforms & Stone Stairs
     for int i = 0, i < plat_count, i++ {
         PlatRect pr = plats[i]
-        if pr.x + pr.w < draw_cx - 64.0 || pr.x > draw_cx + VIEW_W + 64.0 {
+        if pr.x + pr.w < draw_cx - 64.0 || pr.x > draw_cx + vis_w + 64.0 {
             continue
         }
         if atlas != 0 {
@@ -784,7 +794,7 @@ while true {
     for int e = 0, e < 2, e++ {
         Enemy en = enemies[e]
         if !en.alive { continue }
-        if en.x < draw_cx - 220.0 || en.x > draw_cx + VIEW_W + 220.0 { continue }
+        if en.x < draw_cx - 220.0 || en.x > draw_cx + vis_w + 220.0 { continue }
 
         color etint = WHITE
         if en.state == 5 { etint = color(1.0, 0.35, 0.35, 1.0) }
@@ -878,10 +888,10 @@ while true {
             draw_texture(life_tex[lidx], draw_cx + 20.0, draw_cy + 20.0, WHITE)
         }
         draw_text("Arrows/AD: Move | SPACE: Jump | W: Attack | E: Kunai | SHIFT: Slide | F1: Debug",
-                  20.0, 685.0, 18, color(0.95, 0.97, 1.0, 1.0))
+                  20.0, win_h - 32.0, 18, color(0.95, 0.97, 1.0, 1.0))
     } else {
         draw_text("GAME OVER — Press R to Restart or ESC to Quit",
-                  VIEW_W * 0.5 - 240.0, VIEW_H * 0.5, 28, color(0.95, 0.15, 0.15, 1.0))
+                  win_w * 0.5 - 240.0, win_h * 0.5, 28, color(0.95, 0.15, 0.15, 1.0))
     }
 
     wait(0.0)

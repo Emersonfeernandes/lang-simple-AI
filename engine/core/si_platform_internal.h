@@ -21,6 +21,7 @@ typedef struct {
     int      target_fps;
     bool     should_close;
     bool     initialized;
+    bool     is_fullscreen;
 
     /* High-resolution timer */
     int64_t  qpc_freq;

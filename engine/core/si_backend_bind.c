@@ -16,6 +16,7 @@ void si_engine_attach_gfx_backend(SiEngineContext* ctx) {
     b.window_set_title             = si_window_set_title;
     b.window_get_width             = si_window_get_width;
     b.window_get_height            = si_window_get_height;
+    b.window_get_full              = si_window_set_fullscreen;
     b.window_clear                 = si_renderer_set_clear_color;
     b.scene_set_mode_2d            = si_renderer_set_mode_2d;
     b.camera2d_set                 = si_camera2d_set;

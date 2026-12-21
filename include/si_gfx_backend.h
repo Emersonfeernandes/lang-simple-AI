@@ -16,6 +16,7 @@ typedef struct {
     void     (*window_set_title)(const char* title);
     int      (*window_get_width)(void);
     int      (*window_get_height)(void);
+    void     (*window_get_full)(void);
     void     (*window_clear)(SiColor col);
     void     (*scene_set_mode_2d)(bool enabled);
     void     (*camera2d_set)(SiVec2 pos, float zoom);
