@@ -2,6 +2,7 @@
 #include "si_lexer.h"
 #include "si_stdlib.h"
 
+#include <stdckdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,16 +24,22 @@ void si_chunk_free(SiChunk* chunk) {
 }
 
 static bool chunk_ensure_code(SiChunk* chunk, uint32_t extra) {
-    if (chunk->code_count + extra > SI_CODE_MAX) {
+    uint32_t required = 0;
+    if (ckd_add(&required, chunk->code_count, extra) || required > SI_CODE_MAX) {
         return false;
     }
-    if (chunk->code_count + extra > chunk->code_capacity) {
+    if (required > chunk->code_capacity) {
         uint32_t new_cap = chunk->code_capacity < 256 ? 256 : chunk->code_capacity * 2;
-        while (new_cap < chunk->code_count + extra) new_cap *= 2;
+        while (new_cap < required) new_cap *= 2;
         if (new_cap > SI_CODE_MAX) new_cap = SI_CODE_MAX;
 
-        uint8_t* new_code = (uint8_t*)realloc(chunk->code, new_cap * sizeof(uint8_t));
-        uint32_t* new_lines = (uint32_t*)realloc(chunk->lines, new_cap * sizeof(uint32_t));
+        size_t code_bytes = 0, lines_bytes = 0;
+        if (ckd_mul(&code_bytes, (size_t)new_cap, sizeof(uint8_t)) ||
+            ckd_mul(&lines_bytes, (size_t)new_cap, sizeof(uint32_t))) {
+            return false;
+        }
+        uint8_t* new_code = (uint8_t*)realloc(chunk->code, code_bytes);
+        uint32_t* new_lines = (uint32_t*)realloc(chunk->lines, lines_bytes);
         if (!new_code || !new_lines) {
             if (new_code) chunk->code = new_code;
             if (new_lines) chunk->lines = new_lines;
@@ -61,7 +68,9 @@ static int32_t chunk_add_constant(SiChunk* chunk, SiValue value) {
         uint32_t new_cap = chunk->const_capacity < 64 ? 64 : chunk->const_capacity * 2;
         if (new_cap > SI_CONSTANTS_MAX) new_cap = SI_CONSTANTS_MAX;
 
-        SiValue* new_consts = (SiValue*)realloc(chunk->constants, new_cap * sizeof(SiValue));
+        size_t const_bytes = 0;
+        if (ckd_mul(&const_bytes, (size_t)new_cap, sizeof(SiValue))) return -1;
+        SiValue* new_consts = (SiValue*)realloc(chunk->constants, const_bytes);
         if (!new_consts) return -1;
         chunk->constants = new_consts;
         chunk->const_capacity = new_cap;
@@ -82,7 +91,7 @@ static int32_t chunk_intern_string(SiChunk* chunk, const char* raw, uint32_t raw
 
         size_t str_offsets[SI_CONSTANTS_MAX];
         for (uint32_t i = 0; i < chunk->const_count; i++) {
-            if (chunk->constants[i].type == SI_TYPE_STR && chunk->constants[i].as.s != NULL) {
+            if (chunk->constants[i].type == SI_TYPE_STR && chunk->constants[i].as.s != nullptr) {
                 str_offsets[i] = (size_t)(chunk->constants[i].as.s - chunk->str_arena);
             }
         }
@@ -91,7 +100,7 @@ static int32_t chunk_intern_string(SiChunk* chunk, const char* raw, uint32_t raw
         if (!new_arena) return -1;
 
         for (uint32_t i = 0; i < chunk->const_count; i++) {
-            if (chunk->constants[i].type == SI_TYPE_STR && chunk->constants[i].as.s != NULL) {
+            if (chunk->constants[i].type == SI_TYPE_STR && chunk->constants[i].as.s != nullptr) {
                 chunk->constants[i].as.s = new_arena + str_offsets[i];
             }
         }
@@ -667,7 +676,7 @@ static SiExprType parse_call(SiParser* p, SiToken name_tok) {
     const SiNativeSig* sig = si_stdlib_lookup_sig(name_tok.start, name_tok.length);
     SiType return_type = SI_TYPE_ANY;
 
-    if (sig != NULL) {
+    if (sig != nullptr) {
         return_type = sig->return_type;
         if (sig->param_count >= 0) {
             if ((int)arg_count != sig->param_count) {
@@ -712,7 +721,7 @@ static SiExprType parse_primary(SiParser* p) {
         uint32_t len = p->previous.length < 63 ? p->previous.length : 63;
         memcpy(buf, p->previous.start, len);
         buf[len] = '\0';
-        int64_t val = strtoll(buf, NULL, 10);
+        int64_t val = strtoll(buf, nullptr, 10);
         emit_constant(p, si_val_int(val));
         return expr_type(SI_TYPE_INT);
     }
@@ -722,7 +731,7 @@ static SiExprType parse_primary(SiParser* p) {
         uint32_t len = p->previous.length < 63 ? p->previous.length : 63;
         memcpy(buf, p->previous.start, len);
         buf[len] = '\0';
-        double val = strtod(buf, NULL);
+        double val = strtod(buf, nullptr);
         emit_constant(p, si_val_float(val));
         return expr_type(SI_TYPE_FLOAT);
     }
@@ -1664,7 +1673,7 @@ static void parse_var_declaration(SiParser* p, SiType var_type, int struct_idx) 
     /* Fixed-size array declaration: e.g. entity squad[4], vec3 points[4], Soldier unit[4] */
     if (match_token(p, TOKEN_LBRACKET)) {
         consume(p, TOKEN_INT_LIT, "Esperado tamanho inteiro constante dentro de '['.");
-        int size = (int)strtol(p->previous.start, NULL, 10);
+        int size = (int)strtol(p->previous.start, nullptr, 10);
         if (size <= 0 || size > SI_MAX_ARRAY_LEN) {
             error_previous(p, "Tamanho de array invalido (permitido: 1 a 64).");
             size = 1;
@@ -1871,7 +1880,7 @@ static void parse_statement(SiParser* p) {
  * ============================================================================ */
 
 static void extract_dir(const char* filepath, char* out_dir, size_t out_size) {
-    const char* last_sep = NULL;
+    const char* last_sep = nullptr;
     for (const char* p = filepath; *p; p++) {
         if (*p == '/' || *p == '\\') last_sep = p;
     }
@@ -1887,14 +1896,14 @@ static void extract_dir(const char* filepath, char* out_dir, size_t out_size) {
 
 static char* read_source_file_alloc(const char* path) {
     FILE* f = fopen(path, "rb");
-    if (!f) return NULL;
-    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return NULL; }
+    if (!f) return nullptr;
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return nullptr; }
     long size = ftell(f);
-    if (size < 0) { fclose(f); return NULL; }
+    if (size < 0) { fclose(f); return nullptr; }
     rewind(f);
 
     char* buffer = (char*)malloc((size_t)size + 1);
-    if (!buffer) { fclose(f); return NULL; }
+    if (!buffer) { fclose(f); return nullptr; }
     size_t n = fread(buffer, 1, (size_t)size, f);
     buffer[n] = '\0';
     fclose(f);
@@ -2015,7 +2024,7 @@ static void parse_use_declaration(SiParser* p) {
 
     /* Resolve relative to current source file directory, falling back to CWD */
     char resolved[512];
-    char* source_buf = NULL;
+    char* source_buf = nullptr;
     if (p->current_dir[0] != '\0') {
         snprintf(resolved, sizeof(resolved), "%.255s%.255s", p->current_dir, rel_path);
         source_buf = read_source_file_alloc(resolved);

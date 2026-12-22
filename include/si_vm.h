@@ -88,13 +88,13 @@ struct SiVM {
 void      si_vm_init(SiVM* vm);
 
 /* Dynamically registers a C function callable from .si scripts */
-bool      si_register_native(SiVM* vm, const char* name, SiNativeFn fn);
+[[nodiscard]] bool      si_register_native(SiVM* vm, const char* name, SiNativeFn fn);
 
 /* Binds a compiled SiChunk to the VM and resolves native pointers in O(1) */
-bool      si_vm_load(SiVM* vm, const SiChunk* chunk);
+[[nodiscard]] bool      si_vm_load(SiVM* vm, const SiChunk* chunk);
 
 /* Pushes an 'fn' callback frame onto the Call Stack (used by Event Bus) */
-bool      si_vm_invoke_callback(SiVM* vm, int func_idx, SiValue payload, bool has_payload);
+[[nodiscard]] bool      si_vm_invoke_callback(SiVM* vm, int func_idx, SiValue payload, bool has_payload);
 
 /* Advances script execution by one game-loop frame (zero malloc) */
 SiVMState si_vm_step(SiVM* vm, float delta_time);

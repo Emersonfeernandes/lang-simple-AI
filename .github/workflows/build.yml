@@ -1,4 +1,4 @@
-name: Build & Test (C11)
+name: Build & Test (C23)
 
 on:
   push:
@@ -8,16 +8,21 @@ on:
 
 jobs:
   build-linux:
-    name: Linux (GCC -Werror)
+    name: Linux (GCC 14 C23 -Werror)
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Compile simple (strict C11)
+      - name: Install GCC 14 (C23)
         run: |
-          gcc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 -Iinclude \
+          sudo apt-get update
+          sudo apt-get install -y gcc-14
+
+      - name: Compile simple (strict C23)
+        run: |
+          gcc-14 -std=c23 -Wall -Wextra -Wpedantic -Werror -O2 -Iinclude \
             src/main.c src/si_lexer.c src/si_compiler.c src/si_vm.c \
             src/si_stdlib.c src/si_physics_default.c src/si_scheduler.c \
             src/si_events.c src/si_disasm.c src/si_package.c src/si_codegen_c.c \
@@ -40,7 +45,7 @@ jobs:
           ./teste_pkg --no-pause
 
   build-windows:
-    name: Windows (MSYS2 UCRT64 -Werror)
+    name: Windows (MSYS2 UCRT64 C23 -Werror)
     runs-on: windows-latest
     defaults:
       run:
@@ -56,9 +61,9 @@ jobs:
           msystem: UCRT64
           install: mingw-w64-ucrt-x86_64-gcc
 
-      - name: Compile unified simple.exe (strict C11 + Engine)
+      - name: Compile unified simple.exe (strict C23 + Engine)
         run: |
-          gcc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 -DSI_ENABLE_ENGINE -Iinclude -I. \
+          gcc -std=c23 -Wall -Wextra -Wpedantic -Werror -O2 -DSI_ENABLE_ENGINE -Iinclude -I. \
             src/main.c src/si_lexer.c src/si_compiler.c src/si_vm.c \
             src/si_stdlib.c src/si_physics_default.c src/si_scheduler.c \
             src/si_events.c src/si_disasm.c src/si_package.c src/si_codegen_c.c \

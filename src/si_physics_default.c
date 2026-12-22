@@ -138,10 +138,10 @@ static int default_overlap_sphere(SiEngineContext* ctx, void* user_data,
 
 SiPhysicsBackend si_physics_default_backend(void) {
     SiPhysicsBackend b;
-    b.user_data         = NULL;
+    b.user_data         = nullptr;
     b.step              = default_step;
-    b.on_entity_spawn   = NULL;
-    b.on_entity_destroy = NULL;
+    b.on_entity_spawn   = nullptr;
+    b.on_entity_destroy = nullptr;
     b.add_force         = default_add_force;
     b.set_velocity      = default_set_velocity;
     b.get_velocity      = default_get_velocity;

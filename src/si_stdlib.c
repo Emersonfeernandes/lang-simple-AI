@@ -227,7 +227,7 @@ const SiNativeSig* si_stdlib_lookup_sig(const char* name, uint32_t name_len) {
             return &k_stdlib_sigs[i];
         }
     }
-    return NULL;
+    return nullptr;
 }
 
 /* ============================================================================
@@ -251,12 +251,12 @@ static inline SiHandle make_handle(uint16_t index, uint16_t gen) {
 }
 
 static SiEntitySlot* resolve_entity(SiEngineContext* ctx, SiHandle h) {
-    if (!ctx || h == SI_HANDLE_NULL) return NULL;
+    if (!ctx || h == SI_HANDLE_NULL) return nullptr;
     uint16_t idx = (uint16_t)((h & 0xFFFFU) - 1U);
     uint16_t gen = (uint16_t)(h >> 16);
-    if (idx >= SI_ENGINE_MAX_ENTITIES) return NULL;
+    if (idx >= SI_ENGINE_MAX_ENTITIES) return nullptr;
     SiEntitySlot* slot = &ctx->entities[idx];
-    if (!slot->occupied || slot->generation != gen) return NULL;
+    if (!slot->occupied || slot->generation != gen) return nullptr;
     return slot;
 }
 
@@ -482,132 +482,110 @@ SiHandle si_engine_create_entity(SiEngineContext* ctx, const char* name,
  * A. Math & Structural Types (vec2, vec3, quat, color)
  * ============================================================================ */
 
-static SiValue nat_vec2(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_vec2(SiVM*, int, SiValue* argv) {
     return si_val_vec2(arg_f(&argv[0]), arg_f(&argv[1]));
 }
 
-static SiValue nat_vec2_add(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_vec2_add(SiVM*, int, SiValue* argv) {
     return si_val_vec2(argv[0].as.v2.x + argv[1].as.v2.x,
                        argv[0].as.v2.y + argv[1].as.v2.y);
 }
 
-static SiValue nat_vec2_sub(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_vec2_sub(SiVM*, int, SiValue* argv) {
     return si_val_vec2(argv[0].as.v2.x - argv[1].as.v2.x,
                        argv[0].as.v2.y - argv[1].as.v2.y);
 }
 
-static SiValue nat_vec2_scale(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_vec2_scale(SiVM*, int, SiValue* argv) {
     float s = arg_f(&argv[1]);
     return si_val_vec2(argv[0].as.v2.x * s, argv[0].as.v2.y * s);
 }
 
-static SiValue nat_vec2_length(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_vec2_length(SiVM*, int, SiValue* argv) {
     SiVec2 v = argv[0].as.v2;
     return si_val_float(sqrtf(v.x * v.x + v.y * v.y));
 }
 
-static SiValue nat_vec2_normalize(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_vec2_normalize(SiVM*, int, SiValue* argv) {
     SiVec2 v = argv[0].as.v2;
     float len = sqrtf(v.x * v.x + v.y * v.y);
     if (len < 1e-6f) return si_val_vec2(0.0f, 0.0f);
     return si_val_vec2(v.x / len, v.y / len);
 }
 
-static SiValue nat_vec2_distance(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_vec2_distance(SiVM*, int, SiValue* argv) {
     float dx = argv[0].as.v2.x - argv[1].as.v2.x;
     float dy = argv[0].as.v2.y - argv[1].as.v2.y;
     return si_val_float(sqrtf(dx * dx + dy * dy));
 }
 
-static SiValue nat_vec2_dot(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_vec2_dot(SiVM*, int, SiValue* argv) {
     return si_val_float(argv[0].as.v2.x * argv[1].as.v2.x +
                         argv[0].as.v2.y * argv[1].as.v2.y);
 }
 
-static SiValue nat_vec3(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_vec3(SiVM*, int, SiValue* argv) {
     return si_val_vec3(arg_f(&argv[0]), arg_f(&argv[1]), arg_f(&argv[2]));
 }
 
-static SiValue nat_vec3_add(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_vec3_add(SiVM*, int, SiValue* argv) {
     SiVec3 r = si_simd_vec3_add(argv[0].as.v3, argv[1].as.v3);
     return si_val_vec3(r.x, r.y, r.z);
 }
 
-static SiValue nat_vec3_sub(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_vec3_sub(SiVM*, int, SiValue* argv) {
     SiVec3 r = si_simd_vec3_sub(argv[0].as.v3, argv[1].as.v3);
     return si_val_vec3(r.x, r.y, r.z);
 }
 
-static SiValue nat_vec3_scale(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_vec3_scale(SiVM*, int, SiValue* argv) {
     SiVec3 r = si_simd_vec3_scale(argv[0].as.v3, arg_f(&argv[1]));
     return si_val_vec3(r.x, r.y, r.z);
 }
 
-static SiValue nat_vec3_length(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_vec3_length(SiVM*, int, SiValue* argv) {
     return si_val_float(si_simd_vec3_length(argv[0].as.v3));
 }
 
-static SiValue nat_vec3_normalize(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_vec3_normalize(SiVM*, int, SiValue* argv) {
     SiVec3 r = si_simd_vec3_normalize(argv[0].as.v3);
     return si_val_vec3(r.x, r.y, r.z);
 }
 
-static SiValue nat_vec3_distance(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_vec3_distance(SiVM*, int, SiValue* argv) {
     return si_val_float(si_simd_vec3_distance(argv[0].as.v3, argv[1].as.v3));
 }
 
-static SiValue nat_vec3_dot(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_vec3_dot(SiVM*, int, SiValue* argv) {
     return si_val_float(si_simd_vec3_dot(argv[0].as.v3, argv[1].as.v3));
 }
 
-static SiValue nat_vec3_cross(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_vec3_cross(SiVM*, int, SiValue* argv) {
     SiVec3 r = si_simd_vec3_cross(argv[0].as.v3, argv[1].as.v3);
     return si_val_vec3(r.x, r.y, r.z);
 }
 
-static SiValue nat_vec3_lerp(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_vec3_lerp(SiVM*, int, SiValue* argv) {
     SiVec3 r = si_simd_vec3_lerp(argv[0].as.v3, argv[1].as.v3, arg_f(&argv[2]));
     return si_val_vec3(r.x, r.y, r.z);
 }
 
-static SiValue nat_quat(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_quat(SiVM*, int, SiValue* argv) {
     return si_val_quat(arg_f(&argv[0]), arg_f(&argv[1]),
                        arg_f(&argv[2]), arg_f(&argv[3]));
 }
 
-static SiValue nat_quat_euler(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_quat_euler(SiVM*, int, SiValue* argv) {
     SiQuat q = q_from_euler_deg(arg_f(&argv[0]), arg_f(&argv[1]), arg_f(&argv[2]));
     return si_val_quat(q.x, q.y, q.z, q.w);
 }
 
-static SiValue nat_quat_to_euler(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_quat_to_euler(SiVM*, int, SiValue* argv) {
     SiVec3 e = q_to_euler_deg(argv[0].as.q);
     return si_val_vec3(e.x, e.y, e.z);
 }
 
-static SiValue nat_quat_slerp(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_quat_slerp(SiVM*, int, SiValue* argv) {
     SiQuat a = q_norm(argv[0].as.q);
     SiQuat b = q_norm(argv[1].as.q);
     float t = arg_f(&argv[2]);
@@ -640,20 +618,17 @@ static SiValue nat_quat_slerp(SiVM* vm, int argc, SiValue* argv) {
     return si_val_quat(r.x, r.y, r.z, r.w);
 }
 
-static SiValue nat_quat_look_rotation(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_quat_look_rotation(SiVM*, int, SiValue* argv) {
     SiQuat q = q_look_rotation(argv[0].as.v3, argv[1].as.v3);
     return si_val_quat(q.x, q.y, q.z, q.w);
 }
 
-static SiValue nat_color(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_color(SiVM*, int, SiValue* argv) {
     return si_val_color(arg_f(&argv[0]), arg_f(&argv[1]),
                         arg_f(&argv[2]), arg_f(&argv[3]));
 }
 
-static SiValue nat_color_lerp(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_color_lerp(SiVM*, int, SiValue* argv) {
     SiColor r = si_simd_color_lerp(argv[0].as.c, argv[1].as.c, arg_f(&argv[2]));
     return si_val_color(r.r, r.g, r.b, r.a);
 }
@@ -662,74 +637,62 @@ static SiValue nat_color_lerp(SiVM* vm, int argc, SiValue* argv) {
  * B. Math Utilities (math_*)
  * ============================================================================ */
 
-static SiValue nat_math_clamp(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_math_clamp(SiVM*, int, SiValue* argv) {
     float val = arg_f(&argv[0]), mn = arg_f(&argv[1]), mx = arg_f(&argv[2]);
     if (val < mn) val = mn;
     if (val > mx) val = mx;
     return si_val_float(val);
 }
 
-static SiValue nat_math_lerp(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_math_lerp(SiVM*, int, SiValue* argv) {
     float a = arg_f(&argv[0]), b = arg_f(&argv[1]), t = arg_f(&argv[2]);
     return si_val_float(a + (b - a) * t);
 }
 
-static SiValue nat_math_sin(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_math_sin(SiVM*, int, SiValue* argv) {
     return si_val_float(sinf(arg_f(&argv[0])));
 }
 
-static SiValue nat_math_cos(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_math_cos(SiVM*, int, SiValue* argv) {
     return si_val_float(cosf(arg_f(&argv[0])));
 }
 
-static SiValue nat_math_atan2(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_math_atan2(SiVM*, int, SiValue* argv) {
     return si_val_float(atan2f(arg_f(&argv[0]), arg_f(&argv[1])));
 }
 
-static SiValue nat_math_abs(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_math_abs(SiVM*, int, SiValue* argv) {
     return si_val_float(fabsf(arg_f(&argv[0])));
 }
 
-static SiValue nat_math_sqrt(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_math_sqrt(SiVM*, int, SiValue* argv) {
     float v = arg_f(&argv[0]);
     return si_val_float(v > 0.0f ? sqrtf(v) : 0.0f);
 }
 
-static SiValue nat_math_min(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_math_min(SiVM*, int, SiValue* argv) {
     float a = arg_f(&argv[0]), b = arg_f(&argv[1]);
     return si_val_float(a < b ? a : b);
 }
 
-static SiValue nat_math_max(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_math_max(SiVM*, int, SiValue* argv) {
     float a = arg_f(&argv[0]), b = arg_f(&argv[1]);
     return si_val_float(a > b ? a : b);
 }
 
-static SiValue nat_math_random_range(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_math_random_range(SiVM*, int, SiValue* argv) {
     uint32_t raw = (uint32_t)rprand_get_value_raw();
     float norm = (float)(raw & 0x00FFFFFFU) / (float)0x01000000U;
     float mn = arg_f(&argv[0]), mx = arg_f(&argv[1]);
     return si_val_float(mn + (mx - mn) * norm);
 }
 
-static SiValue nat_math_random_seed(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_math_random_seed(SiVM*, int, SiValue* argv) {
     rprand_set_seed((unsigned long long)(uint64_t)argv[0].as.i);
     return si_val_void();
 }
 
-static SiValue nat_math_perlin(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_math_perlin(SiVM*, int, SiValue* argv) {
     return si_val_float(stb_perlin_noise3(arg_f(&argv[0]), arg_f(&argv[1]), arg_f(&argv[2]), 0, 0, 0));
 }
 
@@ -737,20 +700,17 @@ static SiValue nat_math_perlin(SiVM* vm, int argc, SiValue* argv) {
  * C. Time (time_*)
  * ============================================================================ */
 
-static SiValue nat_time_delta(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc; (void)argv;
+static SiValue nat_time_delta(SiVM* vm, int, SiValue*) {
     SiEngineContext* ctx = get_ctx(vm);
     return si_val_float(ctx ? ctx->delta_time : 0.016f);
 }
 
-static SiValue nat_time_elapsed(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc; (void)argv;
+static SiValue nat_time_elapsed(SiVM* vm, int, SiValue*) {
     SiEngineContext* ctx = get_ctx(vm);
     return si_val_float(ctx ? ctx->elapsed_time : 0.0f);
 }
 
-static SiValue nat_time_scale(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_time_scale(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx) {
         float s = arg_f(&argv[0]);
@@ -763,16 +723,14 @@ static SiValue nat_time_scale(SiVM* vm, int argc, SiValue* argv) {
  * D. Entities & Lifecycle (entity_*)
  * ============================================================================ */
 
-static SiValue nat_entity_spawn(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_entity_spawn(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     const char* prefab = argv[0].as.s ? argv[0].as.s : "Prefab";
     SiHandle h = si_engine_create_entity(ctx, prefab, prefab, argv[1].as.v3, argv[2].as.q);
     return si_val_entity(h);
 }
 
-static SiValue nat_entity_destroy(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_entity_destroy(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     SiHandle h = argv[0].as.handle;
     SiEntitySlot* e = resolve_entity(ctx, h);
@@ -794,8 +752,7 @@ static SiValue nat_entity_destroy(SiVM* vm, int argc, SiValue* argv) {
     return si_val_void();
 }
 
-static SiValue nat_entity_find(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_entity_find(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     const char* name = argv[0].as.s;
     if (!ctx || !name) return si_val_entity(SI_HANDLE_NULL);
@@ -809,33 +766,28 @@ static SiValue nat_entity_find(SiVM* vm, int argc, SiValue* argv) {
     return si_val_entity(SI_HANDLE_NULL);
 }
 
-static SiValue nat_entity_is_valid(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
-    return si_val_bool(resolve_entity(get_ctx(vm), argv[0].as.handle) != NULL);
+static SiValue nat_entity_is_valid(SiVM* vm, int, SiValue* argv) {
+    return si_val_bool(resolve_entity(get_ctx(vm), argv[0].as.handle) != nullptr);
 }
 
-static SiValue nat_entity_set_active(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_entity_set_active(SiVM* vm, int, SiValue* argv) {
     SiEntitySlot* e = resolve_entity(get_ctx(vm), argv[0].as.handle);
     if (e) e->active = argv[1].as.b;
     return si_val_void();
 }
 
-static SiValue nat_entity_set_color(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_entity_set_color(SiVM* vm, int, SiValue* argv) {
     SiEntitySlot* e = resolve_entity(get_ctx(vm), argv[0].as.handle);
     if (e) e->tint = argv[1].as.c;
     return si_val_void();
 }
 
-static SiValue nat_entity_get_tag(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_entity_get_tag(SiVM* vm, int, SiValue* argv) {
     SiEntitySlot* e = resolve_entity(get_ctx(vm), argv[0].as.handle);
     return si_val_str(e ? e->tag : "");
 }
 
-static SiValue nat_entity_has_tag(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_entity_has_tag(SiVM* vm, int, SiValue* argv) {
     SiEntitySlot* e = resolve_entity(get_ctx(vm), argv[0].as.handle);
     const char* tag = argv[1].as.s;
     return si_val_bool(e && tag && strcmp(e->tag, tag) == 0);
@@ -845,50 +797,43 @@ static SiValue nat_entity_has_tag(SiVM* vm, int argc, SiValue* argv) {
  * E. Spatial Transform & Hierarchy (transform_*)
  * ============================================================================ */
 
-static SiValue nat_transform_get_pos(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_transform_get_pos(SiVM* vm, int, SiValue* argv) {
     SiEntitySlot* e = resolve_entity(get_ctx(vm), argv[0].as.handle);
     if (!e) return si_val_vec3(0.0f, 0.0f, 0.0f);
     return si_val_vec3(e->pos.x, e->pos.y, e->pos.z);
 }
 
-static SiValue nat_transform_set_pos(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_transform_set_pos(SiVM* vm, int, SiValue* argv) {
     SiEntitySlot* e = resolve_entity(get_ctx(vm), argv[0].as.handle);
     if (e) e->pos = argv[1].as.v3;
     return si_val_void();
 }
 
-static SiValue nat_transform_get_rot(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_transform_get_rot(SiVM* vm, int, SiValue* argv) {
     SiEntitySlot* e = resolve_entity(get_ctx(vm), argv[0].as.handle);
     if (!e) return si_val_quat(0.0f, 0.0f, 0.0f, 1.0f);
     return si_val_quat(e->rot.x, e->rot.y, e->rot.z, e->rot.w);
 }
 
-static SiValue nat_transform_set_rot(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_transform_set_rot(SiVM* vm, int, SiValue* argv) {
     SiEntitySlot* e = resolve_entity(get_ctx(vm), argv[0].as.handle);
     if (e) e->rot = q_norm(argv[1].as.q);
     return si_val_void();
 }
 
-static SiValue nat_transform_get_scale(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_transform_get_scale(SiVM* vm, int, SiValue* argv) {
     SiEntitySlot* e = resolve_entity(get_ctx(vm), argv[0].as.handle);
     if (!e) return si_val_vec3(1.0f, 1.0f, 1.0f);
     return si_val_vec3(e->scale.x, e->scale.y, e->scale.z);
 }
 
-static SiValue nat_transform_set_scale(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_transform_set_scale(SiVM* vm, int, SiValue* argv) {
     SiEntitySlot* e = resolve_entity(get_ctx(vm), argv[0].as.handle);
     if (e) e->scale = argv[1].as.v3;
     return si_val_void();
 }
 
-static SiValue nat_transform_translate(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_transform_translate(SiVM* vm, int, SiValue* argv) {
     SiEntitySlot* e = resolve_entity(get_ctx(vm), argv[0].as.handle);
     if (e) {
         e->pos.x += argv[1].as.v3.x;
@@ -898,8 +843,7 @@ static SiValue nat_transform_translate(SiVM* vm, int argc, SiValue* argv) {
     return si_val_void();
 }
 
-static SiValue nat_transform_rotate(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_transform_rotate(SiVM* vm, int, SiValue* argv) {
     SiEntitySlot* e = resolve_entity(get_ctx(vm), argv[0].as.handle);
     if (e) {
         SiVec3 deg = argv[1].as.v3;
@@ -909,8 +853,7 @@ static SiValue nat_transform_rotate(SiVM* vm, int argc, SiValue* argv) {
     return si_val_void();
 }
 
-static SiValue nat_transform_look_at(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_transform_look_at(SiVM* vm, int, SiValue* argv) {
     SiEntitySlot* e = resolve_entity(get_ctx(vm), argv[0].as.handle);
     if (e) {
         SiVec3 dir = v3_sub(argv[1].as.v3, e->pos);
@@ -920,24 +863,21 @@ static SiValue nat_transform_look_at(SiVM* vm, int argc, SiValue* argv) {
     return si_val_void();
 }
 
-static SiValue nat_transform_get_forward(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_transform_get_forward(SiVM* vm, int, SiValue* argv) {
     SiEntitySlot* e = resolve_entity(get_ctx(vm), argv[0].as.handle);
     if (!e) return si_val_vec3(0.0f, 0.0f, 1.0f);
     SiVec3 f = v3_norm(q_rotate_vec3(e->rot, (SiVec3){ 0.0f, 0.0f, 1.0f }));
     return si_val_vec3(f.x, f.y, f.z);
 }
 
-static SiValue nat_transform_get_right(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_transform_get_right(SiVM* vm, int, SiValue* argv) {
     SiEntitySlot* e = resolve_entity(get_ctx(vm), argv[0].as.handle);
     if (!e) return si_val_vec3(1.0f, 0.0f, 0.0f);
     SiVec3 r = v3_norm(q_rotate_vec3(e->rot, (SiVec3){ 1.0f, 0.0f, 0.0f }));
     return si_val_vec3(r.x, r.y, r.z);
 }
 
-static SiValue nat_transform_set_parent(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_transform_set_parent(SiVM* vm, int, SiValue* argv) {
     SiEntitySlot* child = resolve_entity(get_ctx(vm), argv[0].as.handle);
     if (child) child->parent = argv[1].as.handle;
     return si_val_void();
@@ -947,8 +887,7 @@ static SiValue nat_transform_set_parent(SiVM* vm, int argc, SiValue* argv) {
  * F. Physics, Collision & Raycasting (Dispatched via pluggable SiPhysicsBackend)
  * ============================================================================ */
 
-static SiValue nat_physics_add_force(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_physics_add_force(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->physics.add_force) {
         ctx->physics.add_force(ctx, ctx->physics.user_data,
@@ -957,8 +896,7 @@ static SiValue nat_physics_add_force(SiVM* vm, int argc, SiValue* argv) {
     return si_val_void();
 }
 
-static SiValue nat_physics_set_velocity(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_physics_set_velocity(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->physics.set_velocity) {
         ctx->physics.set_velocity(ctx, ctx->physics.user_data,
@@ -967,8 +905,7 @@ static SiValue nat_physics_set_velocity(SiVM* vm, int argc, SiValue* argv) {
     return si_val_void();
 }
 
-static SiValue nat_physics_get_velocity(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_physics_get_velocity(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->physics.get_velocity) {
         SiVec3 v = ctx->physics.get_velocity(ctx, ctx->physics.user_data, argv[0].as.handle);
@@ -977,41 +914,37 @@ static SiValue nat_physics_get_velocity(SiVM* vm, int argc, SiValue* argv) {
     return si_val_vec3(0.0f, 0.0f, 0.0f);
 }
 
-static SiValue nat_physics_raycast(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_physics_raycast(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     bool hit = false;
     if (ctx && ctx->physics.raycast) {
         hit = ctx->physics.raycast(ctx, ctx->physics.user_data,
-                                   argv[0].as.v3, argv[1].as.v3, arg_f(&argv[2]), NULL, NULL);
+                                   argv[0].as.v3, argv[1].as.v3, arg_f(&argv[2]), nullptr, nullptr);
     }
     return si_val_bool(hit);
 }
 
-static SiValue nat_physics_raycast_entity(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_physics_raycast_entity(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     SiHandle h = SI_HANDLE_NULL;
     if (ctx && ctx->physics.raycast) {
         ctx->physics.raycast(ctx, ctx->physics.user_data,
-                             argv[0].as.v3, argv[1].as.v3, arg_f(&argv[2]), &h, NULL);
+                             argv[0].as.v3, argv[1].as.v3, arg_f(&argv[2]), &h, nullptr);
     }
     return si_val_entity(h);
 }
 
-static SiValue nat_physics_raycast_point(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_physics_raycast_point(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     SiVec3 pt = { 0.0f, 0.0f, 0.0f };
     if (ctx && ctx->physics.raycast) {
         ctx->physics.raycast(ctx, ctx->physics.user_data,
-                             argv[0].as.v3, argv[1].as.v3, arg_f(&argv[2]), NULL, &pt);
+                             argv[0].as.v3, argv[1].as.v3, arg_f(&argv[2]), nullptr, &pt);
     }
     return si_val_vec3(pt.x, pt.y, pt.z);
 }
 
-static SiValue nat_physics_overlap_sphere(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_physics_overlap_sphere(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     int count = 0;
     if (ctx && ctx->physics.overlap_sphere) {
@@ -1025,32 +958,28 @@ static SiValue nat_physics_overlap_sphere(SiVM* vm, int argc, SiValue* argv) {
  * G. Input (input_*)
  * ============================================================================ */
 
-static SiValue nat_input_key_down(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_input_key_down(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     int64_t k = arg_i(&argv[0]);
     if (!ctx || k < 0 || k >= SI_ENGINE_MAX_KEYS) return si_val_bool(false);
     return si_val_bool(ctx->keys_down[k]);
 }
 
-static SiValue nat_input_key_pressed(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_input_key_pressed(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     int64_t k = arg_i(&argv[0]);
     if (!ctx || k < 0 || k >= SI_ENGINE_MAX_KEYS) return si_val_bool(false);
     return si_val_bool(ctx->keys_pressed[k]);
 }
 
-static SiValue nat_input_key_released(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_input_key_released(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     int64_t k = arg_i(&argv[0]);
     if (!ctx || k < 0 || k >= SI_ENGINE_MAX_KEYS) return si_val_bool(false);
     return si_val_bool(ctx->keys_released[k]);
 }
 
-static SiValue nat_input_get_axis(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_input_get_axis(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     const char* axis = argv[0].as.s;
     if (!ctx || !axis) return si_val_float(0.0f);
@@ -1059,15 +988,13 @@ static SiValue nat_input_get_axis(SiVM* vm, int argc, SiValue* argv) {
     return si_val_float(0.0f);
 }
 
-static SiValue nat_input_mouse_pos(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc; (void)argv;
+static SiValue nat_input_mouse_pos(SiVM* vm, int, SiValue*) {
     SiEngineContext* ctx = get_ctx(vm);
     if (!ctx) return si_val_vec2(0.0f, 0.0f);
     return si_val_vec2(ctx->mouse_pos.x, ctx->mouse_pos.y);
 }
 
-static SiValue nat_input_mouse_button(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_input_mouse_button(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     int64_t btn = arg_i(&argv[0]);
     if (!ctx || btn < 0 || btn >= SI_ENGINE_MAX_MOUSE_BTN) return si_val_bool(false);
@@ -1078,22 +1005,19 @@ static SiValue nat_input_mouse_button(SiVM* vm, int argc, SiValue* argv) {
  * H. Camera & Projection (camera_*)
  * ============================================================================ */
 
-static SiValue nat_camera_set_pos(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_camera_set_pos(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx) ctx->cam_pos = argv[0].as.v3;
     return si_val_void();
 }
 
-static SiValue nat_camera_set_target(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_camera_set_target(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx) ctx->cam_target = argv[0].as.v3;
     return si_val_void();
 }
 
-static SiValue nat_camera_set_fov(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_camera_set_fov(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx) {
         float fov = arg_f(&argv[0]);
@@ -1104,8 +1028,7 @@ static SiValue nat_camera_set_fov(SiVM* vm, int argc, SiValue* argv) {
     return si_val_void();
 }
 
-static SiValue nat_camera_screen_to_world_ray(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_camera_screen_to_world_ray(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (!ctx) return si_val_vec3(0.0f, 0.0f, 1.0f);
 
@@ -1128,8 +1051,7 @@ static SiValue nat_camera_screen_to_world_ray(SiVM* vm, int argc, SiValue* argv)
     return si_val_vec3(ray.x, ray.y, ray.z);
 }
 
-static SiValue nat_camera_world_to_screen(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_camera_world_to_screen(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (!ctx) return si_val_vec2(0.0f, 0.0f);
 
@@ -1157,8 +1079,7 @@ static SiValue nat_camera_world_to_screen(SiVM* vm, int argc, SiValue* argv) {
  * I. Audio (audio_*)
  * ============================================================================ */
 
-static SiValue nat_audio_play_2d(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_audio_play_2d(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     const char* snd = argv[0].as.s ? argv[0].as.s : "";
     float vol = arg_f(&argv[1]);
@@ -1171,8 +1092,7 @@ static SiValue nat_audio_play_2d(SiVM* vm, int argc, SiValue* argv) {
     return si_val_void();
 }
 
-static SiValue nat_audio_play_3d(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_audio_play_3d(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     const char* snd = argv[0].as.s ? argv[0].as.s : "";
     SiVec3 p = argv[1].as.v3;
@@ -1185,8 +1105,7 @@ static SiValue nat_audio_play_3d(SiVM* vm, int argc, SiValue* argv) {
     return si_val_void();
 }
 
-static SiValue nat_audio_play_music(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_audio_play_music(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     const char* track = argv[0].as.s ? argv[0].as.s : "";
     float vol = arg_f(&argv[1]);
@@ -1203,8 +1122,7 @@ static SiValue nat_audio_play_music(SiVM* vm, int argc, SiValue* argv) {
     return si_val_void();
 }
 
-static SiValue nat_audio_stop_music(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc; (void)argv;
+static SiValue nat_audio_stop_music(SiVM* vm, int, SiValue*) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx) ctx->music_playing = false;
     if (ctx && ctx->gfx.audio_stop_music) {
@@ -1219,8 +1137,7 @@ static SiValue nat_audio_stop_music(SiVM* vm, int argc, SiValue* argv) {
  * J. Scenes & Diagnostics (scene_* / debug_*)
  * ============================================================================ */
 
-static SiValue nat_scene_load(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_scene_load(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     const char* name = argv[0].as.s ? argv[0].as.s : "";
     if (ctx) {
@@ -1230,32 +1147,27 @@ static SiValue nat_scene_load(SiVM* vm, int argc, SiValue* argv) {
     return si_val_void();
 }
 
-static SiValue nat_scene_get_current(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc; (void)argv;
+static SiValue nat_scene_get_current(SiVM* vm, int, SiValue*) {
     SiEngineContext* ctx = get_ctx(vm);
     return si_val_str(ctx ? ctx->current_scene : "");
 }
 
-static SiValue nat_debug_log(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_debug_log(SiVM*, int, SiValue* argv) {
     printf("[LOG] %s\n", argv[0].as.s ? argv[0].as.s : "");
     return si_val_void();
 }
 
-static SiValue nat_debug_warn(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_debug_warn(SiVM*, int, SiValue* argv) {
     printf("[WARN] %s\n", argv[0].as.s ? argv[0].as.s : "");
     return si_val_void();
 }
 
-static SiValue nat_debug_error(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_debug_error(SiVM*, int, SiValue* argv) {
     fprintf(stderr, "[ERROR] %s\n", argv[0].as.s ? argv[0].as.s : "");
     return si_val_void();
 }
 
-static SiValue nat_debug_draw_line(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_debug_draw_line(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     SiVec3 a = argv[0].as.v3, b = argv[1].as.v3;
     SiColor c = argv[2].as.c;
@@ -1281,202 +1193,172 @@ static SiValue nat_debug_draw_line(SiVM* vm, int argc, SiValue* argv) {
  * M. Window, Extended Input, Resources, 2D & 3D (Dispatched via SiGfxBackend)
  * ============================================================================ */
 
-static SiValue nat_window_set_size(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_window_set_size(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.window_set_size) ctx->gfx.window_set_size((int)arg_i(&argv[0]), (int)arg_i(&argv[1]));
     return si_val_void();
 }
 
-static SiValue nat_window_set_title(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_window_set_title(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.window_set_title) ctx->gfx.window_set_title(argv[0].as.s);
     return si_val_void();
 }
 
-static SiValue nat_input_mouse_wheel(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc; (void)argv;
+static SiValue nat_input_mouse_wheel(SiVM* vm, int, SiValue*) {
     SiEngineContext* ctx = get_ctx(vm);
     return si_val_float((ctx && ctx->gfx.input_mouse_wheel) ? ctx->gfx.input_mouse_wheel() : 0.0f);
 }
 
-static SiValue nat_input_gamepad_available(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_input_gamepad_available(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     return si_val_bool((ctx && ctx->gfx.input_gamepad_available) ? ctx->gfx.input_gamepad_available((int)arg_i(&argv[0])) : false);
 }
 
-static SiValue nat_input_gamepad_button_pressed(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_input_gamepad_button_pressed(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     return si_val_bool((ctx && ctx->gfx.input_gamepad_button_pressed) ? ctx->gfx.input_gamepad_button_pressed((int)arg_i(&argv[0]), (int)arg_i(&argv[1])) : false);
 }
 
-static SiValue nat_input_gamepad_axis(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_input_gamepad_axis(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     return si_val_float((ctx && ctx->gfx.input_gamepad_axis) ? ctx->gfx.input_gamepad_axis((int)arg_i(&argv[0]), (int)arg_i(&argv[1])) : 0.0f);
 }
 
-static SiValue nat_image_load(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_image_load(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     return si_val_int((ctx && ctx->gfx.image_load) ? (int64_t)ctx->gfx.image_load(argv[0].as.s) : 0);
 }
 
-static SiValue nat_image_unload(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_image_unload(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.image_unload) ctx->gfx.image_unload((SiHandle)arg_i(&argv[0]));
     return si_val_void();
 }
 
-static SiValue nat_texture_load(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_texture_load(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     return si_val_int((ctx && ctx->gfx.texture_load) ? (int64_t)ctx->gfx.texture_load(argv[0].as.s) : 0);
 }
 
-static SiValue nat_texture_from_image(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_texture_from_image(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     return si_val_int((ctx && ctx->gfx.texture_from_image) ? (int64_t)ctx->gfx.texture_from_image((SiHandle)arg_i(&argv[0])) : 0);
 }
 
-static SiValue nat_texture_unload(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_texture_unload(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.texture_unload) ctx->gfx.texture_unload((SiHandle)arg_i(&argv[0]));
     return si_val_void();
 }
 
-static SiValue nat_draw_texture(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_draw_texture(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.draw_texture) ctx->gfx.draw_texture((SiHandle)arg_i(&argv[0]), arg_f(&argv[1]), arg_f(&argv[2]), argv[3].as.c);
     return si_val_void();
 }
 
-static SiValue nat_draw_texture_ex(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_draw_texture_ex(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.draw_texture_ex) ctx->gfx.draw_texture_ex((SiHandle)arg_i(&argv[0]), argv[1].as.v2, arg_f(&argv[2]), arg_f(&argv[3]), argv[4].as.c);
     return si_val_void();
 }
 
-static SiValue nat_draw_rect(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_draw_rect(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.draw_rect) ctx->gfx.draw_rect(arg_f(&argv[0]), arg_f(&argv[1]), arg_f(&argv[2]), arg_f(&argv[3]), argv[4].as.c);
     return si_val_void();
 }
 
-static SiValue nat_draw_circle(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_draw_circle(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.draw_circle) ctx->gfx.draw_circle(arg_f(&argv[0]), arg_f(&argv[1]), arg_f(&argv[2]), argv[3].as.c);
     return si_val_void();
 }
 
-static SiValue nat_model_load(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_model_load(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     return si_val_int((ctx && ctx->gfx.model_load) ? (int64_t)ctx->gfx.model_load(argv[0].as.s) : 0);
 }
 
-static SiValue nat_model_unload(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_model_unload(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.model_unload) ctx->gfx.model_unload((SiHandle)arg_i(&argv[0]));
     return si_val_void();
 }
 
-static SiValue nat_model_draw(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_model_draw(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.model_draw) ctx->gfx.model_draw((SiHandle)arg_i(&argv[0]), argv[1].as.v3, arg_f(&argv[2]), argv[3].as.c);
     return si_val_void();
 }
 
-static SiValue nat_model_draw_ex(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_model_draw_ex(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.model_draw_ex) ctx->gfx.model_draw_ex((SiHandle)arg_i(&argv[0]), argv[1].as.v3, argv[2].as.v3, arg_f(&argv[3]), argv[4].as.v3, argv[5].as.c);
     return si_val_void();
 }
 
-static SiValue nat_anim_load(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_anim_load(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     return si_val_int((ctx && ctx->gfx.anim_load) ? (int64_t)ctx->gfx.anim_load(argv[0].as.s) : 0);
 }
 
-static SiValue nat_anim_unload(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_anim_unload(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.anim_unload) ctx->gfx.anim_unload((SiHandle)arg_i(&argv[0]));
     return si_val_void();
 }
 
-static SiValue nat_anim_update(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_anim_update(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.anim_update) ctx->gfx.anim_update((SiHandle)arg_i(&argv[0]), (SiHandle)arg_i(&argv[1]), (int)arg_i(&argv[2]), (int)arg_i(&argv[3]));
     return si_val_void();
 }
 
-static SiValue nat_anim_is_valid(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_anim_is_valid(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     return si_val_bool((ctx && ctx->gfx.anim_is_valid) ? ctx->gfx.anim_is_valid((SiHandle)arg_i(&argv[0]), (SiHandle)arg_i(&argv[1]), (int)arg_i(&argv[2])) : false);
 }
 
-static SiValue nat_shader_load(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_shader_load(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     const char* vp = argv[0].as.s ? argv[0].as.s : "";
     const char* fp = argv[1].as.s ? argv[1].as.s : "";
     return si_val_int((ctx && ctx->gfx.shader_load) ? (int64_t)ctx->gfx.shader_load(vp, fp) : 0);
 }
 
-static SiValue nat_shader_unload(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_shader_unload(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.shader_unload) ctx->gfx.shader_unload((SiHandle)arg_i(&argv[0]));
     return si_val_void();
 }
 
-static SiValue nat_shader_begin(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_shader_begin(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.shader_begin) ctx->gfx.shader_begin((SiHandle)arg_i(&argv[0]));
     return si_val_void();
 }
 
-static SiValue nat_shader_end(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc; (void)argv;
+static SiValue nat_shader_end(SiVM* vm, int, SiValue*) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.shader_end) ctx->gfx.shader_end();
     return si_val_void();
 }
 
-static SiValue nat_shader_set_float(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_shader_set_float(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.shader_set_float) ctx->gfx.shader_set_float((SiHandle)arg_i(&argv[0]), argv[1].as.s ? argv[1].as.s : "", arg_f(&argv[2]));
     return si_val_void();
 }
 
-static SiValue nat_shader_set_vec3(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_shader_set_vec3(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.shader_set_vec3) ctx->gfx.shader_set_vec3((SiHandle)arg_i(&argv[0]), argv[1].as.s ? argv[1].as.s : "", argv[2].as.v3);
     return si_val_void();
 }
 
-static SiValue nat_entity_find_with_tag(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_entity_find_with_tag(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     const char* tag = argv[0].as.s ? argv[0].as.s : "";
     if (!ctx || !tag[0]) return si_val_entity(SI_HANDLE_NULL);
@@ -1489,8 +1371,7 @@ static SiValue nat_entity_find_with_tag(SiVM* vm, int argc, SiValue* argv) {
     return si_val_entity(SI_HANDLE_NULL);
 }
 
-static SiValue nat_entity_count_with_tag(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_entity_count_with_tag(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     const char* tag = argv[0].as.s ? argv[0].as.s : "";
     if (!ctx || !tag[0]) return si_val_int(0);
@@ -1502,8 +1383,7 @@ static SiValue nat_entity_count_with_tag(SiVM* vm, int argc, SiValue* argv) {
     return si_val_int(count);
 }
 
-static SiValue nat_entity_add_component(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_entity_add_component(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     SiEntitySlot* e = si_engine_get_entity(ctx, argv[0].as.handle);
     const char* cname = argv[1].as.s ? argv[1].as.s : "";
@@ -1517,8 +1397,7 @@ static SiValue nat_entity_add_component(SiVM* vm, int argc, SiValue* argv) {
     return si_val_int(idx + 1);
 }
 
-static SiValue nat_entity_get_component(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_entity_get_component(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     SiEntitySlot* e = si_engine_get_entity(ctx, argv[0].as.handle);
     const char* cname = argv[1].as.s ? argv[1].as.s : "";
@@ -1533,57 +1412,49 @@ static SiValue nat_entity_get_component(SiVM* vm, int argc, SiValue* argv) {
  * N. 2D/3D Best-of-Breed (Pygame + Unity 6 + Godot 4 — Zero Malloc)
  * ============================================================================ */
 
-static SiValue nat_window_clear(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_window_clear(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.window_clear) ctx->gfx.window_clear(argv[0].as.c);
     return si_val_void();
 }
 
-static SiValue nat_window_get_width(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc; (void)argv;
+static SiValue nat_window_get_width(SiVM* vm, int, SiValue*) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.window_get_width) return si_val_int(ctx->gfx.window_get_width());
     return si_val_int(ctx ? (int64_t)ctx->screen_width : 1280);
 }
 
-static SiValue nat_window_get_height(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc; (void)argv;
+static SiValue nat_window_get_height(SiVM* vm, int, SiValue*) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.window_get_height) return si_val_int(ctx->gfx.window_get_height());
     return si_val_int(ctx ? (int64_t)ctx->screen_height : 720);
 }
 
-static SiValue nat_window_get_full(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc; (void)argv;
+static SiValue nat_window_get_full(SiVM* vm, int, SiValue*) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.window_get_full) ctx->gfx.window_get_full();
     return si_val_void();
 }
 
-static SiValue nat_scene_set_mode_2d(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_scene_set_mode_2d(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.scene_set_mode_2d) ctx->gfx.scene_set_mode_2d(argv[0].as.b);
     return si_val_void();
 }
 
-static SiValue nat_camera2d_set(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_camera2d_set(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.camera2d_set) ctx->gfx.camera2d_set(argv[0].as.v2, arg_f(&argv[1]));
     return si_val_void();
 }
 
-static SiValue nat_texture_set_filter(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_texture_set_filter(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.texture_set_filter) ctx->gfx.texture_set_filter((SiHandle)arg_i(&argv[0]), argv[1].as.b);
     return si_val_void();
 }
 
-static SiValue nat_texture_get_size(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_texture_get_size(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.texture_get_size) {
         SiVec2 s = ctx->gfx.texture_get_size((SiHandle)arg_i(&argv[0]));
@@ -1592,8 +1463,7 @@ static SiValue nat_texture_get_size(SiVM* vm, int argc, SiValue* argv) {
     return si_val_vec2(0.0f, 0.0f);
 }
 
-static SiValue nat_draw_texture_rec(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_draw_texture_rec(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.draw_texture_rec) {
         SiVec2 sp = argv[1].as.v2, ss = argv[2].as.v2, dp = argv[3].as.v2;
@@ -1602,8 +1472,7 @@ static SiValue nat_draw_texture_rec(SiVM* vm, int argc, SiValue* argv) {
     return si_val_void();
 }
 
-static SiValue nat_draw_texture_pro(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_draw_texture_pro(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.draw_texture_pro) {
         ctx->gfx.draw_texture_pro((SiHandle)arg_i(&argv[0]),
@@ -1614,8 +1483,7 @@ static SiValue nat_draw_texture_pro(SiVM* vm, int argc, SiValue* argv) {
     return si_val_void();
 }
 
-static SiValue nat_draw_line_2d(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_draw_line_2d(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.draw_line_2d) {
         ctx->gfx.draw_line_2d(argv[0].as.v2, argv[1].as.v2, arg_f(&argv[2]), argv[3].as.c);
@@ -1623,8 +1491,7 @@ static SiValue nat_draw_line_2d(SiVM* vm, int argc, SiValue* argv) {
     return si_val_void();
 }
 
-static SiValue nat_draw_text(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_draw_text(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.draw_text_2d) {
         ctx->gfx.draw_text_2d(argv[0].as.s ? argv[0].as.s : "",
@@ -1634,8 +1501,7 @@ static SiValue nat_draw_text(SiVM* vm, int argc, SiValue* argv) {
     return si_val_void();
 }
 
-static SiValue nat_collide_rect_2d(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_collide_rect_2d(SiVM*, int, SiValue* argv) {
     SiVec2 pa = argv[0].as.v2, sa = argv[1].as.v2;
     SiVec2 pb = argv[2].as.v2, sb = argv[3].as.v2;
     bool hit = (pa.x < pb.x + sb.x) && (pa.x + sa.x > pb.x) &&
@@ -1643,16 +1509,14 @@ static SiValue nat_collide_rect_2d(SiVM* vm, int argc, SiValue* argv) {
     return si_val_bool(hit);
 }
 
-static SiValue nat_collide_point_rect_2d(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_collide_point_rect_2d(SiVM*, int, SiValue* argv) {
     SiVec2 pt = argv[0].as.v2, rp = argv[1].as.v2, rs = argv[2].as.v2;
     bool hit = (pt.x >= rp.x) && (pt.x <= rp.x + rs.x) &&
                (pt.y >= rp.y) && (pt.y <= rp.y + rs.y);
     return si_val_bool(hit);
 }
 
-static SiValue nat_collide_circle_2d(SiVM* vm, int argc, SiValue* argv) {
-    (void)vm; (void)argc;
+static SiValue nat_collide_circle_2d(SiVM*, int, SiValue* argv) {
     SiVec2 ca = argv[0].as.v2, cb = argv[2].as.v2;
     float ra = arg_f(&argv[1]), rb = arg_f(&argv[3]);
     float dx = ca.x - cb.x, dy = ca.y - cb.y;
@@ -1660,8 +1524,7 @@ static SiValue nat_collide_circle_2d(SiVM* vm, int argc, SiValue* argv) {
     return si_val_bool((dx * dx + dy * dy) <= (rsum * rsum));
 }
 
-static SiValue nat_light_set_dir(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_light_set_dir(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.light_set_dir) {
         ctx->gfx.light_set_dir(argv[0].as.v3, argv[1].as.c, arg_f(&argv[2]));
@@ -1669,23 +1532,20 @@ static SiValue nat_light_set_dir(SiVM* vm, int argc, SiValue* argv) {
     return si_val_void();
 }
 
-static SiValue nat_light_set_ambient(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_light_set_ambient(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.light_set_ambient) ctx->gfx.light_set_ambient(argv[0].as.c);
     return si_val_void();
 }
 
-static SiValue nat_physics_check_sphere(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_physics_check_sphere(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (!ctx || !ctx->physics.overlap_sphere) return si_val_bool(false);
     int count = ctx->physics.overlap_sphere(ctx->physics.user_data, ctx, argv[0].as.v3, arg_f(&argv[1]));
     return si_val_bool(count > 0);
 }
 
-static SiValue nat_physics_move_and_slide(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_physics_move_and_slide(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     SiEntitySlot* e = si_engine_get_entity(ctx, argv[0].as.handle);
     if (!e || !ctx) return si_val_bool(false);
@@ -1722,31 +1582,27 @@ static SiValue nat_physics_move_and_slide(SiVM* vm, int argc, SiValue* argv) {
     return si_val_bool(collided);
 }
 
-static SiValue nat_audio_pause_music(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc; (void)argv;
+static SiValue nat_audio_pause_music(SiVM* vm, int, SiValue*) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx) ctx->music_playing = false;
     if (ctx && ctx->gfx.audio_pause_music) ctx->gfx.audio_pause_music();
     return si_val_void();
 }
 
-static SiValue nat_audio_resume_music(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc; (void)argv;
+static SiValue nat_audio_resume_music(SiVM* vm, int, SiValue*) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx) ctx->music_playing = true;
     if (ctx && ctx->gfx.audio_resume_music) ctx->gfx.audio_resume_music();
     return si_val_void();
 }
 
-static SiValue nat_audio_set_music_volume(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc;
+static SiValue nat_audio_set_music_volume(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.audio_set_music_volume) ctx->gfx.audio_set_music_volume(arg_f(&argv[0]));
     return si_val_void();
 }
 
-static SiValue nat_audio_is_music_playing(SiVM* vm, int argc, SiValue* argv) {
-    (void)argc; (void)argv;
+static SiValue nat_audio_is_music_playing(SiVM* vm, int, SiValue*) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.audio_is_music_playing) return si_val_bool(ctx->gfx.audio_is_music_playing());
     return si_val_bool(ctx ? ctx->music_playing : false);

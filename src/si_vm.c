@@ -228,8 +228,8 @@ void si_vm_init(SiVM* vm) {
     vm->state = SI_VM_READY;
     vm->instruction_budget = SI_MAX_INSTRUCTIONS_PER_FRAME;
 
-    si_register_native(vm, "print", native_print);
-    si_register_native(vm, "wait", native_wait);
+    (void)si_register_native(vm, "print", native_print);
+    (void)si_register_native(vm, "wait", native_wait);
 }
 
 bool si_register_native(SiVM* vm, const char* name, SiNativeFn fn) {
@@ -274,7 +274,7 @@ bool si_vm_load(SiVM* vm, const SiChunk* chunk) {
     vm->frames[0].discard_return = false;
 
     for (uint32_t i = 0; i < chunk->native_count; i++) {
-        SiNativeFn found = NULL;
+        SiNativeFn found = nullptr;
         for (uint32_t j = 0; j < vm->native_count; j++) {
             if (strcmp(chunk->native_names[i], vm->natives[j].name) == 0) {
                 found = vm->natives[j].fn;

@@ -19,7 +19,7 @@ typedef struct {
 bool si_get_self_exe_path(const char* argv0, char* out_buf, size_t out_size) {
     if (!out_buf || out_size == 0) return false;
 #ifdef _WIN32
-    DWORD len = GetModuleFileNameA(NULL, out_buf, (DWORD)out_size);
+    DWORD len = GetModuleFileNameA(nullptr, out_buf, (DWORD)out_size);
     if (len > 0 && len < (DWORD)out_size) {
         return true;
     }

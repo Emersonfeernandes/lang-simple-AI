@@ -1,5 +1,5 @@
 CC           = gcc
-CFLAGS       = -std=c11 -Wall -Wextra -Wpedantic -O3 -Iinclude -I.
+CFLAGS       = -std=c23 -Wall -Wextra -Wpedantic -O3 -Iinclude -I.
 LDFLAGS      = -lm
 
 SRC_DIR      = src

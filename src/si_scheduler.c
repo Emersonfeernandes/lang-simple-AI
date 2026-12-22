@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
-static SiScheduler* g_active_scheduler = NULL;
+static SiScheduler* g_active_scheduler = nullptr;
 
 void si_scheduler_init(SiScheduler* sched, SiEngineContext* engine) {
     memset(sched, 0, sizeof(SiScheduler));
@@ -25,7 +25,7 @@ void si_scheduler_free(SiScheduler* sched) {
     }
     sched->active_count = 0;
     if (g_active_scheduler == sched) {
-        g_active_scheduler = NULL;
+        g_active_scheduler = nullptr;
     }
 }
 
@@ -35,7 +35,7 @@ static SiChunk* find_cached_chunk(SiScheduler* sched, const char* name) {
             return &sched->cache[i].chunk;
         }
     }
-    return NULL;
+    return nullptr;
 }
 
 static SiCachedScript* alloc_cache_entry(SiScheduler* sched, const char* name) {
@@ -48,7 +48,7 @@ static SiCachedScript* alloc_cache_entry(SiScheduler* sched, const char* name) {
         }
     }
     fprintf(stderr, "[Scheduler .si] Cache de bytecode cheio (%d max).\n", SI_MAX_CACHED_CHUNKS);
-    return NULL;
+    return nullptr;
 }
 
 static int spawn_vm_slot(SiScheduler* sched, const char* tag, const SiChunk* chunk) {
@@ -205,7 +205,7 @@ static SiValue nat_script_count(SiVM* vm, int argc, SiValue* argv) {
 
 void si_scheduler_register_natives(SiScheduler* sched, SiVM* vm) {
     g_active_scheduler = sched;
-    si_register_native(vm, "script_run",   nat_script_run);
-    si_register_native(vm, "script_stop",  nat_script_stop);
-    si_register_native(vm, "script_count", nat_script_count);
+    (void)si_register_native(vm, "script_run",   nat_script_run);
+    (void)si_register_native(vm, "script_stop",  nat_script_stop);
+    (void)si_register_native(vm, "script_count", nat_script_count);
 }

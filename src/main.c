@@ -112,8 +112,8 @@ static int run_chunk_headless(SiChunk chunk, bool is_packaged, bool no_pause) {
 }
 
 static int handle_build_command(int argc, char** argv) {
-    const char* input_path = NULL;
-    const char* custom_out = NULL;
+    const char* input_path = nullptr;
+    const char* custom_out = nullptr;
     bool console_mode = false;
     bool aot_mode = false;
 
@@ -160,7 +160,7 @@ static int handle_build_command(int argc, char** argv) {
 
         char cmd[1536];
         snprintf(cmd, sizeof(cmd),
-                 "gcc -std=c11 -O3 -march=native -Iinclude \"%s\" src/si_vm.c src/si_stdlib.c src/si_physics_default.c -o \"%s\" -lm",
+                 "gcc -std=c23 -O3 -march=native -Iinclude \"%s\" src/si_vm.c src/si_stdlib.c src/si_physics_default.c -o \"%s\" -lm",
                  temp_c, out_exe);
         int rc = system(cmd);
         remove(temp_c);
@@ -231,7 +231,7 @@ int main(int argc, char** argv) {
     if (si_package_load_self(argv[0], &embedded, &embedded_window)) {
 #ifdef SI_ENABLE_ENGINE
         if (embedded_window) {
-            return si_engine_run_window(argv[0], NULL, &embedded);
+            return si_engine_run_window(argv[0], nullptr, &embedded);
         }
 #endif
         bool no_pause = (argc > 1 && strcmp(argv[1], "--no-pause") == 0);
@@ -246,16 +246,16 @@ int main(int argc, char** argv) {
     /* Mode 1.2: 'simple play [arquivo.si]' or 'simple --window [arquivo.si]' */
     if (argc >= 2 && (strcmp(argv[1], "play") == 0 || strcmp(argv[1], "--window") == 0)) {
 #ifdef SI_ENABLE_ENGINE
-        const char* script_path = (argc >= 3) ? argv[2] : NULL;
-        return si_engine_run_window(argv[0], script_path, NULL);
+        const char* script_path = (argc >= 3) ? argv[2] : nullptr;
+        return si_engine_run_window(argv[0], script_path, nullptr);
 #else
         fprintf(stderr, "[SI] Modo janela disponivel apenas em builds com SI_ENABLE_ENGINE.\n");
         return 1;
 #endif
     }
 
-    const char* input_path = NULL;
-    const char* custom_out = NULL;
+    const char* input_path = nullptr;
+    const char* custom_out = nullptr;
     bool disasm_mode = false;
     bool emit_c_mode = false;
 

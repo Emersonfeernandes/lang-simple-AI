@@ -69,7 +69,7 @@ typedef uint32_t SiHandle;
 /* ============================================================================
  * Static Type System and Tagged Union (inline on the VM stack)
  * ============================================================================ */
-typedef enum {
+typedef enum : uint8_t {
     SI_TYPE_VOID = 0,
     SI_TYPE_INT,
     SI_TYPE_FLOAT,
@@ -235,7 +235,7 @@ static inline const char* si_type_name(SiType type) {
 /* ============================================================================
  * Stack-Based Virtual Machine Instruction Set (OpCodes)
  * ============================================================================ */
-typedef enum {
+typedef enum : uint8_t {
     OP_CONST = 0,         /* [u16 const_idx] Push constant                             */
     OP_TRUE,              /* Push boolean true                                         */
     OP_FALSE,             /* Push boolean false                                        */
@@ -283,6 +283,15 @@ typedef enum {
 
     OP_HALT               /* Terminate script execution                                */
 } SiOpCode;
+
+/* C23 compile-time ABI & 128-bit SIMD alignment guarantees */
+static_assert(sizeof(SiVec3) == 16);
+static_assert(alignof(SiVec3) == 16);
+static_assert(sizeof(SiQuat) == 16);
+static_assert(sizeof(SiColor) == 16);
+static_assert(sizeof(SiType) == 1);
+static_assert(sizeof(SiOpCode) == 1);
+static_assert(OP_HALT < 256);
 
 /* ============================================================================
  * Internal Function (fn) and Custom Struct Metadata in SiChunk

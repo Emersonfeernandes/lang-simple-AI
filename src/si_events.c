@@ -4,8 +4,8 @@
 #include <stdio.h>
 #include <string.h>
 
-static SiEventBus*  g_event_bus = NULL;
-static SiScheduler* g_sched_ref = NULL;
+static SiEventBus*  g_event_bus = nullptr;
+static SiScheduler* g_sched_ref = nullptr;
 
 void si_event_bus_init(SiEventBus* bus) {
     memset(bus, 0, sizeof(SiEventBus));
@@ -63,7 +63,7 @@ void si_event_bus_dispatch(SiEventBus* bus, SiScheduler* sched) {
             if (strcmp(lst->event_name, ev.event_name) == 0) {
                 SiScriptSlot* slot = &sched->slots[lst->slot_idx];
                 if (slot->active) {
-                    si_vm_invoke_callback(&slot->vm, lst->func_idx, ev.payload, ev.has_payload);
+                    (void)si_vm_invoke_callback(&slot->vm, lst->func_idx, ev.payload, ev.has_payload);
                 }
             }
         }
@@ -154,7 +154,7 @@ static SiValue nat_event_emit(SiVM* vm, int argc, SiValue* argv) {
 void si_event_bus_register_natives(SiEventBus* bus, SiScheduler* sched, SiVM* vm) {
     g_event_bus = bus;
     g_sched_ref = sched;
-    si_register_native(vm, "event_on",   nat_event_on);
-    si_register_native(vm, "event_off",  nat_event_off);
-    si_register_native(vm, "event_emit", nat_event_emit);
+    (void)si_register_native(vm, "event_on",   nat_event_on);
+    (void)si_register_native(vm, "event_off",  nat_event_off);
+    (void)si_register_native(vm, "event_emit", nat_event_emit);
 }
