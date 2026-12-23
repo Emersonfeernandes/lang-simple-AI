@@ -1,0 +1,143 @@
+# ============================================================================
+# Simple (.si) Standard Library — 2D Rect & 3D Bounds (AABB)
+#
+# Inspired by UnityEngine.Rect and UnityEngine.Bounds.
+# Pure .si OOP, zero malloc, ideal for hitboxes, trigger zones & camera limits.
+# ============================================================================
+
+class Rect {
+    float x
+    float y
+    float w
+    float h
+
+    fn init(float x, float y, float w, float h) {
+        self.x = x
+        self.y = y
+        self.w = w
+        self.h = h
+    }
+
+    fn min_point() -> vec2 {
+        return vec2(self.x, self.y)
+    }
+
+    fn max_point() -> vec2 {
+        return vec2(self.x + self.w, self.y + self.h)
+    }
+
+    fn center() -> vec2 {
+        return vec2(self.x + self.w * 0.5, self.y + self.h * 0.5)
+    }
+
+    fn contains(vec2 pt) -> bool {
+        return pt.x >= self.x && pt.x <= self.x + self.w && pt.y >= self.y && pt.y <= self.y + self.h
+    }
+
+    fn intersects(Rect other) -> bool {
+        return (self.x < other.x + other.w) && (self.x + self.w > other.x) && (self.y < other.y + other.h) && (self.y + self.h > other.y)
+    }
+
+    fn closest_point(vec2 pt) -> vec2 {
+        float cx = math_clamp(pt.x, self.x, self.x + self.w)
+        float cy = math_clamp(pt.y, self.y, self.y + self.h)
+        return vec2(cx, cy)
+    }
+
+    # Expands total width and height by 'amount', keeping the center fixed.
+    fn expand(float amount) {
+        float half = amount * 0.5
+        self.x = self.x - half
+        self.y = self.y - half
+        self.w = self.w + amount
+        self.h = self.h + amount
+    }
+
+    # Grows the Rect so it also contains 'pt'.
+    fn encapsulate(vec2 pt) {
+        float min_x = math_min(self.x, pt.x)
+        float min_y = math_min(self.y, pt.y)
+        float max_x = math_max(self.x + self.w, pt.x)
+        float max_y = math_max(self.y + self.h, pt.y)
+        self.x = min_x
+        self.y = min_y
+        self.w = max_x - min_x
+        self.h = max_y - min_y
+    }
+
+    # Clamps a 2D camera top-left position inside this map Rect.
+    fn clamp_camera(vec2 cam_pos, float view_w, float view_h) -> vec2 {
+        float max_x = math_max(self.x, self.x + self.w - view_w)
+        float max_y = math_max(self.y, self.y + self.h - view_h)
+        return vec2(math_clamp(cam_pos.x, self.x, max_x), math_clamp(cam_pos.y, self.y, max_y))
+    }
+}
+
+class Bounds {
+    vec3 center
+    vec3 extents
+
+    fn init(vec3 center, vec3 size) {
+        self.center = center
+        self.extents = vec3(size.x * 0.5, size.y * 0.5, size.z * 0.5)
+    }
+
+    fn size() -> vec3 {
+        return vec3_scale(self.extents, 2.0)
+    }
+
+    fn min_point() -> vec3 {
+        return vec3_sub(self.center, self.extents)
+    }
+
+    fn max_point() -> vec3 {
+        return vec3_add(self.center, self.extents)
+    }
+
+    fn contains(vec3 pt) -> bool {
+        vec3 mn = self.min_point()
+        vec3 mx = self.max_point()
+        return pt.x >= mn.x && pt.x <= mx.x && pt.y >= mn.y && pt.y <= mx.y && pt.z >= mn.z && pt.z <= mx.z
+    }
+
+    fn intersects(Bounds other) -> bool {
+        vec3 a_min = self.min_point()
+        vec3 a_max = self.max_point()
+        vec3 b_min = other.min_point()
+        vec3 b_max = other.max_point()
+        return (a_min.x <= b_max.x && a_max.x >= b_min.x) && (a_min.y <= b_max.y && a_max.y >= b_min.y) && (a_min.z <= b_max.z && a_max.z >= b_min.z)
+    }
+
+    fn closest_point(vec3 pt) -> vec3 {
+        vec3 mn = self.min_point()
+        vec3 mx = self.max_point()
+        return vec3(math_clamp(pt.x, mn.x, mx.x), math_clamp(pt.y, mn.y, mx.y), math_clamp(pt.z, mn.z, mx.z))
+    }
+
+    fn sqr_distance(vec3 pt) -> float {
+        vec3 cp = self.closest_point(pt)
+        vec3 diff = vec3_sub(pt, cp)
+        return vec3_dot(diff, diff)
+    }
+
+    # Expands total size equally on all 3 axes by 'amount'.
+    fn expand(float amount) {
+        float half = amount * 0.5
+        self.extents = vec3(self.extents.x + half, self.extents.y + half, self.extents.z + half)
+    }
+
+    # Expands total size per axis by 'amount'.
+    fn expand_vec(vec3 amount) {
+        self.extents = vec3(self.extents.x + amount.x * 0.5, self.extents.y + amount.y * 0.5, self.extents.z + amount.z * 0.5)
+    }
+
+    # Grows the 3D Bounds so it also contains 'pt'.
+    fn encapsulate(vec3 pt) {
+        vec3 mn = self.min_point()
+        vec3 mx = self.max_point()
+        vec3 new_min = vec3(math_min(mn.x, pt.x), math_min(mn.y, pt.y), math_min(mn.z, pt.z))
+        vec3 new_max = vec3(math_max(mx.x, pt.x), math_max(mx.y, pt.y), math_max(mx.z, pt.z))
+        self.center = vec3_scale(vec3_add(new_min, new_max), 0.5)
+        self.extents = vec3_scale(vec3_sub(new_max, new_min), 0.5)
+    }
+}

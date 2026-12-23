@@ -14,6 +14,7 @@ bool   si_input_key_released(int key_code);
 bool   si_input_mouse_pressed(int button);
 bool   si_input_mouse_down(int button);
 SiVec2 si_input_mouse_pos(void);
+SiVec2 si_input_mouse_delta(void);
 float  si_input_mouse_wheel(void);
 
 /* Gamepad */

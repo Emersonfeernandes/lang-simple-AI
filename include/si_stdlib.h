@@ -25,7 +25,7 @@ const SiNativeSig* si_stdlib_lookup_sig(const char* name, uint32_t name_len);
  * Game Engine Context (Zero Dynamic Allocation — Static Pools + Handles)
  * ============================================================================ */
 #define SI_ENGINE_MAX_ENTITIES    256
-#define SI_ENGINE_MAX_DEBUG_LINES 256
+#define SI_ENGINE_MAX_DEBUG_LINES 2048
 #define SI_ENGINE_MAX_KEYS        512
 #define SI_ENGINE_MAX_MOUSE_BTN   8
 #define SI_ENTITY_MAX_COMPONENTS  8

@@ -40,7 +40,14 @@ typedef struct {
     uint8_t  mouse_prev[SI_PLAT_MAX_MOUSE];
     float    mouse_x;
     float    mouse_y;
+    float    mouse_prev_x;
+    float    mouse_prev_y;
+    float    mouse_dx;
+    float    mouse_dy;
     float    mouse_wheel;
+    bool     mouse_has_pos;
+    bool     cursor_visible;
+    bool     cursor_locked;
 } SiPlatformState;
 
 extern SiPlatformState g_si_plat;

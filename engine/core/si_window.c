@@ -59,7 +59,19 @@ static LRESULT CALLBACK si_wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             short my = (short)HIWORD(lp);
             g_si_plat.mouse_x = (float)mx;
             g_si_plat.mouse_y = (float)my;
+            if (!g_si_plat.mouse_has_pos) {
+                g_si_plat.mouse_prev_x = g_si_plat.mouse_x;
+                g_si_plat.mouse_prev_y = g_si_plat.mouse_y;
+                g_si_plat.mouse_has_pos = true;
+            }
             return 0;
+        }
+        case WM_SETCURSOR: {
+            if (!g_si_plat.cursor_visible && LOWORD(lp) == HTCLIENT) {
+                SetCursor(nullptr);
+                return TRUE;
+            }
+            return DefWindowProcA(hwnd, msg, wp, lp);
         }
         case WM_MOUSEWHEEL: {
             short delta = (short)HIWORD(wp);
@@ -76,7 +88,10 @@ void si_window_init(int width, int height, const char* title) {
     g_si_plat.width = width > 0 ? width : 1280;
     g_si_plat.height = height > 0 ? height : 720;
     g_si_plat.target_fps = 60;
+    g_si_plat.fps = 60;
     g_si_plat.delta_time = 1.0f / 60.0f;
+    g_si_plat.cursor_visible = true;
+    g_si_plat.cursor_locked = false;
 
     LARGE_INTEGER freq, now;
     QueryPerformanceFrequency(&freq);
@@ -143,6 +158,14 @@ void si_window_init(int width, int height, const char* title) {
 
 void si_window_close(void) {
     if (!g_si_plat.initialized) return;
+    if (g_si_plat.cursor_locked) {
+        ClipCursor(nullptr);
+        g_si_plat.cursor_locked = false;
+    }
+    if (!g_si_plat.cursor_visible) {
+        while (ShowCursor(TRUE) < 0) {}
+        g_si_plat.cursor_visible = true;
+    }
     if (g_si_plat.hglrc) {
         wglMakeCurrent(NULL, NULL);
         wglDeleteContext(g_si_plat.hglrc);
@@ -166,6 +189,8 @@ bool si_window_should_close(void) {
     memcpy(g_si_plat.keys_prev, g_si_plat.keys_curr, sizeof(g_si_plat.keys_curr));
     memcpy(g_si_plat.mouse_prev, g_si_plat.mouse_curr, sizeof(g_si_plat.mouse_curr));
     g_si_plat.mouse_wheel = 0.0f;
+    g_si_plat.mouse_prev_x = g_si_plat.mouse_x;
+    g_si_plat.mouse_prev_y = g_si_plat.mouse_y;
 
     MSG msg;
     while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
@@ -174,6 +199,33 @@ bool si_window_should_close(void) {
         }
         TranslateMessage(&msg);
         DispatchMessageA(&msg);
+    }
+
+    /* Compute per-frame mouse delta (supports both free cursor and locked FPS mode) */
+    if (g_si_plat.cursor_locked && g_si_plat.hwnd && GetForegroundWindow() == g_si_plat.hwnd) {
+        int cx = g_si_plat.width / 2;
+        int cy = g_si_plat.height / 2;
+        POINT center = { cx, cy };
+        ClientToScreen(g_si_plat.hwnd, &center);
+        POINT cur = { center.x, center.y };
+        if (GetCursorPos(&cur)) {
+            g_si_plat.mouse_dx = (float)(cur.x - center.x);
+            g_si_plat.mouse_dy = (float)(cur.y - center.y);
+        } else {
+            g_si_plat.mouse_dx = 0.0f;
+            g_si_plat.mouse_dy = 0.0f;
+        }
+        SetCursorPos(center.x, center.y);
+        g_si_plat.mouse_x = (float)cx;
+        g_si_plat.mouse_y = (float)cy;
+        g_si_plat.mouse_prev_x = (float)cx;
+        g_si_plat.mouse_prev_y = (float)cy;
+    } else if (g_si_plat.mouse_has_pos) {
+        g_si_plat.mouse_dx = g_si_plat.mouse_x - g_si_plat.mouse_prev_x;
+        g_si_plat.mouse_dy = g_si_plat.mouse_y - g_si_plat.mouse_prev_y;
+    } else {
+        g_si_plat.mouse_dx = 0.0f;
+        g_si_plat.mouse_dy = 0.0f;
     }
 
     /* Update high-resolution frame delta & FPS */
@@ -269,4 +321,54 @@ void si_window_set_fullscreen(void) {
     if (g_si_plat.hglrc) {
         glViewport(0, 0, fw, fh);
     }
+}
+
+void si_cursor_set_visible(bool visible) {
+    if (g_si_plat.cursor_visible == visible) return;
+    g_si_plat.cursor_visible = visible;
+    if (visible) {
+        while (ShowCursor(TRUE) < 0) {}
+        SetCursor(LoadCursor(nullptr, IDC_ARROW));
+    } else {
+        while (ShowCursor(FALSE) >= 0) {}
+        SetCursor(nullptr);
+    }
+}
+
+void si_cursor_set_locked(bool locked) {
+    g_si_plat.cursor_locked = locked;
+    if (!g_si_plat.hwnd) return;
+    if (locked) {
+        RECT rc;
+        if (GetClientRect(g_si_plat.hwnd, &rc)) {
+            POINT tl = { rc.left, rc.top };
+            POINT br = { rc.right, rc.bottom };
+            ClientToScreen(g_si_plat.hwnd, &tl);
+            ClientToScreen(g_si_plat.hwnd, &br);
+            RECT clip = { tl.x, tl.y, br.x, br.y };
+            ClipCursor(&clip);
+
+            int cx = g_si_plat.width / 2;
+            int cy = g_si_plat.height / 2;
+            POINT center = { cx, cy };
+            ClientToScreen(g_si_plat.hwnd, &center);
+            SetCursorPos(center.x, center.y);
+            g_si_plat.mouse_x = (float)cx;
+            g_si_plat.mouse_y = (float)cy;
+            g_si_plat.mouse_prev_x = (float)cx;
+            g_si_plat.mouse_prev_y = (float)cy;
+            g_si_plat.mouse_dx = 0.0f;
+            g_si_plat.mouse_dy = 0.0f;
+        }
+    } else {
+        ClipCursor(nullptr);
+    }
+}
+
+void si_app_quit(void) {
+    g_si_plat.should_close = true;
+}
+
+int si_app_get_fps(void) {
+    return g_si_plat.fps;
 }

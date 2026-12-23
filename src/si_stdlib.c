@@ -3,6 +3,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #if defined(__GNUC__) || defined(__clang__)
@@ -147,6 +148,9 @@ static const SiNativeSig k_stdlib_sigs[] = {
     { "debug_warn",               SI_TYPE_VOID,    1, { SI_TYPE_STR } },
     { "debug_error",              SI_TYPE_VOID,    1, { SI_TYPE_STR } },
     { "debug_draw_line",          SI_TYPE_VOID,    4, { SI_TYPE_VEC3, SI_TYPE_VEC3, SI_TYPE_COLOR, SI_TYPE_FLOAT } },
+    { "debug_draw_box",           SI_TYPE_VOID,    4, { SI_TYPE_VEC3, SI_TYPE_VEC3, SI_TYPE_COLOR, SI_TYPE_FLOAT } },
+    { "debug_draw_sphere",        SI_TYPE_VOID,    4, { SI_TYPE_VEC3, SI_TYPE_FLOAT, SI_TYPE_COLOR, SI_TYPE_FLOAT } },
+    { "debug_draw_ray",           SI_TYPE_VOID,    4, { SI_TYPE_VEC3, SI_TYPE_VEC3, SI_TYPE_COLOR, SI_TYPE_FLOAT } },
 
     /* K. Cooperative Script Control (SiScheduler) */
     { "script_run",               SI_TYPE_INT,     1, { SI_TYPE_STR } },
@@ -216,7 +220,39 @@ static const SiNativeSig k_stdlib_sigs[] = {
     { "audio_pause_music",            SI_TYPE_VOID,   0, { SI_TYPE_VOID } },
     { "audio_resume_music",           SI_TYPE_VOID,   0, { SI_TYPE_VOID } },
     { "audio_set_music_volume",       SI_TYPE_VOID,   1, { SI_TYPE_FLOAT } },
-    { "audio_is_music_playing",       SI_TYPE_BOOL,   0, { SI_TYPE_VOID } }
+    { "audio_is_music_playing",       SI_TYPE_BOOL,   0, { SI_TYPE_VOID } },
+
+    /* O. Unity-Inspired Game Feel Math, FPS Cursor & App Lifecycle */
+    { "math_move_towards",            SI_TYPE_FLOAT,  3, { SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_FLOAT } },
+    { "math_smooth_damp",             SI_TYPE_FLOAT,  4, { SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_FLOAT } },
+    { "math_repeat",                  SI_TYPE_FLOAT,  2, { SI_TYPE_FLOAT, SI_TYPE_FLOAT } },
+    { "math_ping_pong",               SI_TYPE_FLOAT,  2, { SI_TYPE_FLOAT, SI_TYPE_FLOAT } },
+    { "math_delta_angle",             SI_TYPE_FLOAT,  2, { SI_TYPE_FLOAT, SI_TYPE_FLOAT } },
+    { "math_lerp_angle",              SI_TYPE_FLOAT,  3, { SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_FLOAT } },
+    { "math_inverse_lerp",            SI_TYPE_FLOAT,  3, { SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_FLOAT } },
+    { "math_remap",                   SI_TYPE_FLOAT,  5, { SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_FLOAT } },
+    { "vec2_move_towards",            SI_TYPE_VEC2,   3, { SI_TYPE_VEC2, SI_TYPE_VEC2, SI_TYPE_FLOAT } },
+    { "vec3_move_towards",            SI_TYPE_VEC3,   3, { SI_TYPE_VEC3, SI_TYPE_VEC3, SI_TYPE_FLOAT } },
+    { "vec3_reflect",                 SI_TYPE_VEC3,   2, { SI_TYPE_VEC3, SI_TYPE_VEC3 } },
+    { "vec3_project_on_plane",        SI_TYPE_VEC3,   2, { SI_TYPE_VEC3, SI_TYPE_VEC3 } },
+    { "cursor_set_visible",           SI_TYPE_VOID,   1, { SI_TYPE_BOOL } },
+    { "cursor_set_locked",            SI_TYPE_VOID,   1, { SI_TYPE_BOOL } },
+    { "input_mouse_delta",            SI_TYPE_VEC2,   0, { SI_TYPE_VOID } },
+    { "app_quit",                     SI_TYPE_VOID,   0, { SI_TYPE_VOID } },
+    { "app_get_fps",                  SI_TYPE_INT,    0, { SI_TYPE_VOID } },
+    { "app_set_target_fps",           SI_TYPE_VOID,   1, { SI_TYPE_INT } },
+
+    /* P. Simple Persistence (Unity PlayerPrefs-style — Zero Malloc) */
+    { "prefs_set_int",                SI_TYPE_VOID,   2, { SI_TYPE_STR, SI_TYPE_INT } },
+    { "prefs_get_int",                SI_TYPE_INT,    2, { SI_TYPE_STR, SI_TYPE_INT } },
+    { "prefs_set_float",              SI_TYPE_VOID,   2, { SI_TYPE_STR, SI_TYPE_FLOAT } },
+    { "prefs_get_float",              SI_TYPE_FLOAT,  2, { SI_TYPE_STR, SI_TYPE_FLOAT } },
+    { "prefs_set_str",                SI_TYPE_VOID,   2, { SI_TYPE_STR, SI_TYPE_STR } },
+    { "prefs_get_str",                SI_TYPE_STR,    2, { SI_TYPE_STR, SI_TYPE_STR } },
+    { "prefs_has_key",                SI_TYPE_BOOL,   1, { SI_TYPE_STR } },
+    { "prefs_delete",                 SI_TYPE_VOID,   1, { SI_TYPE_STR } },
+    { "prefs_delete_all",             SI_TYPE_VOID,   0, { SI_TYPE_VOID } },
+    { "prefs_save",                   SI_TYPE_BOOL,   0, { SI_TYPE_VOID } }
 };
 
 const SiNativeSig* si_stdlib_lookup_sig(const char* name, uint32_t name_len) {
@@ -1167,12 +1203,7 @@ static SiValue nat_debug_error(SiVM*, int, SiValue* argv) {
     return si_val_void();
 }
 
-static SiValue nat_debug_draw_line(SiVM* vm, int, SiValue* argv) {
-    SiEngineContext* ctx = get_ctx(vm);
-    SiVec3 a = argv[0].as.v3, b = argv[1].as.v3;
-    SiColor c = argv[2].as.c;
-    float dur = arg_f(&argv[3]);
-
+static inline void push_debug_line(SiEngineContext* ctx, SiVec3 a, SiVec3 b, SiColor c, float dur) {
     if (ctx && ctx->debug_line_count < SI_ENGINE_MAX_DEBUG_LINES) {
         ctx->debug_lines[ctx->debug_line_count++] = (SiDebugLine){
             .start = a,
@@ -1181,10 +1212,117 @@ static SiValue nat_debug_draw_line(SiVM* vm, int, SiValue* argv) {
             .time_left = dur > 0.0f ? dur : 0.02f
         };
     }
+}
+
+static SiValue nat_debug_draw_line(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    SiVec3 a = argv[0].as.v3, b = argv[1].as.v3;
+    SiColor c = argv[2].as.c;
+    float dur = arg_f(&argv[3]);
+
+    push_debug_line(ctx, a, b, c, dur);
 
     if (!ctx || ctx->headless_log) {
         printf("[DEBUG LINE] (%.2f,%.2f,%.2f) -> (%.2f,%.2f,%.2f) rgba=(%.2f,%.2f,%.2f,%.2f) dur=%.2fs\n",
                a.x, a.y, a.z, b.x, b.y, b.z, c.r, c.g, c.b, c.a, dur);
+    }
+    return si_val_void();
+}
+
+static SiValue nat_debug_draw_box(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    SiVec3 center = argv[0].as.v3;
+    SiVec3 size   = argv[1].as.v3;
+    SiColor c     = argv[2].as.c;
+    float dur     = arg_f(&argv[3]);
+
+    float hx = size.x * 0.5f;
+    float hy = size.y * 0.5f;
+    float hz = size.z * 0.5f;
+
+    SiVec3 v000 = { center.x - hx, center.y - hy, center.z - hz };
+    SiVec3 v100 = { center.x + hx, center.y - hy, center.z - hz };
+    SiVec3 v110 = { center.x + hx, center.y + hy, center.z - hz };
+    SiVec3 v010 = { center.x - hx, center.y + hy, center.z - hz };
+    SiVec3 v001 = { center.x - hx, center.y - hy, center.z + hz };
+    SiVec3 v101 = { center.x + hx, center.y - hy, center.z + hz };
+    SiVec3 v111 = { center.x + hx, center.y + hy, center.z + hz };
+    SiVec3 v011 = { center.x - hx, center.y + hy, center.z + hz };
+
+    /* Bottom face */
+    push_debug_line(ctx, v000, v100, c, dur);
+    push_debug_line(ctx, v100, v101, c, dur);
+    push_debug_line(ctx, v101, v001, c, dur);
+    push_debug_line(ctx, v001, v000, c, dur);
+    /* Top face */
+    push_debug_line(ctx, v010, v110, c, dur);
+    push_debug_line(ctx, v110, v111, c, dur);
+    push_debug_line(ctx, v111, v011, c, dur);
+    push_debug_line(ctx, v011, v010, c, dur);
+    /* Vertical edges */
+    push_debug_line(ctx, v000, v010, c, dur);
+    push_debug_line(ctx, v100, v110, c, dur);
+    push_debug_line(ctx, v101, v111, c, dur);
+    push_debug_line(ctx, v001, v011, c, dur);
+
+    if (!ctx || ctx->headless_log) {
+        printf("[DEBUG BOX] center=(%.2f,%.2f,%.2f) size=(%.2f,%.2f,%.2f) dur=%.2fs\n",
+               center.x, center.y, center.z, size.x, size.y, size.z, dur);
+    }
+    return si_val_void();
+}
+
+static SiValue nat_debug_draw_sphere(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    SiVec3 center = argv[0].as.v3;
+    float radius  = arg_f(&argv[1]);
+    SiColor c     = argv[2].as.c;
+    float dur     = arg_f(&argv[3]);
+
+    if (radius > 0.0f) {
+        constexpr int SEGS = 16;
+        const float step = (float)(2.0 * M_PI) / (float)SEGS;
+        for (int i = 0; i < SEGS; i++) {
+            float a0 = step * (float)i;
+            float a1 = step * (float)(i + 1);
+            float c0 = cosf(a0) * radius, s0 = sinf(a0) * radius;
+            float c1 = cosf(a1) * radius, s1 = sinf(a1) * radius;
+
+            /* XZ ring (equator) */
+            push_debug_line(ctx,
+                (SiVec3){ center.x + c0, center.y, center.z + s0 },
+                (SiVec3){ center.x + c1, center.y, center.z + s1 }, c, dur);
+            /* XY ring */
+            push_debug_line(ctx,
+                (SiVec3){ center.x + c0, center.y + s0, center.z },
+                (SiVec3){ center.x + c1, center.y + s1, center.z }, c, dur);
+            /* YZ ring */
+            push_debug_line(ctx,
+                (SiVec3){ center.x, center.y + c0, center.z + s0 },
+                (SiVec3){ center.x, center.y + c1, center.z + s1 }, c, dur);
+        }
+    }
+
+    if (!ctx || ctx->headless_log) {
+        printf("[DEBUG SPHERE] center=(%.2f,%.2f,%.2f) r=%.2f dur=%.2fs\n",
+               center.x, center.y, center.z, radius, dur);
+    }
+    return si_val_void();
+}
+
+static SiValue nat_debug_draw_ray(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    SiVec3 origin = argv[0].as.v3;
+    SiVec3 dir    = argv[1].as.v3;
+    SiVec3 end    = si_simd_vec3_add(origin, dir);
+    SiColor c     = argv[2].as.c;
+    float dur     = arg_f(&argv[3]);
+
+    push_debug_line(ctx, origin, end, c, dur);
+
+    if (!ctx || ctx->headless_log) {
+        printf("[DEBUG RAY] origin=(%.2f,%.2f,%.2f) dir=(%.2f,%.2f,%.2f) dur=%.2fs\n",
+               origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, dur);
     }
     return si_val_void();
 }
@@ -1609,6 +1747,385 @@ static SiValue nat_audio_is_music_playing(SiVM* vm, int, SiValue*) {
 }
 
 /* ============================================================================
+ * O. Unity-Inspired Game Feel Math, FPS Cursor & App Lifecycle
+ * ============================================================================ */
+
+static inline float repeat_f(float t, float len) {
+    if (len <= 1e-6f) return 0.0f;
+    float r = t - floorf(t / len) * len;
+    if (r < 0.0f) r = 0.0f;
+    if (r > len) r = len;
+    return r;
+}
+
+static SiValue nat_math_move_towards(SiVM*, int, SiValue* argv) {
+    float cur = arg_f(&argv[0]);
+    float target = arg_f(&argv[1]);
+    float max_delta = arg_f(&argv[2]);
+    if (max_delta <= 0.0f) return si_val_float(cur);
+    float diff = target - cur;
+    if (fabsf(diff) <= max_delta) return si_val_float(target);
+    return si_val_float(cur + (diff > 0.0f ? max_delta : -max_delta));
+}
+
+static SiValue nat_math_smooth_damp(SiVM*, int, SiValue* argv) {
+    float cur = arg_f(&argv[0]);
+    float target = arg_f(&argv[1]);
+    float smooth_time = arg_f(&argv[2]);
+    float dt = arg_f(&argv[3]);
+    if (smooth_time <= 1e-5f) return si_val_float(target);
+    if (dt <= 0.0f) return si_val_float(cur);
+    float t = 1.0f - expf(-dt / smooth_time);
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+    return si_val_float(cur + (target - cur) * t);
+}
+
+static SiValue nat_math_repeat(SiVM*, int, SiValue* argv) {
+    return si_val_float(repeat_f(arg_f(&argv[0]), arg_f(&argv[1])));
+}
+
+static SiValue nat_math_ping_pong(SiVM*, int, SiValue* argv) {
+    float len = arg_f(&argv[1]);
+    if (len <= 1e-6f) return si_val_float(0.0f);
+    float r = repeat_f(arg_f(&argv[0]), len * 2.0f);
+    return si_val_float(len - fabsf(r - len));
+}
+
+static SiValue nat_math_delta_angle(SiVM*, int, SiValue* argv) {
+    float d = repeat_f(arg_f(&argv[1]) - arg_f(&argv[0]), 360.0f);
+    if (d > 180.0f) d -= 360.0f;
+    return si_val_float(d);
+}
+
+static SiValue nat_math_lerp_angle(SiVM*, int, SiValue* argv) {
+    float a = arg_f(&argv[0]);
+    float b = arg_f(&argv[1]);
+    float t = arg_f(&argv[2]);
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+    float d = repeat_f(b - a, 360.0f);
+    if (d > 180.0f) d -= 360.0f;
+    return si_val_float(a + d * t);
+}
+
+static SiValue nat_math_inverse_lerp(SiVM*, int, SiValue* argv) {
+    float a = arg_f(&argv[0]);
+    float b = arg_f(&argv[1]);
+    float v = arg_f(&argv[2]);
+    float denom = b - a;
+    if (fabsf(denom) < 1e-6f) return si_val_float(0.0f);
+    float t = (v - a) / denom;
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+    return si_val_float(t);
+}
+
+static SiValue nat_math_remap(SiVM*, int, SiValue* argv) {
+    float val = arg_f(&argv[0]);
+    float in_min = arg_f(&argv[1]);
+    float in_max = arg_f(&argv[2]);
+    float out_min = arg_f(&argv[3]);
+    float out_max = arg_f(&argv[4]);
+    float denom = in_max - in_min;
+    if (fabsf(denom) < 1e-6f) return si_val_float(out_min);
+    float t = (val - in_min) / denom;
+    return si_val_float(out_min + (out_max - out_min) * t);
+}
+
+static SiValue nat_vec2_move_towards(SiVM*, int, SiValue* argv) {
+    SiVec2 cur = argv[0].as.v2;
+    SiVec2 target = argv[1].as.v2;
+    float max_dist = arg_f(&argv[2]);
+    if (max_dist <= 0.0f) return si_val_vec2(cur.x, cur.y);
+    float dx = target.x - cur.x;
+    float dy = target.y - cur.y;
+    float dist_sq = dx * dx + dy * dy;
+    if (dist_sq == 0.0f || dist_sq <= max_dist * max_dist) {
+        return si_val_vec2(target.x, target.y);
+    }
+    float inv = max_dist / sqrtf(dist_sq);
+    return si_val_vec2(cur.x + dx * inv, cur.y + dy * inv);
+}
+
+static SiValue nat_vec3_move_towards(SiVM*, int, SiValue* argv) {
+    SiVec3 cur = argv[0].as.v3;
+    SiVec3 target = argv[1].as.v3;
+    float max_dist = arg_f(&argv[2]);
+    if (max_dist <= 0.0f) return si_val_vec3(cur.x, cur.y, cur.z);
+    SiVec3 diff = si_simd_vec3_sub(target, cur);
+    float dist = si_simd_vec3_length(diff);
+    if (dist <= max_dist || dist < 1e-6f) {
+        return si_val_vec3(target.x, target.y, target.z);
+    }
+    SiVec3 step = si_simd_vec3_scale(diff, max_dist / dist);
+    SiVec3 res = si_simd_vec3_add(cur, step);
+    return si_val_vec3(res.x, res.y, res.z);
+}
+
+static SiValue nat_vec3_reflect(SiVM*, int, SiValue* argv) {
+    SiVec3 dir = argv[0].as.v3;
+    SiVec3 n = argv[1].as.v3;
+    float d = 2.0f * si_simd_vec3_dot(dir, n);
+    SiVec3 res = si_simd_vec3_sub(dir, si_simd_vec3_scale(n, d));
+    return si_val_vec3(res.x, res.y, res.z);
+}
+
+static SiValue nat_vec3_project_on_plane(SiVM*, int, SiValue* argv) {
+    SiVec3 v = argv[0].as.v3;
+    SiVec3 n = argv[1].as.v3;
+    float sq = si_simd_vec3_dot(n, n);
+    if (sq < 1e-6f) return si_val_vec3(v.x, v.y, v.z);
+    float d = si_simd_vec3_dot(v, n) / sq;
+    SiVec3 res = si_simd_vec3_sub(v, si_simd_vec3_scale(n, d));
+    return si_val_vec3(res.x, res.y, res.z);
+}
+
+static SiValue nat_cursor_set_visible(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.cursor_set_visible) ctx->gfx.cursor_set_visible(argv[0].as.b);
+    return si_val_void();
+}
+
+static SiValue nat_cursor_set_locked(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.cursor_set_locked) ctx->gfx.cursor_set_locked(argv[0].as.b);
+    return si_val_void();
+}
+
+static SiValue nat_input_mouse_delta(SiVM* vm, int, SiValue*) {
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.input_mouse_delta) {
+        SiVec2 d = ctx->gfx.input_mouse_delta();
+        return si_val_vec2(d.x, d.y);
+    }
+    return si_val_vec2(0.0f, 0.0f);
+}
+
+static SiValue nat_app_quit(SiVM* vm, int, SiValue*) {
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.app_quit) ctx->gfx.app_quit();
+    return si_val_void();
+}
+
+static SiValue nat_app_get_fps(SiVM* vm, int, SiValue*) {
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.app_get_fps) return si_val_int(ctx->gfx.app_get_fps());
+    if (ctx && ctx->delta_time > 1e-5f) return si_val_int((int64_t)(1.0f / ctx->delta_time + 0.5f));
+    return si_val_int(60);
+}
+
+static SiValue nat_app_set_target_fps(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.app_set_target_fps) ctx->gfx.app_set_target_fps((int)arg_i(&argv[0]));
+    return si_val_void();
+}
+
+/* ============================================================================
+ * P. Simple Persistence (Unity PlayerPrefs-style — Static Pool, Zero Malloc)
+ * Persists key-value pairs in a local "simple_prefs.cfg" text file.
+ * ============================================================================ */
+
+#define SI_PREFS_MAX_ENTRIES 128
+#define SI_PREFS_KEY_MAX     64
+#define SI_PREFS_STR_MAX     256
+#define SI_PREFS_FILE_PATH   "simple_prefs.cfg"
+
+typedef enum : uint8_t {
+    SI_PREF_NONE = 0,
+    SI_PREF_INT,
+    SI_PREF_FLOAT,
+    SI_PREF_STR
+} SiPrefType;
+
+typedef struct {
+    bool       used;
+    SiPrefType type;
+    char       key[SI_PREFS_KEY_MAX];
+    int64_t    i_val;
+    float      f_val;
+    char       s_val[SI_PREFS_STR_MAX];
+} SiPrefEntry;
+
+static SiPrefEntry g_prefs[SI_PREFS_MAX_ENTRIES];
+static bool        g_prefs_loaded = false;
+
+static int prefs_find_slot(const char* key) {
+    if (!key || !key[0]) return -1;
+    for (int i = 0; i < SI_PREFS_MAX_ENTRIES; i++) {
+        if (g_prefs[i].used && strcmp(g_prefs[i].key, key) == 0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static int prefs_find_or_alloc_slot(const char* key) {
+    if (!key || !key[0]) return -1;
+    int existing = prefs_find_slot(key);
+    if (existing >= 0) return existing;
+    for (int i = 0; i < SI_PREFS_MAX_ENTRIES; i++) {
+        if (!g_prefs[i].used) {
+            g_prefs[i].used = true;
+            snprintf(g_prefs[i].key, SI_PREFS_KEY_MAX, "%.*s", SI_PREFS_KEY_MAX - 1, key);
+            return i;
+        }
+    }
+    return -1;
+}
+
+static void prefs_ensure_loaded(void) {
+    if (g_prefs_loaded) return;
+    g_prefs_loaded = true;
+    memset(g_prefs, 0, sizeof(g_prefs));
+
+    FILE* f = fopen(SI_PREFS_FILE_PATH, "r");
+    if (!f) return;
+
+    char line[SI_PREFS_KEY_MAX + SI_PREFS_STR_MAX + 16];
+    while (fgets(line, (int)sizeof(line), f)) {
+        size_t len = strlen(line);
+        while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r')) {
+            line[--len] = '\0';
+        }
+        if (len < 4 || line[1] != ':') continue;
+        char kind = line[0];
+        char* eq = strchr(line + 2, '=');
+        if (!eq) continue;
+        *eq = '\0';
+        const char* key = line + 2;
+        const char* val = eq + 1;
+        int slot = prefs_find_or_alloc_slot(key);
+        if (slot < 0) continue;
+
+        if (kind == 'I') {
+            g_prefs[slot].type = SI_PREF_INT;
+            g_prefs[slot].i_val = strtoll(val, nullptr, 10);
+        } else if (kind == 'F') {
+            g_prefs[slot].type = SI_PREF_FLOAT;
+            g_prefs[slot].f_val = strtof(val, nullptr);
+        } else if (kind == 'S') {
+            g_prefs[slot].type = SI_PREF_STR;
+            snprintf(g_prefs[slot].s_val, SI_PREFS_STR_MAX, "%.*s", SI_PREFS_STR_MAX - 1, val);
+        }
+    }
+    fclose(f);
+}
+
+static SiValue nat_prefs_set_int(SiVM*, int, SiValue* argv) {
+    prefs_ensure_loaded();
+    const char* key = argv[0].as.s ? argv[0].as.s : "";
+    int slot = prefs_find_or_alloc_slot(key);
+    if (slot >= 0) {
+        g_prefs[slot].type = SI_PREF_INT;
+        g_prefs[slot].i_val = arg_i(&argv[1]);
+    }
+    return si_val_void();
+}
+
+static SiValue nat_prefs_get_int(SiVM*, int, SiValue* argv) {
+    prefs_ensure_loaded();
+    const char* key = argv[0].as.s ? argv[0].as.s : "";
+    int slot = prefs_find_slot(key);
+    if (slot >= 0) {
+        if (g_prefs[slot].type == SI_PREF_INT) return si_val_int(g_prefs[slot].i_val);
+        if (g_prefs[slot].type == SI_PREF_FLOAT) return si_val_int((int64_t)g_prefs[slot].f_val);
+    }
+    return si_val_int(arg_i(&argv[1]));
+}
+
+static SiValue nat_prefs_set_float(SiVM*, int, SiValue* argv) {
+    prefs_ensure_loaded();
+    const char* key = argv[0].as.s ? argv[0].as.s : "";
+    int slot = prefs_find_or_alloc_slot(key);
+    if (slot >= 0) {
+        g_prefs[slot].type = SI_PREF_FLOAT;
+        g_prefs[slot].f_val = arg_f(&argv[1]);
+    }
+    return si_val_void();
+}
+
+static SiValue nat_prefs_get_float(SiVM*, int, SiValue* argv) {
+    prefs_ensure_loaded();
+    const char* key = argv[0].as.s ? argv[0].as.s : "";
+    int slot = prefs_find_slot(key);
+    if (slot >= 0) {
+        if (g_prefs[slot].type == SI_PREF_FLOAT) return si_val_float(g_prefs[slot].f_val);
+        if (g_prefs[slot].type == SI_PREF_INT) return si_val_float((float)g_prefs[slot].i_val);
+    }
+    return si_val_float(arg_f(&argv[1]));
+}
+
+static SiValue nat_prefs_set_str(SiVM*, int, SiValue* argv) {
+    prefs_ensure_loaded();
+    const char* key = argv[0].as.s ? argv[0].as.s : "";
+    const char* val = argv[1].as.s ? argv[1].as.s : "";
+    int slot = prefs_find_or_alloc_slot(key);
+    if (slot >= 0) {
+        g_prefs[slot].type = SI_PREF_STR;
+        size_t j = 0;
+        for (size_t i = 0; val[i] != '\0' && j + 1 < SI_PREFS_STR_MAX; i++) {
+            char c = val[i];
+            if (c == '\n' || c == '\r') c = ' ';
+            g_prefs[slot].s_val[j++] = c;
+        }
+        g_prefs[slot].s_val[j] = '\0';
+    }
+    return si_val_void();
+}
+
+static SiValue nat_prefs_get_str(SiVM*, int, SiValue* argv) {
+    prefs_ensure_loaded();
+    const char* key = argv[0].as.s ? argv[0].as.s : "";
+    int slot = prefs_find_slot(key);
+    if (slot >= 0 && g_prefs[slot].type == SI_PREF_STR) {
+        return si_val_str(g_prefs[slot].s_val);
+    }
+    return si_val_str(argv[1].as.s ? argv[1].as.s : "");
+}
+
+static SiValue nat_prefs_has_key(SiVM*, int, SiValue* argv) {
+    prefs_ensure_loaded();
+    const char* key = argv[0].as.s ? argv[0].as.s : "";
+    return si_val_bool(prefs_find_slot(key) >= 0);
+}
+
+static SiValue nat_prefs_delete(SiVM*, int, SiValue* argv) {
+    prefs_ensure_loaded();
+    const char* key = argv[0].as.s ? argv[0].as.s : "";
+    int slot = prefs_find_slot(key);
+    if (slot >= 0) {
+        memset(&g_prefs[slot], 0, sizeof(g_prefs[slot]));
+    }
+    return si_val_void();
+}
+
+static SiValue nat_prefs_delete_all(SiVM*, int, SiValue*) {
+    g_prefs_loaded = true;
+    memset(g_prefs, 0, sizeof(g_prefs));
+    return si_val_void();
+}
+
+static SiValue nat_prefs_save(SiVM*, int, SiValue*) {
+    prefs_ensure_loaded();
+    FILE* f = fopen(SI_PREFS_FILE_PATH, "w");
+    if (!f) return si_val_bool(false);
+
+    for (int i = 0; i < SI_PREFS_MAX_ENTRIES; i++) {
+        if (!g_prefs[i].used) continue;
+        if (g_prefs[i].type == SI_PREF_INT) {
+            fprintf(f, "I:%s=%lld\n", g_prefs[i].key, (long long)g_prefs[i].i_val);
+        } else if (g_prefs[i].type == SI_PREF_FLOAT) {
+            fprintf(f, "F:%s=%.6f\n", g_prefs[i].key, (double)g_prefs[i].f_val);
+        } else if (g_prefs[i].type == SI_PREF_STR) {
+            fprintf(f, "S:%s=%s\n", g_prefs[i].key, g_prefs[i].s_val);
+        }
+    }
+    fclose(f);
+    return si_val_bool(true);
+}
+
+/* ============================================================================
  * Bulk Registration in the VM (via si_register_native)
  * ============================================================================ */
 
@@ -1726,6 +2243,9 @@ bool si_stdlib_register_all(SiVM* vm) {
     ok &= si_register_native(vm, "debug_warn",            nat_debug_warn);
     ok &= si_register_native(vm, "debug_error",           nat_debug_error);
     ok &= si_register_native(vm, "debug_draw_line",       nat_debug_draw_line);
+    ok &= si_register_native(vm, "debug_draw_box",        nat_debug_draw_box);
+    ok &= si_register_native(vm, "debug_draw_sphere",     nat_debug_draw_sphere);
+    ok &= si_register_native(vm, "debug_draw_ray",        nat_debug_draw_ray);
 
     /* M. Window, Extended Input, Resources, 2D & 3D */
     ok &= si_register_native(vm, "window_set_size",              nat_window_set_size);
@@ -1786,6 +2306,38 @@ bool si_stdlib_register_all(SiVM* vm) {
     ok &= si_register_native(vm, "audio_resume_music",           nat_audio_resume_music);
     ok &= si_register_native(vm, "audio_set_music_volume",       nat_audio_set_music_volume);
     ok &= si_register_native(vm, "audio_is_music_playing",       nat_audio_is_music_playing);
+
+    /* O. Unity-Inspired Game Feel Math, FPS Cursor & App Lifecycle */
+    ok &= si_register_native(vm, "math_move_towards",            nat_math_move_towards);
+    ok &= si_register_native(vm, "math_smooth_damp",             nat_math_smooth_damp);
+    ok &= si_register_native(vm, "math_repeat",                  nat_math_repeat);
+    ok &= si_register_native(vm, "math_ping_pong",               nat_math_ping_pong);
+    ok &= si_register_native(vm, "math_delta_angle",             nat_math_delta_angle);
+    ok &= si_register_native(vm, "math_lerp_angle",              nat_math_lerp_angle);
+    ok &= si_register_native(vm, "math_inverse_lerp",            nat_math_inverse_lerp);
+    ok &= si_register_native(vm, "math_remap",                   nat_math_remap);
+    ok &= si_register_native(vm, "vec2_move_towards",            nat_vec2_move_towards);
+    ok &= si_register_native(vm, "vec3_move_towards",            nat_vec3_move_towards);
+    ok &= si_register_native(vm, "vec3_reflect",                 nat_vec3_reflect);
+    ok &= si_register_native(vm, "vec3_project_on_plane",        nat_vec3_project_on_plane);
+    ok &= si_register_native(vm, "cursor_set_visible",           nat_cursor_set_visible);
+    ok &= si_register_native(vm, "cursor_set_locked",            nat_cursor_set_locked);
+    ok &= si_register_native(vm, "input_mouse_delta",            nat_input_mouse_delta);
+    ok &= si_register_native(vm, "app_quit",                     nat_app_quit);
+    ok &= si_register_native(vm, "app_get_fps",                  nat_app_get_fps);
+    ok &= si_register_native(vm, "app_set_target_fps",           nat_app_set_target_fps);
+
+    /* P. Simple Persistence (PlayerPrefs) */
+    ok &= si_register_native(vm, "prefs_set_int",                nat_prefs_set_int);
+    ok &= si_register_native(vm, "prefs_get_int",                nat_prefs_get_int);
+    ok &= si_register_native(vm, "prefs_set_float",              nat_prefs_set_float);
+    ok &= si_register_native(vm, "prefs_get_float",              nat_prefs_get_float);
+    ok &= si_register_native(vm, "prefs_set_str",                nat_prefs_set_str);
+    ok &= si_register_native(vm, "prefs_get_str",                nat_prefs_get_str);
+    ok &= si_register_native(vm, "prefs_has_key",                nat_prefs_has_key);
+    ok &= si_register_native(vm, "prefs_delete",                 nat_prefs_delete);
+    ok &= si_register_native(vm, "prefs_delete_all",             nat_prefs_delete_all);
+    ok &= si_register_native(vm, "prefs_save",                   nat_prefs_save);
 
     return ok;
 }

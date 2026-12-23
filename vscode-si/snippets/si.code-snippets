@@ -1,1206 +1,1518 @@
-﻿{
-    "Simple: if":  {
-                       "prefix":  "if",
-                       "body":  [
-                                    "if ${1:condition} {",
-                                    "    $0",
-                                    "}"
-                                ],
-                       "description":  "Conditional if block"
-                   },
-    "Simple: ifelse":  {
-                           "prefix":  "ifelse",
-                           "body":  [
-                                        "if ${1:condition} {",
-                                        "    ${2}",
-                                        "} else {",
-                                        "    $0",
-                                        "}"
-                                    ],
-                           "description":  "Conditional if-else block"
-                       },
-    "Simple: while":  {
-                          "prefix":  "while",
-                          "body":  [
-                                       "while ${1:condition} {",
-                                       "    $0",
-                                       "    wait(0.0)",
-                                       "}"
-                                   ],
-                          "description":  "Cooperative while loop with per-frame wait(0.0)"
-                      },
-    "Simple: for":  {
-                        "prefix":  "for",
-                        "body":  [
-                                     "for int ${1:i} = 0, ${1:i} \u003c ${2:10}, ${1:i}++ {",
-                                     "    $0",
-                                     "}"
-                                 ],
-                        "description":  "For loop with ++ increment"
-                    },
-    "Simple: fn":  {
-                       "prefix":  "fn",
-                       "body":  [
-                                    "fn ${1:name}(${2:int arg}) -\u003e ${3:void} {",
-                                    "    $0",
-                                    "}"
-                                ],
-                       "description":  "Define a function"
-                   },
-    "Simple: struct":  {
-                           "prefix":  "struct",
-                           "body":  [
-                                        "struct ${1:Name} {",
-                                        "    ${2:float} ${3:field}",
-                                        "}"
-                                    ],
-                           "description":  "Define a custom struct"
-                       },
-    "Simple: class":  {
-                          "prefix":  "class",
-                          "body":  [
-                                       "class ${1:Name} {",
-                                       "    ${2:float} ${3:field}",
-                                       "",
-                                       "    fn init(${2:float} v) {",
-                                       "        self.${3:field} = v",
-                                       "    }",
-                                       "}"
-                                   ],
-                          "description":  "Define an OOP class with init constructor"
-                      },
-    "Simple: class_extends":  {
-                                  "prefix":  "classextends",
-                                  "body":  [
-                                               "class ${1:Child} : ${2:Parent} {",
-                                               "    override fn ${3:method}() {",
-                                               "        $0",
-                                               "    }",
-                                               "}"
-                                           ],
-                                  "description":  "Define a subclass inheriting from a base class"
-                              },
-    "Simple: abstract_class":  {
-                                   "prefix":  "abstractclass",
-                                   "body":  [
-                                                "abstract class ${1:Base} {",
-                                                "    fn ${2:update}() {",
-                                                "        $0",
-                                                "    }",
-                                                "}"
-                                            ],
-                                   "description":  "Define an abstract base class (must be inherited)"
-                               },
-    "Simple: override_fn":  {
-                                "prefix":  "override",
-                                "body":  [
-                                             "override fn ${1:method}(${2}) {",
-                                             "    $0",
-                                             "}"
-                                         ],
-                                "description":  "Override a virtual method from a base class"
-                            },
-    "Simple: init_fn":  {
-                            "prefix":  "init",
-                            "body":  [
-                                         "fn init(${1:str name}) {",
-                                         "    $0",
-                                         "}"
-                                     ],
-                            "description":  "Class constructor method"
-                        },
-    "Simple: use":  {
-                        "prefix":  "use",
-                        "body":  [
-                                     "use \"${1:module.si}\""
-                                 ],
-                        "description":  "Import all structs, classes, and functions from another .si file"
-                    },
-    "Simple: use_from":  {
-                             "prefix":  "usefrom",
-                             "body":  [
-                                          "use ${1:structs} from \"${2:module.si}\""
-                                      ],
-                             "description":  "Selective import from another .si file"
-                         },
-    "Simple: gamemain":  {
-                             "prefix":  "gamemain",
-                             "body":  [
-                                          "use \"../stdlib/game_main.si\"",
-                                          "",
-                                          "class ${1:Player} : GameMain {",
-                                          "    override fn awake() {",
-                                          "        $0",
-                                          "    }",
-                                          "",
-                                          "    override fn update() {",
-                                          "    }",
-                                          "}"
-                                      ],
-                             "description":  "Create a gameplay class inheriting from abstract class GameMain"
-                         },
-    "print":  {
-                  "prefix":  "print",
-                  "body":  [
-                               "print(${1:args})"
-                           ],
-                  "description":  "void print(any ...args) — Writes one or more values of any type to standard output separated by spaces, followed by a newline."
-              },
-    "wait":  {
-                 "prefix":  "wait",
-                 "body":  [
-                              "wait(${1:seconds})"
-                          ],
-                 "description":  "void wait(float seconds) — Suspends the current script cooperatively without blocking the host engine or other scripts. Saves the VM Instruction Pointer, Stack Pointer, and remaining timer, resuming on the exact next instruction once the time elapses. Affected by `time_scale`."
-             },
-    "vec2":  {
-                 "prefix":  "vec2",
-                 "body":  [
-                              "vec2(${1:x}, ${2:y})"
-                          ],
-                 "description":  "vec2 vec2(float x, float y) — Constructs an inline 2D vector (zero heap allocation). Components can be read or written via `.x` and `.y`."
-             },
-    "vec2_add":  {
-                     "prefix":  "vec2_add",
-                     "body":  [
-                                  "vec2_add(${1:a}, ${2:b})"
-                              ],
-                     "description":  "vec2 vec2_add(vec2 a, vec2 b) — Adds two 2D vectors. Equivalent to using the `+` operator on `vec2` values."
-                 },
-    "vec2_sub":  {
-                     "prefix":  "vec2_sub",
-                     "body":  [
-                                  "vec2_sub(${1:a}, ${2:b})"
-                              ],
-                     "description":  "vec2 vec2_sub(vec2 a, vec2 b) — Subtracts vector `b` from vector `a`. Commonly used to compute a direction vector from `b` to `a`."
-                 },
-    "vec2_scale":  {
-                       "prefix":  "vec2_scale",
-                       "body":  [
-                                    "vec2_scale(${1:v}, ${2:s})"
-                                ],
-                       "description":  "vec2 vec2_scale(vec2 v, float s) — Scales both components of a 2D vector by `s`."
-                   },
-    "vec2_length":  {
-                        "prefix":  "vec2_length",
-                        "body":  [
-                                     "vec2_length(${1:v})"
-                                 ],
-                        "description":  "float vec2_length(vec2 v) — Returns the length (`sqrt(x*x + y*y)`) of a 2D vector."
-                    },
-    "vec2_normalize":  {
-                           "prefix":  "vec2_normalize",
-                           "body":  [
-                                        "vec2_normalize(${1:v})"
-                                    ],
-                           "description":  "vec2 vec2_normalize(vec2 v) — Normalizes a 2D vector to length `1.0`. Useful for diagonal movement normalization."
-                       },
-    "vec2_distance":  {
-                          "prefix":  "vec2_distance",
-                          "body":  [
-                                       "vec2_distance(${1:a}, ${2:b})"
-                                   ],
-                          "description":  "float vec2_distance(vec2 a, vec2 b) — Computes `vec2_length(vec2_sub(a, b))`."
-                      },
-    "vec2_dot":  {
-                     "prefix":  "vec2_dot",
-                     "body":  [
-                                  "vec2_dot(${1:a}, ${2:b})"
-                              ],
-                     "description":  "float vec2_dot(vec2 a, vec2 b) — Computes the scalar dot product of two 2D vectors. For unit vectors, returns `cos(angle)`."
-                 },
-    "vec3":  {
-                 "prefix":  "vec3",
-                 "body":  [
-                              "vec3(${1:x}, ${2:y}, ${3:z})"
-                          ],
-                 "description":  "vec3 vec3(float x, float y, float z) — Constructs an inline 3D vector (zero heap allocation). Components can be accessed via `.x`, `.y`, and `.z`."
-             },
-    "vec3_add":  {
-                     "prefix":  "vec3_add",
-                     "body":  [
-                                  "vec3_add(${1:a}, ${2:b})"
-                              ],
-                     "description":  "vec3 vec3_add(vec3 a, vec3 b) — Adds two 3D vectors using 128-bit SIMD registers on x86/ARM64."
-                 },
-    "vec3_sub":  {
-                     "prefix":  "vec3_sub",
-                     "body":  [
-                                  "vec3_sub(${1:a}, ${2:b})"
-                              ],
-                     "description":  "vec3 vec3_sub(vec3 a, vec3 b) — Subtracts vector `b` from vector `a`."
-                 },
-    "vec3_scale":  {
-                       "prefix":  "vec3_scale",
-                       "body":  [
-                                    "vec3_scale(${1:v}, ${2:s})"
-                                ],
-                       "description":  "vec3 vec3_scale(vec3 v, float s) — Multiplies all three components of `v` by scalar `s`."
-                   },
-    "vec3_length":  {
-                        "prefix":  "vec3_length",
-                        "body":  [
-                                     "vec3_length(${1:v})"
-                                 ],
-                        "description":  "float vec3_length(vec3 v) — Returns the 3D vector length."
-                    },
-    "vec3_normalize":  {
-                           "prefix":  "vec3_normalize",
-                           "body":  [
-                                        "vec3_normalize(${1:v})"
-                                    ],
-                           "description":  "vec3 vec3_normalize(vec3 v) — Normalizes `v` to length `1.0`. Safely returns `vec3(0.0, 0.0, 0.0)` for zero vectors."
-                       },
-    "vec3_distance":  {
-                          "prefix":  "vec3_distance",
-                          "body":  [
-                                       "vec3_distance(${1:a}, ${2:b})"
-                                   ],
-                          "description":  "float vec3_distance(vec3 a, vec3 b) — Calculates the straight-line distance between two 3D points."
-                      },
-    "vec3_dot":  {
-                     "prefix":  "vec3_dot",
-                     "body":  [
-                                  "vec3_dot(${1:a}, ${2:b})"
-                              ],
-                     "description":  "float vec3_dot(vec3 a, vec3 b) — Computes the 3D scalar dot product. Positive when pointing in the same hemisphere, `0.0` when perpendicular, negative when opposite."
-                 },
-    "vec3_cross":  {
-                       "prefix":  "vec3_cross",
-                       "body":  [
-                                    "vec3_cross(${1:a}, ${2:b})"
-                                ],
-                       "description":  "vec3 vec3_cross(vec3 a, vec3 b) — Computes the 3D cross product. Useful for surface normals and orthogonal basis vectors."
-                   },
-    "vec3_lerp":  {
-                      "prefix":  "vec3_lerp",
-                      "body":  [
-                                   "vec3_lerp(${1:a}, ${2:b}, ${3:t})"
-                               ],
-                      "description":  "vec3 vec3_lerp(vec3 a, vec3 b, float t) — Smoothly blends between two 3D vectors using interpolation factor `t` (typically `[0.0, 1.0]`)."
-                  },
-    "quat":  {
-                 "prefix":  "quat",
-                 "body":  [
-                              "quat(${1:x}, ${2:y}, ${3:z}, ${4:w})"
-                          ],
-                 "description":  "quat quat(float x, float y, float z, float w) — Constructs a quaternion directly from raw `(x, y, z, w)` components. Identity rotation is `quat(0.0, 0.0, 0.0, 1.0)`."
-             },
-    "quat_euler":  {
-                       "prefix":  "quat_euler",
-                       "body":  [
-                                    "quat_euler(${1:pitch}, ${2:yaw}, ${3:roll})"
-                                ],
-                       "description":  "quat quat_euler(float pitch, float yaw, float roll) — Creates a gimbal-lock-free quaternion from Euler angles in degrees."
-                   },
-    "quat_to_euler":  {
-                          "prefix":  "quat_to_euler",
-                          "body":  [
-                                       "quat_to_euler(${1:q})"
-                                   ],
-                          "description":  "vec3 quat_to_euler(quat q) — Converts a quaternion back into human-readable Euler angles in degrees."
-                      },
-    "quat_slerp":  {
-                       "prefix":  "quat_slerp",
-                       "body":  [
-                                    "quat_slerp(${1:a}, ${2:b}, ${3:t})"
-                                ],
-                       "description":  "quat quat_slerp(quat a, quat b, float t) — Smoothly interpolates between two orientations along the shortest arc at constant angular velocity."
-                   },
-    "quat_look_rotation":  {
-                               "prefix":  "quat_look_rotation",
-                               "body":  [
-                                            "quat_look_rotation(${1:forward}, ${2:up})"
-                                        ],
-                               "description":  "quat quat_look_rotation(vec3 forward, vec3 up) — Builds an orientation quaternion that points an entity\u0027s forward axis (`+Z`) along `forward`."
-                           },
-    "color":  {
-                  "prefix":  "color",
-                  "body":  [
-                               "color(${1:r}, ${2:g}, ${3:b}, ${4:a})"
-                           ],
-                  "description":  "color color(float r, float g, float b, float a) — Constructs an inline 16-byte SIMD-aligned RGBA color. Channels are accessible via `.r`, `.g`, `.b`, and `.a`."
-              },
-    "color_lerp":  {
-                       "prefix":  "color_lerp",
-                       "body":  [
-                                    "color_lerp(${1:a}, ${2:b}, ${3:t})"
-                                ],
-                       "description":  "color color_lerp(color a, color b, float t) — Linearly interpolates each RGBA channel between colors `a` and `b`."
-                   },
-    "math_clamp":  {
-                       "prefix":  "math_clamp",
-                       "body":  [
-                                    "math_clamp(${1:val}, ${2:min}, ${3:max})"
-                                ],
-                       "description":  "float math_clamp(float val, float min, float max) — Restricts a numeric value so it never falls below `min` or exceeds `max`."
-                   },
-    "math_lerp":  {
-                      "prefix":  "math_lerp",
-                      "body":  [
-                                   "math_lerp(${1:a}, ${2:b}, ${3:t})"
-                               ],
-                      "description":  "float math_lerp(float a, float b, float t) — Interpolates between two scalar values."
-                  },
-    "math_sin":  {
-                     "prefix":  "math_sin",
-                     "body":  [
-                                  "math_sin(${1:rad})"
-                              ],
-                     "description":  "float math_sin(float rad) — Computes the trigonometric sine of an angle in radians."
-                 },
-    "math_cos":  {
-                     "prefix":  "math_cos",
-                     "body":  [
-                                  "math_cos(${1:rad})"
-                              ],
-                     "description":  "float math_cos(float rad) — Computes the trigonometric cosine of an angle in radians."
-                 },
-    "math_atan2":  {
-                       "prefix":  "math_atan2",
-                       "body":  [
-                                    "math_atan2(${1:y}, ${2:x})"
-                                ],
-                       "description":  "float math_atan2(float y, float x) — Computes the two-argument arctangent of `y / x`, preserving quadrant information."
-                   },
-    "math_abs":  {
-                     "prefix":  "math_abs",
-                     "body":  [
-                                  "math_abs(${1:val})"
-                              ],
-                     "description":  "float math_abs(float val) — Returns `|val|`."
-                 },
-    "math_sqrt":  {
-                      "prefix":  "math_sqrt",
-                      "body":  [
-                                   "math_sqrt(${1:val})"
-                               ],
-                      "description":  "float math_sqrt(float val) — Safely computes the square root of a number."
-                  },
-    "math_min":  {
-                     "prefix":  "math_min",
-                     "body":  [
-                                  "math_min(${1:a}, ${2:b})"
-                              ],
-                     "description":  "float math_min(float a, float b) — Returns the minimum of two numbers."
-                 },
-    "math_max":  {
-                     "prefix":  "math_max",
-                     "body":  [
-                                  "math_max(${1:a}, ${2:b})"
-                              ],
-                     "description":  "float math_max(float a, float b) — Returns the maximum of two numbers."
-                 },
-    "math_random_range":  {
-                              "prefix":  "math_random_range",
-                              "body":  [
-                                           "math_random_range(${1:min}, ${2:max})"
-                                       ],
-                              "description":  "float math_random_range(float min, float max) — Generates a deterministic pseudo-random number using the built-in Xoshiro128** generator (`rprand.h`). Use `math_random_seed` for reproducible sequences."
-                          },
-    "math_random_seed":  {
-                             "prefix":  "math_random_seed",
-                             "body":  [
-                                          "math_random_seed(${1:seed})"
-                                      ],
-                             "description":  "void math_random_seed(int seed) — Resets the deterministic PRNG state so subsequent `math_random_range` calls produce an identical sequence (ideal for procedural worlds and replays)."
-                         },
-    "math_perlin":  {
-                        "prefix":  "math_perlin",
-                        "body":  [
-                                     "math_perlin(${1:x}, ${2:y}, ${3:z})"
-                                 ],
-                        "description":  "float math_perlin(float x, float y, float z) — Evaluates 3D Perlin gradient noise (`stb_perlin.h`). Ideal for procedural terrain heightmaps, clouds, and camera shake."
-                    },
-    "time_delta":  {
-                       "prefix":  "time_delta",
-                       "body":  [
-                                    "time_delta()"
-                                ],
-                       "description":  "float time_delta() — Returns the current frame delta time multiplied by the active `time_scale`. Always multiply movement speeds by `time_delta()` for frame-rate independence."
-                   },
-    "time_elapsed":  {
-                         "prefix":  "time_elapsed",
-                         "body":  [
-                                      "time_elapsed()"
-                                  ],
-                         "description":  "float time_elapsed() — Returns the accumulated simulation clock."
-                     },
-    "time_scale":  {
-                       "prefix":  "time_scale",
-                       "body":  [
-                                    "time_scale(${1:scale})"
-                                ],
-                       "description":  "void time_scale(float scale) — Scales `time_delta()`, `time_elapsed()`, and coroutine `wait()` timers globally."
-                   },
-    "entity_spawn":  {
-                         "prefix":  "entity_spawn",
-                         "body":  [
-                                      "entity_spawn(${1:prefab_id}, ${2:pos}, ${3:rot})"
-                                  ],
-                         "description":  "entity entity_spawn(str prefab_id, vec3 pos, quat rot) — Allocates an entity slot from the pre-allocated static engine pool (zero `malloc`) and returns its generational handle."
-                     },
-    "entity_destroy":  {
-                           "prefix":  "entity_destroy",
-                           "body":  [
-                                        "entity_destroy(${1:target}, ${2:delay})"
-                                    ],
-                           "description":  "void entity_destroy(entity target, float delay) — Schedules safe destruction of an entity. Increments the slot\u0027s generation counter so stale handles immediately fail `entity_is_valid()`."
-                       },
-    "entity_find":  {
-                        "prefix":  "entity_find",
-                        "body":  [
-                                     "entity_find(${1:name})"
-                                 ],
-                        "description":  "entity entity_find(str name) — Searches the active entity pool by name. Cache the returned handle once instead of calling every frame inside tight loops."
-                    },
-    "entity_is_valid":  {
-                            "prefix":  "entity_is_valid",
-                            "body":  [
-                                         "entity_is_valid(${1:target})"
-                                     ],
-                            "description":  "bool entity_is_valid(entity target) — Validates both the slot index and generation counter of an entity handle. Safely detects destroyed entities without dangling pointers."
-                        },
-    "entity_set_active":  {
-                              "prefix":  "entity_set_active",
-                              "body":  [
-                                           "entity_set_active(${1:target}, ${2:state})"
-                                       ],
-                              "description":  "void entity_set_active(entity target, bool state) — Activates or deactivates an entity in the scene without destroying it."
-                          },
-    "entity_set_color":  {
-                             "prefix":  "entity_set_color",
-                             "body":  [
-                                          "entity_set_color(${1:target}, ${2:col})"
-                                      ],
-                             "description":  "void entity_set_color(entity target, color col) — Sets the RGBA tint color used when rendering the entity."
-                         },
-    "entity_get_tag":  {
-                           "prefix":  "entity_get_tag",
-                           "body":  [
-                                        "entity_get_tag(${1:target})"
-                                    ],
-                           "description":  "str entity_get_tag(entity target) — Retrieves the tag assigned to an entity."
-                       },
-    "entity_has_tag":  {
-                           "prefix":  "entity_has_tag",
-                           "body":  [
-                                        "entity_has_tag(${1:target}, ${2:tag})"
-                                    ],
-                           "description":  "bool entity_has_tag(entity target, str tag) — Checks whether an entity belongs to a given tag group."
-                       },
-    "transform_get_pos":  {
-                              "prefix":  "transform_get_pos",
-                              "body":  [
-                                           "transform_get_pos(${1:target})"
-                                       ],
-                              "description":  "vec3 transform_get_pos(entity target) — Reads the current global 3D position of an entity."
-                          },
-    "transform_set_pos":  {
-                              "prefix":  "transform_set_pos",
-                              "body":  [
-                                           "transform_set_pos(${1:target}, ${2:pos})"
-                                       ],
-                              "description":  "void transform_set_pos(entity target, vec3 pos) — Sets an entity\u0027s position directly."
-                          },
-    "transform_get_rot":  {
-                              "prefix":  "transform_get_rot",
-                              "body":  [
-                                           "transform_get_rot(${1:target})"
-                                       ],
-                              "description":  "quat transform_get_rot(entity target) — Reads an entity\u0027s rotation as a quaternion."
-                          },
-    "transform_set_rot":  {
-                              "prefix":  "transform_set_rot",
-                              "body":  [
-                                           "transform_set_rot(${1:target}, ${2:rot})"
-                                       ],
-                              "description":  "void transform_set_rot(entity target, quat rot) — Sets an entity\u0027s orientation quaternion."
-                          },
-    "transform_get_scale":  {
-                                "prefix":  "transform_get_scale",
-                                "body":  [
-                                             "transform_get_scale(${1:target})"
-                                         ],
-                                "description":  "vec3 transform_get_scale(entity target) — Reads the entity\u0027s local scale vector."
-                            },
-    "transform_set_scale":  {
-                                "prefix":  "transform_set_scale",
-                                "body":  [
-                                             "transform_set_scale(${1:target}, ${2:scale})"
-                                         ],
-                                "description":  "void transform_set_scale(entity target, vec3 scale) — Sets the local 3D scale of an entity."
-                            },
-    "transform_translate":  {
-                                "prefix":  "transform_translate",
-                                "body":  [
-                                             "transform_translate(${1:target}, ${2:delta})"
-                                         ],
-                                "description":  "void transform_translate(entity target, vec3 delta) — Moves an entity incrementally by adding `delta` to its position."
-                            },
-    "transform_rotate":  {
-                             "prefix":  "transform_rotate",
-                             "body":  [
-                                          "transform_rotate(${1:target}, ${2:euler_angles})"
-                                      ],
-                             "description":  "void transform_rotate(entity target, vec3 euler_angles) — Applies an incremental Euler rotation in degrees to an entity."
-                         },
-    "transform_look_at":  {
-                              "prefix":  "transform_look_at",
-                              "body":  [
-                                           "transform_look_at(${1:target}, ${2:world_target})"
-                                       ],
-                              "description":  "void transform_look_at(entity target, vec3 world_target) — Orients `target`\u0027s local forward axis (`+Z`) to face `world_target` with `+Y` up."
-                          },
-    "transform_get_forward":  {
-                                  "prefix":  "transform_get_forward",
-                                  "body":  [
-                                               "transform_get_forward(${1:target})"
-                                           ],
-                                  "description":  "vec3 transform_get_forward(entity target) — Computes the world-space direction the entity is currently facing."
-                              },
-    "transform_get_right":  {
-                                "prefix":  "transform_get_right",
-                                "body":  [
-                                             "transform_get_right(${1:target})"
-                                         ],
-                                "description":  "vec3 transform_get_right(entity target) — Computes the world-space right vector of an entity. Useful for strafing movement."
-                            },
-    "transform_set_parent":  {
-                                 "prefix":  "transform_set_parent",
-                                 "body":  [
-                                              "transform_set_parent(${1:child}, ${2:parent})"
-                                          ],
-                                 "description":  "void transform_set_parent(entity child, entity parent) — Attaches `child` to `parent` in the spatial transform hierarchy so `child` inherits `parent`\u0027s world position."
-                             },
-    "physics_add_force":  {
-                              "prefix":  "physics_add_force",
-                              "body":  [
-                                           "physics_add_force(${1:target}, ${2:force}, ${3:mode})"
-                                       ],
-                              "description":  "void physics_add_force(entity target, vec3 force, int mode) — Applies a force or impulse to an entity via the active `SiPhysicsBackend`."
-                          },
-    "physics_set_velocity":  {
-                                 "prefix":  "physics_set_velocity",
-                                 "body":  [
-                                              "physics_set_velocity(${1:target}, ${2:vel})"
-                                          ],
-                                 "description":  "void physics_set_velocity(entity target, vec3 vel) — Directly sets an entity\u0027s linear velocity vector."
-                             },
-    "physics_get_velocity":  {
-                                 "prefix":  "physics_get_velocity",
-                                 "body":  [
-                                              "physics_get_velocity(${1:target})"
-                                          ],
-                                 "description":  "vec3 physics_get_velocity(entity target) — Reads an entity\u0027s current physics velocity."
-                             },
-    "physics_raycast":  {
-                            "prefix":  "physics_raycast",
-                            "body":  [
-                                         "physics_raycast(${1:origin}, ${2:dir}, ${3:max_dist})"
-                                     ],
-                            "description":  "bool physics_raycast(vec3 origin, vec3 dir, float max_dist) — Casts an invisible ray from `origin` along `dir` up to `max_dist` units."
-                        },
-    "physics_raycast_entity":  {
-                                   "prefix":  "physics_raycast_entity",
-                                   "body":  [
-                                                "physics_raycast_entity(${1:origin}, ${2:dir}, ${3:max_dist})"
-                                            ],
-                                   "description":  "entity physics_raycast_entity(vec3 origin, vec3 dir, float max_dist) — Performs a raycast and returns the first intersected entity."
-                               },
-    "physics_raycast_point":  {
-                                  "prefix":  "physics_raycast_point",
-                                  "body":  [
-                                               "physics_raycast_point(${1:origin}, ${2:dir}, ${3:max_dist})"
-                                           ],
-                                  "description":  "vec3 physics_raycast_point(vec3 origin, vec3 dir, float max_dist) — Casts a ray and returns the exact 3D point of collision."
-                              },
-    "physics_overlap_sphere":  {
-                                   "prefix":  "physics_overlap_sphere",
-                                   "body":  [
-                                                "physics_overlap_sphere(${1:center}, ${2:radius})"
-                                            ],
-                                   "description":  "int physics_overlap_sphere(vec3 center, float radius) — Queries how many entities lie within `radius` units of `center`. Ideal for explosion radius or proximity alerts."
-                               },
-    "input_key_down":  {
-                           "prefix":  "input_key_down",
-                           "body":  [
-                                        "input_key_down(${1:key_code})"
-                                    ],
-                           "description":  "bool input_key_down(int key_code) — Checks continuous key state using ASCII/Win32 virtual key codes (`87` = `\u0027W\u0027`, `32` = `SPACE`)."
-                       },
-    "input_key_pressed":  {
-                              "prefix":  "input_key_pressed",
-                              "body":  [
-                                           "input_key_pressed(${1:key_code})"
-                                       ],
-                              "description":  "bool input_key_pressed(int key_code) — Edge-triggered key press detection. Ideal for jumping, firing, or toggling menus."
-                          },
-    "input_key_released":  {
-                               "prefix":  "input_key_released",
-                               "body":  [
-                                            "input_key_released(${1:key_code})"
-                                        ],
-                               "description":  "bool input_key_released(int key_code) — Edge-triggered key release detection. Ideal for releasing charged attacks."
-                           },
-    "input_get_axis":  {
-                           "prefix":  "input_get_axis",
-                           "body":  [
-                                        "input_get_axis(${1:axis_name})"
-                                    ],
-                           "description":  "float input_get_axis(str axis_name) — Returns directional input along a named virtual axis."
-                       },
-    "input_mouse_pos":  {
-                            "prefix":  "input_mouse_pos",
-                            "body":  [
-                                         "input_mouse_pos()"
-                                     ],
-                            "description":  "vec2 input_mouse_pos() — Returns the current mouse position inside the window."
-                        },
-    "input_mouse_button":  {
-                               "prefix":  "input_mouse_button",
-                               "body":  [
-                                            "input_mouse_button(${1:button})"
-                                        ],
-                               "description":  "bool input_mouse_button(int button) — Checks whether a mouse button is currently held down."
-                           },
-    "camera_set_pos":  {
-                           "prefix":  "camera_set_pos",
-                           "body":  [
-                                        "camera_set_pos(${1:pos})"
-                                    ],
-                           "description":  "void camera_set_pos(vec3 pos) — Positions the active 3D camera in world space."
-                       },
-    "camera_set_target":  {
-                              "prefix":  "camera_set_target",
-                              "body":  [
-                                           "camera_set_target(${1:target})"
-                                       ],
-                              "description":  "void camera_set_target(vec3 target) — Sets the 3D world point the active camera looks at."
-                          },
-    "camera_set_fov":  {
-                           "prefix":  "camera_set_fov",
-                           "body":  [
-                                        "camera_set_fov(${1:fov})"
-                                    ],
-                           "description":  "void camera_set_fov(float fov) — Adjusts the active camera\u0027s vertical field of view in degrees."
-                       },
-    "camera_screen_to_world_ray":  {
-                                       "prefix":  "camera_screen_to_world_ray",
-                                       "body":  [
-                                                    "camera_screen_to_world_ray(${1:screen_pos})"
-                                                ],
-                                       "description":  "vec3 camera_screen_to_world_ray(vec2 screen_pos) — Unprojects a 2D screen coordinate (such as `input_mouse_pos()`) into a 3D picking ray."
-                                   },
-    "camera_world_to_screen":  {
-                                   "prefix":  "camera_world_to_screen",
-                                   "body":  [
-                                                "camera_world_to_screen(${1:world_pos})"
-                                            ],
-                                   "description":  "vec2 camera_world_to_screen(vec3 world_pos) — Projects a 3D world point to 2D screen space for HUD markers and health bars."
-                               },
-    "audio_play_2d":  {
-                          "prefix":  "audio_play_2d",
-                          "body":  [
-                                       "audio_play_2d(${1:sound_id}, ${2:volume}, ${3:pitch})"
-                                   ],
-                          "description":  "void audio_play_2d(str sound_id, float volume, float pitch) — Plays a non-spatialized 2D sound effect via `miniaudio.h` (cached in a static 32-slot pool; falls back to console logging in headless mode)."
-                      },
-    "audio_play_3d":  {
-                          "prefix":  "audio_play_3d",
-                          "body":  [
-                                       "audio_play_3d(${1:sound_id}, ${2:pos}, ${3:volume})"
-                                   ],
-                          "description":  "void audio_play_3d(str sound_id, vec3 pos, float volume) — Plays a 3D spatialized sound effect attenuated by distance from the camera and stereo-panned automatically."
-                      },
-    "audio_play_music":  {
-                             "prefix":  "audio_play_music",
-                             "body":  [
-                                          "audio_play_music(${1:track_id}, ${2:volume}, ${3:loop})"
-                                      ],
-                             "description":  "void audio_play_music(str track_id, float volume, bool loop) — Streams a background music track from disk asynchronously via `miniaudio.h`, replacing any currently playing track."
-                         },
-    "audio_stop_music":  {
-                             "prefix":  "audio_stop_music",
-                             "body":  [
-                                          "audio_stop_music()"
-                                      ],
-                             "description":  "void audio_stop_music() — Stops the currently playing background music stream."
-                         },
-    "scene_load":  {
-                       "prefix":  "scene_load",
-                       "body":  [
-                                    "scene_load(${1:scene_name})"
-                                ],
-                       "description":  "void scene_load(str scene_name) — Transitions the engine to a new named scene/level."
-                   },
-    "scene_get_current":  {
-                              "prefix":  "scene_get_current",
-                              "body":  [
-                                           "scene_get_current()"
-                                       ],
-                              "description":  "str scene_get_current() — Queries the active scene name."
-                          },
-    "debug_log":  {
-                      "prefix":  "debug_log",
-                      "body":  [
-                                   "debug_log(${1:msg})"
-                               ],
-                      "description":  "void debug_log(str msg) — Outputs a formatted `[LOG]` diagnostic message to the developer console."
-                  },
-    "debug_warn":  {
-                       "prefix":  "debug_warn",
-                       "body":  [
-                                    "debug_warn(${1:msg})"
-                                ],
-                       "description":  "void debug_warn(str msg) — Outputs a formatted `[WARN]` diagnostic warning."
-                   },
-    "debug_error":  {
-                        "prefix":  "debug_error",
-                        "body":  [
-                                     "debug_error(${1:msg})"
-                                 ],
-                        "description":  "void debug_error(str msg) — Outputs a formatted `[ERROR]` diagnostic message to `stderr`."
-                    },
-    "debug_draw_line":  {
-                            "prefix":  "debug_draw_line",
-                            "body":  [
-                                         "debug_draw_line(${1:start}, ${2:end}, ${3:col}, ${4:duration})"
-                                     ],
-                            "description":  "void debug_draw_line(vec3 start, vec3 end, color col, float duration) — Queues a 3D debug line in the static debug line pool (zero `malloc`) to visualize raycasts, AI sightlines, or trajectories."
-                        },
-    "script_run":  {
-                       "prefix":  "script_run",
-                       "body":  [
-                                    "script_run(${1:script_path})"
-                                ],
-                       "description":  "int script_run(str script_path) — Compiles (or reuses from the bytecode cache) and launches another `.si` script concurrently in `SiScheduler`."
-                   },
-    "script_stop":  {
-                        "prefix":  "script_stop",
-                        "body":  [
-                                     "script_stop(${1:script_name})"
-                                 ],
-                        "description":  "void script_stop(str script_name) — Stops all running concurrent script instances matching `script_name`."
-                    },
-    "script_count":  {
-                         "prefix":  "script_count",
-                         "body":  [
-                                      "script_count()"
-                                  ],
-                         "description":  "int script_count() — Returns how many cooperative scripts are running simultaneously."
-                     },
-    "event_on":  {
-                     "prefix":  "event_on",
-                     "body":  [
-                                  "event_on(${1:event_name}, ${2:callback_fn_name})"
-                              ],
-                     "description":  "bool event_on(str event_name, str callback_fn_name) — Subscribes a script function `fn` to a named global event in `SiEventBus`."
-                 },
-    "event_off":  {
-                      "prefix":  "event_off",
-                      "body":  [
-                                   "event_off(${1:event_name})"
-                               ],
-                      "description":  "void event_off(str event_name) — Unsubscribes the current script from `event_name`."
-                  },
-    "event_emit":  {
-                       "prefix":  "event_emit",
-                       "body":  [
-                                    "event_emit(${1:event_name}, ${2:optional_payload})"
-                                ],
-                       "description":  "void event_emit(str event_name, any ...optional_payload) — Broadcasts a named event (with an optional payload argument) to all subscribed scripts in `SiEventBus`."
-                   },
-    "window_set_size":  {
-                            "prefix":  "window_set_size",
-                            "body":  [
-                                         "window_set_size(${1:width}, ${2:height})"
-                                     ],
-                            "description":  "void window_set_size(int width, int height) — Resizes the native OpenGL application window and updates the viewport dimensions."
-                        },
-    "window_set_title":  {
-                             "prefix":  "window_set_title",
-                             "body":  [
-                                          "window_set_title(${1:title})"
-                                      ],
-                             "description":  "void window_set_title(str title) — Updates the title bar text of the active engine window."
-                         },
-    "input_mouse_wheel":  {
-                              "prefix":  "input_mouse_wheel",
-                              "body":  [
-                                           "input_mouse_wheel()"
-                                       ],
-                              "description":  "float input_mouse_wheel() — Reads mouse scroll wheel movement (positive = scroll up, negative = scroll down)."
-                          },
-    "input_gamepad_available":  {
-                                    "prefix":  "input_gamepad_available",
-                                    "body":  [
-                                                 "input_gamepad_available(${1:pad})"
-                                             ],
-                                    "description":  "bool input_gamepad_available(int pad) — Checks whether a gamepad is plugged in and active."
-                                },
-    "input_gamepad_button_pressed":  {
-                                         "prefix":  "input_gamepad_button_pressed",
-                                         "body":  [
-                                                      "input_gamepad_button_pressed(${1:pad}, ${2:btn})"
-                                                  ],
-                                         "description":  "bool input_gamepad_button_pressed(int pad, int btn) — Detects edge-triggered XInput gamepad button presses."
-                                     },
-    "input_gamepad_axis":  {
-                               "prefix":  "input_gamepad_axis",
-                               "body":  [
-                                            "input_gamepad_axis(${1:pad}, ${2:axis})"
-                                        ],
-                               "description":  "float input_gamepad_axis(int pad, int axis) — Reads analog stick or trigger values from an XInput controller."
-                           },
-    "image_load":  {
-                       "prefix":  "image_load",
-                       "body":  [
-                                    "image_load(${1:path})"
-                                ],
-                       "description":  "int image_load(str path) — Decodes a PNG, JPG, BMP, or TGA image from disk into CPU memory via `stb_image.h` (stored in a static 64-slot pool)."
-                   },
-    "image_unload":  {
-                         "prefix":  "image_unload",
-                         "body":  [
-                                      "image_unload(${1:handle})"
-                                  ],
-                         "description":  "void image_unload(int handle) — Frees CPU pixel memory for a loaded image handle and increments its generation counter."
-                     },
-    "texture_load":  {
-                         "prefix":  "texture_load",
-                         "body":  [
-                                      "texture_load(${1:path})"
-                                  ],
-                         "description":  "int texture_load(str path) — Loads an image from disk and uploads it directly to GPU texture memory (static 128-slot pool)."
-                     },
-    "texture_from_image":  {
-                               "prefix":  "texture_from_image",
-                               "body":  [
-                                            "texture_from_image(${1:img_handle})"
-                                        ],
-                               "description":  "int texture_from_image(int img_handle) — Uploads an already-loaded `image_load` pixel buffer to an OpenGL texture."
-                           },
-    "texture_unload":  {
-                           "prefix":  "texture_unload",
-                           "body":  [
-                                        "texture_unload(${1:handle})"
-                                    ],
-                           "description":  "void texture_unload(int handle) — Deletes the OpenGL texture from GPU memory and releases its pool slot."
-                       },
-    "draw_texture":  {
-                         "prefix":  "draw_texture",
-                         "body":  [
-                                      "draw_texture(${1:tex}, ${2:x}, ${3:y}, ${4:tint})"
-                                  ],
-                         "description":  "void draw_texture(int tex, float x, float y, color tint) — Draws a 2D textured quad at screen coordinates `(x, y)` tinted by `tint` (use `color(1.0, 1.0, 1.0, 1.0)` for untinted)."
-                     },
-    "draw_texture_ex":  {
-                            "prefix":  "draw_texture_ex",
-                            "body":  [
-                                         "draw_texture_ex(${1:tex}, ${2:pos}, ${3:rotation}, ${4:scale}, ${5:tint})"
-                                     ],
-                            "description":  "void draw_texture_ex(int tex, vec2 pos, float rotation, float scale, color tint) — Draws a 2D texture with custom rotation and scale."
-                        },
-    "draw_rect":  {
-                      "prefix":  "draw_rect",
-                      "body":  [
-                                   "draw_rect(${1:x}, ${2:y}, ${3:w}, ${4:h}, ${5:col})"
-                               ],
-                      "description":  "void draw_rect(float x, float y, float w, float h, color col) — Draws a filled 2D orthographic rectangle in screen space. Ideal for health bars, panels, and 2D games."
-                  },
-    "draw_circle":  {
-                        "prefix":  "draw_circle",
-                        "body":  [
-                                     "draw_circle(${1:x}, ${2:y}, ${3:radius}, ${4:col})"
-                                 ],
-                        "description":  "void draw_circle(float x, float y, float radius, color col) — Draws a filled 2D circle centered at `(x, y)` with radius `radius` in pixels."
-                    },
-    "model_load":  {
-                       "prefix":  "model_load",
-                       "body":  [
-                                    "model_load(${1:path})"
-                                ],
-                       "description":  "int model_load(str path) — Loads a `.glb` or `.gltf` 3D mesh via `cgltf.h` and uploads its vertices, normals, and triangle indices directly to GPU **VBO/EBO** buffers (static 64-slot pool)."
-                   },
-    "model_unload":  {
-                         "prefix":  "model_unload",
-                         "body":  [
-                                      "model_unload(${1:handle})"
-                                  ],
-                         "description":  "void model_unload(int handle) — Deletes the model\u0027s GPU VBO/EBO buffers, frees mesh memory, and invalidates the handle."
-                     },
-    "model_draw":  {
-                       "prefix":  "model_draw",
-                       "body":  [
-                                    "model_draw(${1:mdl}, ${2:pos}, ${3:scale}, ${4:tint})"
-                                ],
-                       "description":  "void model_draw(int mdl, vec3 pos, float scale, color tint) — Draws a loaded 3D model directly from GPU VRAM at `pos` with uniform `scale` and `tint`."
-                   },
-    "model_draw_ex":  {
-                          "prefix":  "model_draw_ex",
-                          "body":  [
-                                       "model_draw_ex(${1:mdl}, ${2:pos}, ${3:rot_axis}, ${4:rot_angle}, ${5:scale}, ${6:tint})"
-                                   ],
-                          "description":  "void model_draw_ex(int mdl, vec3 pos, vec3 rot_axis, float rot_angle, vec3 scale, color tint) — Draws a 3D model with full position, axis-angle rotation, non-uniform scale, and tint control."
-                      },
-    "anim_load":  {
-                      "prefix":  "anim_load",
-                      "body":  [
-                                   "anim_load(${1:path})"
-                               ],
-                      "description":  "int anim_load(str path) — Loads keyframe animation tracks from a `.glb`/`.gltf` file via `cgltf.h` (static 32-slot pool)."
-                  },
-    "anim_unload":  {
-                        "prefix":  "anim_unload",
-                        "body":  [
-                                     "anim_unload(${1:handle})"
-                                 ],
-                        "description":  "void anim_unload(int handle) — Frees all loaded animation clips for `handle` and invalidates the handle."
-                    },
-    "anim_update":  {
-                        "prefix":  "anim_update",
-                        "body":  [
-                                     "anim_update(${1:mdl}, ${2:anim_set}, ${3:anim_idx}, ${4:frame})"
-                                 ],
-                        "description":  "void anim_update(int mdl, int anim_set, int anim_idx, int frame) — Samples keyframe `frame` of clip `anim_idx` from `anim_set` and applies the pose to `mdl`."
-                    },
-    "anim_is_valid":  {
-                          "prefix":  "anim_is_valid",
-                          "body":  [
-                                       "anim_is_valid(${1:mdl}, ${2:anim_set}, ${3:anim_idx})"
-                                   ],
-                          "description":  "bool anim_is_valid(int mdl, int anim_set, int anim_idx) — Checks compatibility and validity before calling `anim_update`."
-                      },
-    "shader_load":  {
-                        "prefix":  "shader_load",
-                        "body":  [
-                                     "shader_load(${1:vert_path}, ${2:frag_path})"
-                                 ],
-                        "description":  "int shader_load(str vert_path, str frag_path) — Compiles and links a native OpenGL GLSL shader program using the built-in extension loader (static 32-slot pool)."
-                    },
-    "shader_unload":  {
-                          "prefix":  "shader_unload",
-                          "body":  [
-                                       "shader_unload(${1:handle})"
-                                   ],
-                          "description":  "void shader_unload(int handle) — Deletes the GLSL shader program from the GPU and releases its pool slot."
-                      },
-    "shader_begin":  {
-                         "prefix":  "shader_begin",
-                         "body":  [
-                                      "shader_begin(${1:handle})"
-                                  ],
-                         "description":  "void shader_begin(int handle) — Binds the GLSL shader program (`glUseProgram`) for all subsequent draw calls until `shader_end()` is called."
-                     },
-    "shader_end":  {
-                       "prefix":  "shader_end",
-                       "body":  [
-                                    "shader_end()"
-                                ],
-                       "description":  "void shader_end() — Unbinds the active GLSL shader program and restores the default rendering pipeline."
-                   },
-    "shader_set_float":  {
-                             "prefix":  "shader_set_float",
-                             "body":  [
-                                          "shader_set_float(${1:handle}, ${2:uniform_name}, ${3:value})"
-                                      ],
-                             "description":  "void shader_set_float(int handle, str uniform_name, float value) — Uploads a `float` uniform value to the specified GLSL shader program."
-                         },
-    "shader_set_vec3":  {
-                            "prefix":  "shader_set_vec3",
-                            "body":  [
-                                         "shader_set_vec3(${1:handle}, ${2:uniform_name}, ${3:value})"
-                                     ],
-                            "description":  "void shader_set_vec3(int handle, str uniform_name, vec3 value) — Uploads a `vec3` uniform value (such as light direction or tint color) to the specified GLSL shader program."
-                        },
-    "entity_find_with_tag":  {
-                                 "prefix":  "entity_find_with_tag",
-                                 "body":  [
-                                              "entity_find_with_tag(${1:tag})"
-                                          ],
-                                 "description":  "entity entity_find_with_tag(str tag) — Finds the first active entity in the scene with the given tag."
-                             },
-    "entity_count_with_tag":  {
-                                  "prefix":  "entity_count_with_tag",
-                                  "body":  [
-                                               "entity_count_with_tag(${1:tag})"
-                                           ],
-                                  "description":  "int entity_count_with_tag(str tag) — Counts how many active entities currently share a given tag."
-                              },
-    "entity_add_component":  {
-                                 "prefix":  "entity_add_component",
-                                 "body":  [
-                                              "entity_add_component(${1:target}, ${2:comp_name})"
-                                          ],
-                                 "description":  "int entity_add_component(entity target, str comp_name) — Attaches a named component to an entity in its pre-allocated static component table (zero `malloc`). Idempotent if already attached."
-                             },
-    "entity_get_component":  {
-                                 "prefix":  "entity_get_component",
-                                 "body":  [
-                                              "entity_get_component(${1:target}, ${2:comp_name})"
-                                          ],
-                                 "description":  "int entity_get_component(entity target, str comp_name) — Checks whether a named component is attached to `target`."
-                             },
-    "window_clear":  {
-                         "prefix":  "window_clear",
-                         "body":  [
-                                      "window_clear(${1:col})"
-                                  ],
-                         "description":  "void window_clear(color col) — Sets the background clear color (`glClearColor`) used at the start of every frame."
-                     },
-    "window_get_width":  {
-                             "prefix":  "window_get_width",
-                             "body":  [
-                                          "window_get_width()"
-                                      ],
-                             "description":  "int window_get_width() — Queries the active viewport width in pixels."
-                         },
-    "window_get_height":  {
-                              "prefix":  "window_get_height",
-                              "body":  [
-                                           "window_get_height()"
-                                       ],
-                              "description":  "int window_get_height() — Queries the active viewport height in pixels."
-                          },
-    "window_get_full":  {
-                            "prefix":  "window_get_full",
-                            "body":  [
-                                         "window_get_full()"
-                                     ],
-                            "description":  "void window_get_full() — Switches the window into true borderless fullscreen covering the entire monitor (including over the taskbar, removing the title bar and minimize/maximize/close buttons). When `window_get_full()` is active, pressing **`ESC`** minimizes the window (ESC has no default window action outside fullscreen), and **`Shift + F4`** closes the window. `window_get_width()` and `window_get_height()` remain available and return the full monitor dimensions."
-                        },
-    "scene_set_mode_2d":  {
-                              "prefix":  "scene_set_mode_2d",
-                              "body":  [
-                                           "scene_set_mode_2d(${1:enabled})"
-                                       ],
-                              "description":  "void scene_set_mode_2d(bool enabled) — Enables or disables pure 2D mode. When `true`, skips rendering the 3D scene pass and grid so only queued 2D sprites, shapes, and text are drawn."
-                          },
-    "camera2d_set":  {
-                         "prefix":  "camera2d_set",
-                         "body":  [
-                                      "camera2d_set(${1:pos}, ${2:zoom})"
-                                  ],
-                         "description":  "void camera2d_set(vec2 pos, float zoom) — Configures the 2D orthographic camera transform applied to all queued 2D draw calls (`draw_rect`, `draw_circle`, `draw_line_2d`, `draw_texture*`)."
-                     },
-    "texture_set_filter":  {
-                               "prefix":  "texture_set_filter",
-                               "body":  [
-                                            "texture_set_filter(${1:tex}, ${2:pixel_art})"
-                                        ],
-                               "description":  "void texture_set_filter(int tex, bool pixel_art) — Changes the OpenGL magnification and minification filter mode of a loaded texture."
-                           },
-    "texture_get_size":  {
-                             "prefix":  "texture_get_size",
-                             "body":  [
-                                          "texture_get_size(${1:tex})"
-                                      ],
-                             "description":  "vec2 texture_get_size(int tex) — Returns the pixel dimensions of a loaded GPU texture. Useful for computing sprite sheet frame sizes dynamically."
-                         },
-    "draw_texture_rec":  {
-                             "prefix":  "draw_texture_rec",
-                             "body":  [
-                                          "draw_texture_rec(${1:tex}, ${2:src_pos}, ${3:src_size}, ${4:dst_pos}, ${5:tint})"
-                                      ],
-                             "description":  "void draw_texture_rec(int tex, vec2 src_pos, vec2 src_size, vec2 dst_pos, color tint) — Enqueues a sub-rectangle of a sprite sheet at 1:1 pixel scale in the static 2D render queue (zero `malloc`)."
-                         },
-    "draw_texture_pro":  {
-                             "prefix":  "draw_texture_pro",
-                             "body":  [
-                                          "draw_texture_pro(${1:tex}, ${2:src_pos}, ${3:src_size}, ${4:dst_pos}, ${5:dst_size}, ${6:tint})"
-                                      ],
-                             "description":  "void draw_texture_pro(int tex, vec2 src_pos, vec2 src_size, vec2 dst_pos, vec2 dst_size, color tint) — Enqueues a sub-rectangle of a texture with arbitrary scaling and horizontal/vertical flipping. Ideal for animated 2D characters and parallax backgrounds."
-                         },
-    "draw_line_2d":  {
-                         "prefix":  "draw_line_2d",
-                         "body":  [
-                                      "draw_line_2d(${1:a}, ${2:b}, ${3:thickness}, ${4:col})"
-                                  ],
-                         "description":  "void draw_line_2d(vec2 a, vec2 b, float thickness, color col) — Enqueues a 2D line segment from `a` to `b` with line width `thickness` in pixels."
-                     },
-    "draw_text":  {
-                      "prefix":  "draw_text",
-                      "body":  [
-                                   "draw_text(${1:text}, ${2:x}, ${3:y}, ${4:size}, ${5:col})"
-                               ],
-                      "description":  "void draw_text(str text, float x, float y, int size, color col) — Enqueues screen-space HUD text at pixel coordinates `(x, y)` (always fixed to the screen regardless of `camera2d_set`)."
-                  },
-    "collide_rect_2d":  {
-                            "prefix":  "collide_rect_2d",
-                            "body":  [
-                                         "collide_rect_2d(${1:pos_a}, ${2:size_a}, ${3:pos_b}, ${4:size_b})"
-                                     ],
-                            "description":  "bool collide_rect_2d(vec2 pos_a, vec2 size_a, vec2 pos_b, vec2 size_b) — Ultra-fast `O(1)` 2D AABB vs AABB intersection test (zero `malloc`)."
-                        },
-    "collide_point_rect_2d":  {
-                                  "prefix":  "collide_point_rect_2d",
-                                  "body":  [
-                                               "collide_point_rect_2d(${1:pt}, ${2:rect_pos}, ${3:rect_size})"
-                                           ],
-                                  "description":  "bool collide_point_rect_2d(vec2 pt, vec2 rect_pos, vec2 rect_size) — `O(1)` point-in-rectangle test. Ideal for clickable UI buttons with `input_mouse_pos()`."
-                              },
-    "collide_circle_2d":  {
-                              "prefix":  "collide_circle_2d",
-                              "body":  [
-                                           "collide_circle_2d(${1:center_a}, ${2:r_a}, ${3:center_b}, ${4:r_b})"
-                                       ],
-                              "description":  "bool collide_circle_2d(vec2 center_a, float r_a, vec2 center_b, float r_b) — `O(1)` squared-distance circle-vs-circle overlap test (no `sqrt`, zero `malloc`)."
-                          },
-    "light_set_dir":  {
-                          "prefix":  "light_set_dir",
-                          "body":  [
-                                       "light_set_dir(${1:dir}, ${2:col}, ${3:intensity})"
-                                   ],
-                          "description":  "void light_set_dir(vec3 dir, color col, float intensity) — Sets the 3D scene\u0027s directional light vector, color, and intensity multiplier."
-                      },
-    "light_set_ambient":  {
-                              "prefix":  "light_set_ambient",
-                              "body":  [
-                                           "light_set_ambient(${1:col})"
-                                       ],
-                              "description":  "void light_set_ambient(color col) — Sets the global 3D ambient light color applied to all lit meshes and entities."
-                          },
-    "physics_check_sphere":  {
-                                 "prefix":  "physics_check_sphere",
-                                 "body":  [
-                                              "physics_check_sphere(${1:center}, ${2:radius})"
-                                          ],
-                                 "description":  "bool physics_check_sphere(vec3 center, float radius) — Fast boolean sphere overlap query (equivalent to `physics_overlap_sphere(center, radius) \u003e 0`)."
-                             },
-    "physics_move_and_slide":  {
-                                   "prefix":  "physics_move_and_slide",
-                                   "body":  [
-                                                "physics_move_and_slide(${1:target}, ${2:velocity})"
-                                            ],
-                                   "description":  "bool physics_move_and_slide(entity target, vec3 velocity) — Moves `target` by `velocity * time_delta()` and resolves spherical overlaps smoothly against other active entities (zero `malloc`). Inspired by Godot\u0027s `CharacterBody3D.MoveAndSlide()`."
-                               },
-    "audio_pause_music":  {
-                              "prefix":  "audio_pause_music",
-                              "body":  [
-                                           "audio_pause_music()"
-                                       ],
-                              "description":  "void audio_pause_music() — Pauses the currently playing background music stream without resetting its playback position."
-                          },
-    "audio_resume_music":  {
-                               "prefix":  "audio_resume_music",
-                               "body":  [
-                                            "audio_resume_music()"
-                                        ],
-                               "description":  "void audio_resume_music() — Resumes a paused background music stream from where it left off."
-                           },
-    "audio_set_music_volume":  {
-                                   "prefix":  "audio_set_music_volume",
-                                   "body":  [
-                                                "audio_set_music_volume(${1:volume})"
-                                            ],
-                                   "description":  "void audio_set_music_volume(float volume) — Dynamically adjusts the volume of the active music stream."
-                               },
-    "audio_is_music_playing":  {
-                                   "prefix":  "audio_is_music_playing",
-                                   "body":  [
-                                                "audio_is_music_playing()"
-                                            ],
-                                   "description":  "bool audio_is_music_playing() — Queries whether music playback is currently active."
-                               }
+{
+  "Simple: if": {
+    "prefix": "if",
+    "body": [
+      "if ${1:condition} {",
+      "    $0",
+      "}"
+    ],
+    "description": "Conditional if block"
+  },
+  "Simple: ifelse": {
+    "prefix": "ifelse",
+    "body": [
+      "if ${1:condition} {",
+      "    ${2}",
+      "} else {",
+      "    $0",
+      "}"
+    ],
+    "description": "Conditional if-else block"
+  },
+  "Simple: while": {
+    "prefix": "while",
+    "body": [
+      "while ${1:condition} {",
+      "    $0",
+      "    wait(0.0)",
+      "}"
+    ],
+    "description": "Cooperative while loop with per-frame wait(0.0)"
+  },
+  "Simple: for": {
+    "prefix": "for",
+    "body": [
+      "for int ${1:i} = 0, ${1:i} < ${2:10}, ${1:i}++ {",
+      "    $0",
+      "}"
+    ],
+    "description": "For loop with ++ increment"
+  },
+  "Simple: fn": {
+    "prefix": "fn",
+    "body": [
+      "fn ${1:name}(${2:int arg}) -> ${3:void} {",
+      "    $0",
+      "}"
+    ],
+    "description": "Define a function"
+  },
+  "Simple: struct": {
+    "prefix": "struct",
+    "body": [
+      "struct ${1:Name} {",
+      "    ${2:float} ${3:field}",
+      "}"
+    ],
+    "description": "Define a custom struct"
+  },
+  "Simple: class": {
+    "prefix": "class",
+    "body": [
+      "class ${1:Name} {",
+      "    ${2:float} ${3:field}",
+      "",
+      "    fn init(${2:float} v) {",
+      "        self.${3:field} = v",
+      "    }",
+      "}"
+    ],
+    "description": "Define an OOP class with init constructor"
+  },
+  "Simple: class_extends": {
+    "prefix": "classextends",
+    "body": [
+      "class ${1:Child} : ${2:Parent} {",
+      "    override fn ${3:method}() {",
+      "        $0",
+      "    }",
+      "}"
+    ],
+    "description": "Define a subclass inheriting from a base class"
+  },
+  "Simple: abstract_class": {
+    "prefix": "abstractclass",
+    "body": [
+      "abstract class ${1:Base} {",
+      "    fn ${2:update}() {",
+      "        $0",
+      "    }",
+      "}"
+    ],
+    "description": "Define an abstract base class (must be inherited)"
+  },
+  "Simple: override_fn": {
+    "prefix": "override",
+    "body": [
+      "override fn ${1:method}(${2}) {",
+      "    $0",
+      "}"
+    ],
+    "description": "Override a virtual method from a base class"
+  },
+  "Simple: init_fn": {
+    "prefix": "init",
+    "body": [
+      "fn init(${1:str name}) {",
+      "    $0",
+      "}"
+    ],
+    "description": "Class constructor method"
+  },
+  "Simple: use": {
+    "prefix": "use",
+    "body": [
+      "use \"${1:module.si}\""
+    ],
+    "description": "Import all structs, classes, and functions from another .si file"
+  },
+  "Simple: use_from": {
+    "prefix": "usefrom",
+    "body": [
+      "use ${1:structs} from \"${2:module.si}\""
+    ],
+    "description": "Selective import from another .si file"
+  },
+  "Simple: gamemain": {
+    "prefix": "gamemain",
+    "body": [
+      "use \"../stdlib/game_main.si\"",
+      "",
+      "class ${1:Player} : GameMain {",
+      "    override fn awake() {",
+      "        $0",
+      "    }",
+      "",
+      "    override fn update() {",
+      "    }",
+      "}"
+    ],
+    "description": "Create a gameplay class inheriting from abstract class GameMain"
+  },
+  "print": {
+    "prefix": "print",
+    "body": [
+      "print(${1:args})"
+    ],
+    "description": "void print(any ...args) — Writes one or more values of any type to standard output separated by spaces, followed by a newline."
+  },
+  "wait": {
+    "prefix": "wait",
+    "body": [
+      "wait(${1:seconds})"
+    ],
+    "description": "void wait(float seconds) — Suspends the current script cooperatively without blocking the host engine or other scripts. Saves the VM Instruction Pointer, Stack Pointer, and remaining timer, resuming on the exact next instruction once the time elapses. Affected by `time_scale`."
+  },
+  "vec2": {
+    "prefix": "vec2",
+    "body": [
+      "vec2(${1:x}, ${2:y})"
+    ],
+    "description": "vec2 vec2(float x, float y) — Constructs an inline 2D vector (zero heap allocation). Components can be read or written via `.x` and `.y`."
+  },
+  "vec2_add": {
+    "prefix": "vec2_add",
+    "body": [
+      "vec2_add(${1:a}, ${2:b})"
+    ],
+    "description": "vec2 vec2_add(vec2 a, vec2 b) — Adds two 2D vectors. Equivalent to using the `+` operator on `vec2` values."
+  },
+  "vec2_sub": {
+    "prefix": "vec2_sub",
+    "body": [
+      "vec2_sub(${1:a}, ${2:b})"
+    ],
+    "description": "vec2 vec2_sub(vec2 a, vec2 b) — Subtracts vector `b` from vector `a`. Commonly used to compute a direction vector from `b` to `a`."
+  },
+  "vec2_scale": {
+    "prefix": "vec2_scale",
+    "body": [
+      "vec2_scale(${1:v}, ${2:s})"
+    ],
+    "description": "vec2 vec2_scale(vec2 v, float s) — Scales both components of a 2D vector by `s`."
+  },
+  "vec2_length": {
+    "prefix": "vec2_length",
+    "body": [
+      "vec2_length(${1:v})"
+    ],
+    "description": "float vec2_length(vec2 v) — Returns the length (`sqrt(x*x + y*y)`) of a 2D vector."
+  },
+  "vec2_normalize": {
+    "prefix": "vec2_normalize",
+    "body": [
+      "vec2_normalize(${1:v})"
+    ],
+    "description": "vec2 vec2_normalize(vec2 v) — Normalizes a 2D vector to length `1.0`. Useful for diagonal movement normalization."
+  },
+  "vec2_distance": {
+    "prefix": "vec2_distance",
+    "body": [
+      "vec2_distance(${1:a}, ${2:b})"
+    ],
+    "description": "float vec2_distance(vec2 a, vec2 b) — Computes `vec2_length(vec2_sub(a, b))`."
+  },
+  "vec2_dot": {
+    "prefix": "vec2_dot",
+    "body": [
+      "vec2_dot(${1:a}, ${2:b})"
+    ],
+    "description": "float vec2_dot(vec2 a, vec2 b) — Computes the scalar dot product of two 2D vectors. For unit vectors, returns `cos(angle)`."
+  },
+  "vec3": {
+    "prefix": "vec3",
+    "body": [
+      "vec3(${1:x}, ${2:y}, ${3:z})"
+    ],
+    "description": "vec3 vec3(float x, float y, float z) — Constructs an inline 3D vector (zero heap allocation). Components can be accessed via `.x`, `.y`, and `.z`."
+  },
+  "vec3_add": {
+    "prefix": "vec3_add",
+    "body": [
+      "vec3_add(${1:a}, ${2:b})"
+    ],
+    "description": "vec3 vec3_add(vec3 a, vec3 b) — Adds two 3D vectors using 128-bit SIMD registers on x86/ARM64."
+  },
+  "vec3_sub": {
+    "prefix": "vec3_sub",
+    "body": [
+      "vec3_sub(${1:a}, ${2:b})"
+    ],
+    "description": "vec3 vec3_sub(vec3 a, vec3 b) — Subtracts vector `b` from vector `a`."
+  },
+  "vec3_scale": {
+    "prefix": "vec3_scale",
+    "body": [
+      "vec3_scale(${1:v}, ${2:s})"
+    ],
+    "description": "vec3 vec3_scale(vec3 v, float s) — Multiplies all three components of `v` by scalar `s`."
+  },
+  "vec3_length": {
+    "prefix": "vec3_length",
+    "body": [
+      "vec3_length(${1:v})"
+    ],
+    "description": "float vec3_length(vec3 v) — Returns the 3D vector length."
+  },
+  "vec3_normalize": {
+    "prefix": "vec3_normalize",
+    "body": [
+      "vec3_normalize(${1:v})"
+    ],
+    "description": "vec3 vec3_normalize(vec3 v) — Normalizes `v` to length `1.0`. Safely returns `vec3(0.0, 0.0, 0.0)` for zero vectors."
+  },
+  "vec3_distance": {
+    "prefix": "vec3_distance",
+    "body": [
+      "vec3_distance(${1:a}, ${2:b})"
+    ],
+    "description": "float vec3_distance(vec3 a, vec3 b) — Calculates the straight-line distance between two 3D points."
+  },
+  "vec3_dot": {
+    "prefix": "vec3_dot",
+    "body": [
+      "vec3_dot(${1:a}, ${2:b})"
+    ],
+    "description": "float vec3_dot(vec3 a, vec3 b) — Computes the 3D scalar dot product. Positive when pointing in the same hemisphere, `0.0` when perpendicular, negative when opposite."
+  },
+  "vec3_cross": {
+    "prefix": "vec3_cross",
+    "body": [
+      "vec3_cross(${1:a}, ${2:b})"
+    ],
+    "description": "vec3 vec3_cross(vec3 a, vec3 b) — Computes the 3D cross product. Useful for surface normals and orthogonal basis vectors."
+  },
+  "vec3_lerp": {
+    "prefix": "vec3_lerp",
+    "body": [
+      "vec3_lerp(${1:a}, ${2:b}, ${3:t})"
+    ],
+    "description": "vec3 vec3_lerp(vec3 a, vec3 b, float t) — Smoothly blends between two 3D vectors using interpolation factor `t` (typically `[0.0, 1.0]`)."
+  },
+  "quat": {
+    "prefix": "quat",
+    "body": [
+      "quat(${1:x}, ${2:y}, ${3:z}, ${4:w})"
+    ],
+    "description": "quat quat(float x, float y, float z, float w) — Constructs a quaternion directly from raw `(x, y, z, w)` components. Identity rotation is `quat(0.0, 0.0, 0.0, 1.0)`."
+  },
+  "quat_euler": {
+    "prefix": "quat_euler",
+    "body": [
+      "quat_euler(${1:pitch}, ${2:yaw}, ${3:roll})"
+    ],
+    "description": "quat quat_euler(float pitch, float yaw, float roll) — Creates a gimbal-lock-free quaternion from Euler angles in degrees."
+  },
+  "quat_to_euler": {
+    "prefix": "quat_to_euler",
+    "body": [
+      "quat_to_euler(${1:q})"
+    ],
+    "description": "vec3 quat_to_euler(quat q) — Converts a quaternion back into human-readable Euler angles in degrees."
+  },
+  "quat_slerp": {
+    "prefix": "quat_slerp",
+    "body": [
+      "quat_slerp(${1:a}, ${2:b}, ${3:t})"
+    ],
+    "description": "quat quat_slerp(quat a, quat b, float t) — Smoothly interpolates between two orientations along the shortest arc at constant angular velocity."
+  },
+  "quat_look_rotation": {
+    "prefix": "quat_look_rotation",
+    "body": [
+      "quat_look_rotation(${1:forward}, ${2:up})"
+    ],
+    "description": "quat quat_look_rotation(vec3 forward, vec3 up) — Builds an orientation quaternion that points an entity's forward axis (`+Z`) along `forward`."
+  },
+  "color": {
+    "prefix": "color",
+    "body": [
+      "color(${1:r}, ${2:g}, ${3:b}, ${4:a})"
+    ],
+    "description": "color color(float r, float g, float b, float a) — Constructs an inline 16-byte SIMD-aligned RGBA color. Channels are accessible via `.r`, `.g`, `.b`, and `.a`."
+  },
+  "color_lerp": {
+    "prefix": "color_lerp",
+    "body": [
+      "color_lerp(${1:a}, ${2:b}, ${3:t})"
+    ],
+    "description": "color color_lerp(color a, color b, float t) — Linearly interpolates each RGBA channel between colors `a` and `b`."
+  },
+  "math_clamp": {
+    "prefix": "math_clamp",
+    "body": [
+      "math_clamp(${1:val}, ${2:min}, ${3:max})"
+    ],
+    "description": "float math_clamp(float val, float min, float max) — Restricts a numeric value so it never falls below `min` or exceeds `max`."
+  },
+  "math_lerp": {
+    "prefix": "math_lerp",
+    "body": [
+      "math_lerp(${1:a}, ${2:b}, ${3:t})"
+    ],
+    "description": "float math_lerp(float a, float b, float t) — Interpolates between two scalar values."
+  },
+  "math_sin": {
+    "prefix": "math_sin",
+    "body": [
+      "math_sin(${1:rad})"
+    ],
+    "description": "float math_sin(float rad) — Computes the trigonometric sine of an angle in radians."
+  },
+  "math_cos": {
+    "prefix": "math_cos",
+    "body": [
+      "math_cos(${1:rad})"
+    ],
+    "description": "float math_cos(float rad) — Computes the trigonometric cosine of an angle in radians."
+  },
+  "math_atan2": {
+    "prefix": "math_atan2",
+    "body": [
+      "math_atan2(${1:y}, ${2:x})"
+    ],
+    "description": "float math_atan2(float y, float x) — Computes the two-argument arctangent of `y / x`, preserving quadrant information."
+  },
+  "math_abs": {
+    "prefix": "math_abs",
+    "body": [
+      "math_abs(${1:val})"
+    ],
+    "description": "float math_abs(float val) — Returns `|val|`."
+  },
+  "math_sqrt": {
+    "prefix": "math_sqrt",
+    "body": [
+      "math_sqrt(${1:val})"
+    ],
+    "description": "float math_sqrt(float val) — Safely computes the square root of a number."
+  },
+  "math_min": {
+    "prefix": "math_min",
+    "body": [
+      "math_min(${1:a}, ${2:b})"
+    ],
+    "description": "float math_min(float a, float b) — Returns the minimum of two numbers."
+  },
+  "math_max": {
+    "prefix": "math_max",
+    "body": [
+      "math_max(${1:a}, ${2:b})"
+    ],
+    "description": "float math_max(float a, float b) — Returns the maximum of two numbers."
+  },
+  "math_random_range": {
+    "prefix": "math_random_range",
+    "body": [
+      "math_random_range(${1:min}, ${2:max})"
+    ],
+    "description": "float math_random_range(float min, float max) — Generates a deterministic pseudo-random number using the built-in Xoshiro128** generator (`rprand.h`). Use `math_random_seed` for reproducible sequences."
+  },
+  "math_random_seed": {
+    "prefix": "math_random_seed",
+    "body": [
+      "math_random_seed(${1:seed})"
+    ],
+    "description": "void math_random_seed(int seed) — Resets the deterministic PRNG state so subsequent `math_random_range` calls produce an identical sequence (ideal for procedural worlds and replays)."
+  },
+  "math_perlin": {
+    "prefix": "math_perlin",
+    "body": [
+      "math_perlin(${1:x}, ${2:y}, ${3:z})"
+    ],
+    "description": "float math_perlin(float x, float y, float z) — Evaluates 3D Perlin gradient noise (`stb_perlin.h`). Ideal for procedural terrain heightmaps, clouds, and camera shake."
+  },
+  "time_delta": {
+    "prefix": "time_delta",
+    "body": [
+      "time_delta()"
+    ],
+    "description": "float time_delta() — Returns the current frame delta time multiplied by the active `time_scale`. Always multiply movement speeds by `time_delta()` for frame-rate independence."
+  },
+  "time_elapsed": {
+    "prefix": "time_elapsed",
+    "body": [
+      "time_elapsed()"
+    ],
+    "description": "float time_elapsed() — Returns the accumulated simulation clock."
+  },
+  "time_scale": {
+    "prefix": "time_scale",
+    "body": [
+      "time_scale(${1:scale})"
+    ],
+    "description": "void time_scale(float scale) — Scales `time_delta()`, `time_elapsed()`, and coroutine `wait()` timers globally."
+  },
+  "entity_spawn": {
+    "prefix": "entity_spawn",
+    "body": [
+      "entity_spawn(${1:prefab_id}, ${2:pos}, ${3:rot})"
+    ],
+    "description": "entity entity_spawn(str prefab_id, vec3 pos, quat rot) — Allocates an entity slot from the pre-allocated static engine pool (zero `malloc`) and returns its generational handle."
+  },
+  "entity_destroy": {
+    "prefix": "entity_destroy",
+    "body": [
+      "entity_destroy(${1:target}, ${2:delay})"
+    ],
+    "description": "void entity_destroy(entity target, float delay) — Schedules safe destruction of an entity. Increments the slot's generation counter so stale handles immediately fail `entity_is_valid()`."
+  },
+  "entity_find": {
+    "prefix": "entity_find",
+    "body": [
+      "entity_find(${1:name})"
+    ],
+    "description": "entity entity_find(str name) — Searches the active entity pool by name. Cache the returned handle once instead of calling every frame inside tight loops."
+  },
+  "entity_is_valid": {
+    "prefix": "entity_is_valid",
+    "body": [
+      "entity_is_valid(${1:target})"
+    ],
+    "description": "bool entity_is_valid(entity target) — Validates both the slot index and generation counter of an entity handle. Safely detects destroyed entities without dangling pointers."
+  },
+  "entity_set_active": {
+    "prefix": "entity_set_active",
+    "body": [
+      "entity_set_active(${1:target}, ${2:state})"
+    ],
+    "description": "void entity_set_active(entity target, bool state) — Activates or deactivates an entity in the scene without destroying it."
+  },
+  "entity_set_color": {
+    "prefix": "entity_set_color",
+    "body": [
+      "entity_set_color(${1:target}, ${2:col})"
+    ],
+    "description": "void entity_set_color(entity target, color col) — Sets the RGBA tint color used when rendering the entity."
+  },
+  "entity_get_tag": {
+    "prefix": "entity_get_tag",
+    "body": [
+      "entity_get_tag(${1:target})"
+    ],
+    "description": "str entity_get_tag(entity target) — Retrieves the tag assigned to an entity."
+  },
+  "entity_has_tag": {
+    "prefix": "entity_has_tag",
+    "body": [
+      "entity_has_tag(${1:target}, ${2:tag})"
+    ],
+    "description": "bool entity_has_tag(entity target, str tag) — Checks whether an entity belongs to a given tag group."
+  },
+  "transform_get_pos": {
+    "prefix": "transform_get_pos",
+    "body": [
+      "transform_get_pos(${1:target})"
+    ],
+    "description": "vec3 transform_get_pos(entity target) — Reads the current global 3D position of an entity."
+  },
+  "transform_set_pos": {
+    "prefix": "transform_set_pos",
+    "body": [
+      "transform_set_pos(${1:target}, ${2:pos})"
+    ],
+    "description": "void transform_set_pos(entity target, vec3 pos) — Sets an entity's position directly."
+  },
+  "transform_get_rot": {
+    "prefix": "transform_get_rot",
+    "body": [
+      "transform_get_rot(${1:target})"
+    ],
+    "description": "quat transform_get_rot(entity target) — Reads an entity's rotation as a quaternion."
+  },
+  "transform_set_rot": {
+    "prefix": "transform_set_rot",
+    "body": [
+      "transform_set_rot(${1:target}, ${2:rot})"
+    ],
+    "description": "void transform_set_rot(entity target, quat rot) — Sets an entity's orientation quaternion."
+  },
+  "transform_get_scale": {
+    "prefix": "transform_get_scale",
+    "body": [
+      "transform_get_scale(${1:target})"
+    ],
+    "description": "vec3 transform_get_scale(entity target) — Reads the entity's local scale vector."
+  },
+  "transform_set_scale": {
+    "prefix": "transform_set_scale",
+    "body": [
+      "transform_set_scale(${1:target}, ${2:scale})"
+    ],
+    "description": "void transform_set_scale(entity target, vec3 scale) — Sets the local 3D scale of an entity."
+  },
+  "transform_translate": {
+    "prefix": "transform_translate",
+    "body": [
+      "transform_translate(${1:target}, ${2:delta})"
+    ],
+    "description": "void transform_translate(entity target, vec3 delta) — Moves an entity incrementally by adding `delta` to its position."
+  },
+  "transform_rotate": {
+    "prefix": "transform_rotate",
+    "body": [
+      "transform_rotate(${1:target}, ${2:euler_angles})"
+    ],
+    "description": "void transform_rotate(entity target, vec3 euler_angles) — Applies an incremental Euler rotation in degrees to an entity."
+  },
+  "transform_look_at": {
+    "prefix": "transform_look_at",
+    "body": [
+      "transform_look_at(${1:target}, ${2:world_target})"
+    ],
+    "description": "void transform_look_at(entity target, vec3 world_target) — Orients `target`'s local forward axis (`+Z`) to face `world_target` with `+Y` up."
+  },
+  "transform_get_forward": {
+    "prefix": "transform_get_forward",
+    "body": [
+      "transform_get_forward(${1:target})"
+    ],
+    "description": "vec3 transform_get_forward(entity target) — Computes the world-space direction the entity is currently facing."
+  },
+  "transform_get_right": {
+    "prefix": "transform_get_right",
+    "body": [
+      "transform_get_right(${1:target})"
+    ],
+    "description": "vec3 transform_get_right(entity target) — Computes the world-space right vector of an entity. Useful for strafing movement."
+  },
+  "transform_set_parent": {
+    "prefix": "transform_set_parent",
+    "body": [
+      "transform_set_parent(${1:child}, ${2:parent})"
+    ],
+    "description": "void transform_set_parent(entity child, entity parent) — Attaches `child` to `parent` in the spatial transform hierarchy so `child` inherits `parent`'s world position."
+  },
+  "physics_add_force": {
+    "prefix": "physics_add_force",
+    "body": [
+      "physics_add_force(${1:target}, ${2:force}, ${3:mode})"
+    ],
+    "description": "void physics_add_force(entity target, vec3 force, int mode) — Applies a force or impulse to an entity via the active `SiPhysicsBackend`."
+  },
+  "physics_set_velocity": {
+    "prefix": "physics_set_velocity",
+    "body": [
+      "physics_set_velocity(${1:target}, ${2:vel})"
+    ],
+    "description": "void physics_set_velocity(entity target, vec3 vel) — Directly sets an entity's linear velocity vector."
+  },
+  "physics_get_velocity": {
+    "prefix": "physics_get_velocity",
+    "body": [
+      "physics_get_velocity(${1:target})"
+    ],
+    "description": "vec3 physics_get_velocity(entity target) — Reads an entity's current physics velocity."
+  },
+  "physics_raycast": {
+    "prefix": "physics_raycast",
+    "body": [
+      "physics_raycast(${1:origin}, ${2:dir}, ${3:max_dist})"
+    ],
+    "description": "bool physics_raycast(vec3 origin, vec3 dir, float max_dist) — Casts an invisible ray from `origin` along `dir` up to `max_dist` units."
+  },
+  "physics_raycast_entity": {
+    "prefix": "physics_raycast_entity",
+    "body": [
+      "physics_raycast_entity(${1:origin}, ${2:dir}, ${3:max_dist})"
+    ],
+    "description": "entity physics_raycast_entity(vec3 origin, vec3 dir, float max_dist) — Performs a raycast and returns the first intersected entity."
+  },
+  "physics_raycast_point": {
+    "prefix": "physics_raycast_point",
+    "body": [
+      "physics_raycast_point(${1:origin}, ${2:dir}, ${3:max_dist})"
+    ],
+    "description": "vec3 physics_raycast_point(vec3 origin, vec3 dir, float max_dist) — Casts a ray and returns the exact 3D point of collision."
+  },
+  "physics_overlap_sphere": {
+    "prefix": "physics_overlap_sphere",
+    "body": [
+      "physics_overlap_sphere(${1:center}, ${2:radius})"
+    ],
+    "description": "int physics_overlap_sphere(vec3 center, float radius) — Queries how many entities lie within `radius` units of `center`. Ideal for explosion radius or proximity alerts."
+  },
+  "input_key_down": {
+    "prefix": "input_key_down",
+    "body": [
+      "input_key_down(${1:key_code})"
+    ],
+    "description": "bool input_key_down(int key_code) — Checks continuous key state using ASCII/Win32 virtual key codes (`87` = `'W'`, `32` = `SPACE`)."
+  },
+  "input_key_pressed": {
+    "prefix": "input_key_pressed",
+    "body": [
+      "input_key_pressed(${1:key_code})"
+    ],
+    "description": "bool input_key_pressed(int key_code) — Edge-triggered key press detection. Ideal for jumping, firing, or toggling menus."
+  },
+  "input_key_released": {
+    "prefix": "input_key_released",
+    "body": [
+      "input_key_released(${1:key_code})"
+    ],
+    "description": "bool input_key_released(int key_code) — Edge-triggered key release detection. Ideal for releasing charged attacks."
+  },
+  "input_get_axis": {
+    "prefix": "input_get_axis",
+    "body": [
+      "input_get_axis(${1:axis_name})"
+    ],
+    "description": "float input_get_axis(str axis_name) — Returns directional input along a named virtual axis."
+  },
+  "input_mouse_pos": {
+    "prefix": "input_mouse_pos",
+    "body": [
+      "input_mouse_pos()"
+    ],
+    "description": "vec2 input_mouse_pos() — Returns the current mouse position inside the window."
+  },
+  "input_mouse_button": {
+    "prefix": "input_mouse_button",
+    "body": [
+      "input_mouse_button(${1:button})"
+    ],
+    "description": "bool input_mouse_button(int button) — Checks whether a mouse button is currently held down."
+  },
+  "camera_set_pos": {
+    "prefix": "camera_set_pos",
+    "body": [
+      "camera_set_pos(${1:pos})"
+    ],
+    "description": "void camera_set_pos(vec3 pos) — Positions the active 3D camera in world space."
+  },
+  "camera_set_target": {
+    "prefix": "camera_set_target",
+    "body": [
+      "camera_set_target(${1:target})"
+    ],
+    "description": "void camera_set_target(vec3 target) — Sets the 3D world point the active camera looks at."
+  },
+  "camera_set_fov": {
+    "prefix": "camera_set_fov",
+    "body": [
+      "camera_set_fov(${1:fov})"
+    ],
+    "description": "void camera_set_fov(float fov) — Adjusts the active camera's vertical field of view in degrees."
+  },
+  "camera_screen_to_world_ray": {
+    "prefix": "camera_screen_to_world_ray",
+    "body": [
+      "camera_screen_to_world_ray(${1:screen_pos})"
+    ],
+    "description": "vec3 camera_screen_to_world_ray(vec2 screen_pos) — Unprojects a 2D screen coordinate (such as `input_mouse_pos()`) into a 3D picking ray."
+  },
+  "camera_world_to_screen": {
+    "prefix": "camera_world_to_screen",
+    "body": [
+      "camera_world_to_screen(${1:world_pos})"
+    ],
+    "description": "vec2 camera_world_to_screen(vec3 world_pos) — Projects a 3D world point to 2D screen space for HUD markers and health bars."
+  },
+  "audio_play_2d": {
+    "prefix": "audio_play_2d",
+    "body": [
+      "audio_play_2d(${1:sound_id}, ${2:volume}, ${3:pitch})"
+    ],
+    "description": "void audio_play_2d(str sound_id, float volume, float pitch) — Plays a non-spatialized 2D sound effect via `miniaudio.h` (cached in a static 32-slot pool; falls back to console logging in headless mode)."
+  },
+  "audio_play_3d": {
+    "prefix": "audio_play_3d",
+    "body": [
+      "audio_play_3d(${1:sound_id}, ${2:pos}, ${3:volume})"
+    ],
+    "description": "void audio_play_3d(str sound_id, vec3 pos, float volume) — Plays a 3D spatialized sound effect attenuated by distance from the camera and stereo-panned automatically."
+  },
+  "audio_play_music": {
+    "prefix": "audio_play_music",
+    "body": [
+      "audio_play_music(${1:track_id}, ${2:volume}, ${3:loop})"
+    ],
+    "description": "void audio_play_music(str track_id, float volume, bool loop) — Streams a background music track from disk asynchronously via `miniaudio.h`, replacing any currently playing track."
+  },
+  "audio_stop_music": {
+    "prefix": "audio_stop_music",
+    "body": [
+      "audio_stop_music()"
+    ],
+    "description": "void audio_stop_music() — Stops the currently playing background music stream."
+  },
+  "scene_load": {
+    "prefix": "scene_load",
+    "body": [
+      "scene_load(${1:scene_name})"
+    ],
+    "description": "void scene_load(str scene_name) — Transitions the engine to a new named scene/level."
+  },
+  "scene_get_current": {
+    "prefix": "scene_get_current",
+    "body": [
+      "scene_get_current()"
+    ],
+    "description": "str scene_get_current() — Queries the active scene name."
+  },
+  "debug_log": {
+    "prefix": "debug_log",
+    "body": [
+      "debug_log(${1:msg})"
+    ],
+    "description": "void debug_log(str msg) — Outputs a formatted `[LOG]` diagnostic message to the developer console."
+  },
+  "debug_warn": {
+    "prefix": "debug_warn",
+    "body": [
+      "debug_warn(${1:msg})"
+    ],
+    "description": "void debug_warn(str msg) — Outputs a formatted `[WARN]` diagnostic warning."
+  },
+  "debug_error": {
+    "prefix": "debug_error",
+    "body": [
+      "debug_error(${1:msg})"
+    ],
+    "description": "void debug_error(str msg) — Outputs a formatted `[ERROR]` diagnostic message to `stderr`."
+  },
+  "debug_draw_line": {
+    "prefix": "debug_draw_line",
+    "body": [
+      "debug_draw_line(${1:start}, ${2:end}, ${3:col}, ${4:duration})"
+    ],
+    "description": "void debug_draw_line(vec3 start, vec3 end, color col, float duration) — Queues a 3D debug line in the static debug line pool (zero `malloc`) to visualize raycasts, AI sightlines, or trajectories."
+  },
+  "script_run": {
+    "prefix": "script_run",
+    "body": [
+      "script_run(${1:script_path})"
+    ],
+    "description": "int script_run(str script_path) — Compiles (or reuses from the bytecode cache) and launches another `.si` script concurrently in `SiScheduler`."
+  },
+  "script_stop": {
+    "prefix": "script_stop",
+    "body": [
+      "script_stop(${1:script_name})"
+    ],
+    "description": "void script_stop(str script_name) — Stops all running concurrent script instances matching `script_name`."
+  },
+  "script_count": {
+    "prefix": "script_count",
+    "body": [
+      "script_count()"
+    ],
+    "description": "int script_count() — Returns how many cooperative scripts are running simultaneously."
+  },
+  "event_on": {
+    "prefix": "event_on",
+    "body": [
+      "event_on(${1:event_name}, ${2:callback_fn_name})"
+    ],
+    "description": "bool event_on(str event_name, str callback_fn_name) — Subscribes a script function `fn` to a named global event in `SiEventBus`."
+  },
+  "event_off": {
+    "prefix": "event_off",
+    "body": [
+      "event_off(${1:event_name})"
+    ],
+    "description": "void event_off(str event_name) — Unsubscribes the current script from `event_name`."
+  },
+  "event_emit": {
+    "prefix": "event_emit",
+    "body": [
+      "event_emit(${1:event_name}, ${2:optional_payload})"
+    ],
+    "description": "void event_emit(str event_name, any ...optional_payload) — Broadcasts a named event (with an optional payload argument) to all subscribed scripts in `SiEventBus`."
+  },
+  "window_set_size": {
+    "prefix": "window_set_size",
+    "body": [
+      "window_set_size(${1:width}, ${2:height})"
+    ],
+    "description": "void window_set_size(int width, int height) — Resizes the native OpenGL application window and updates the viewport dimensions."
+  },
+  "window_set_title": {
+    "prefix": "window_set_title",
+    "body": [
+      "window_set_title(${1:title})"
+    ],
+    "description": "void window_set_title(str title) — Updates the title bar text of the active engine window."
+  },
+  "input_mouse_wheel": {
+    "prefix": "input_mouse_wheel",
+    "body": [
+      "input_mouse_wheel()"
+    ],
+    "description": "float input_mouse_wheel() — Reads mouse scroll wheel movement (positive = scroll up, negative = scroll down)."
+  },
+  "input_gamepad_available": {
+    "prefix": "input_gamepad_available",
+    "body": [
+      "input_gamepad_available(${1:pad})"
+    ],
+    "description": "bool input_gamepad_available(int pad) — Checks whether a gamepad is plugged in and active."
+  },
+  "input_gamepad_button_pressed": {
+    "prefix": "input_gamepad_button_pressed",
+    "body": [
+      "input_gamepad_button_pressed(${1:pad}, ${2:btn})"
+    ],
+    "description": "bool input_gamepad_button_pressed(int pad, int btn) — Detects edge-triggered XInput gamepad button presses."
+  },
+  "input_gamepad_axis": {
+    "prefix": "input_gamepad_axis",
+    "body": [
+      "input_gamepad_axis(${1:pad}, ${2:axis})"
+    ],
+    "description": "float input_gamepad_axis(int pad, int axis) — Reads analog stick or trigger values from an XInput controller."
+  },
+  "image_load": {
+    "prefix": "image_load",
+    "body": [
+      "image_load(${1:path})"
+    ],
+    "description": "int image_load(str path) — Decodes a PNG, JPG, BMP, or TGA image from disk into CPU memory via `stb_image.h` (stored in a static 64-slot pool)."
+  },
+  "image_unload": {
+    "prefix": "image_unload",
+    "body": [
+      "image_unload(${1:handle})"
+    ],
+    "description": "void image_unload(int handle) — Frees CPU pixel memory for a loaded image handle and increments its generation counter."
+  },
+  "texture_load": {
+    "prefix": "texture_load",
+    "body": [
+      "texture_load(${1:path})"
+    ],
+    "description": "int texture_load(str path) — Loads an image from disk and uploads it directly to GPU texture memory (static 128-slot pool)."
+  },
+  "texture_from_image": {
+    "prefix": "texture_from_image",
+    "body": [
+      "texture_from_image(${1:img_handle})"
+    ],
+    "description": "int texture_from_image(int img_handle) — Uploads an already-loaded `image_load` pixel buffer to an OpenGL texture."
+  },
+  "texture_unload": {
+    "prefix": "texture_unload",
+    "body": [
+      "texture_unload(${1:handle})"
+    ],
+    "description": "void texture_unload(int handle) — Deletes the OpenGL texture from GPU memory and releases its pool slot."
+  },
+  "draw_texture": {
+    "prefix": "draw_texture",
+    "body": [
+      "draw_texture(${1:tex}, ${2:x}, ${3:y}, ${4:tint})"
+    ],
+    "description": "void draw_texture(int tex, float x, float y, color tint) — Draws a 2D textured quad at screen coordinates `(x, y)` tinted by `tint` (use `color(1.0, 1.0, 1.0, 1.0)` for untinted)."
+  },
+  "draw_texture_ex": {
+    "prefix": "draw_texture_ex",
+    "body": [
+      "draw_texture_ex(${1:tex}, ${2:pos}, ${3:rotation}, ${4:scale}, ${5:tint})"
+    ],
+    "description": "void draw_texture_ex(int tex, vec2 pos, float rotation, float scale, color tint) — Draws a 2D texture with custom rotation and scale."
+  },
+  "draw_rect": {
+    "prefix": "draw_rect",
+    "body": [
+      "draw_rect(${1:x}, ${2:y}, ${3:w}, ${4:h}, ${5:col})"
+    ],
+    "description": "void draw_rect(float x, float y, float w, float h, color col) — Draws a filled 2D orthographic rectangle in screen space. Ideal for health bars, panels, and 2D games."
+  },
+  "draw_circle": {
+    "prefix": "draw_circle",
+    "body": [
+      "draw_circle(${1:x}, ${2:y}, ${3:radius}, ${4:col})"
+    ],
+    "description": "void draw_circle(float x, float y, float radius, color col) — Draws a filled 2D circle centered at `(x, y)` with radius `radius` in pixels."
+  },
+  "model_load": {
+    "prefix": "model_load",
+    "body": [
+      "model_load(${1:path})"
+    ],
+    "description": "int model_load(str path) — Loads a `.glb` or `.gltf` 3D mesh via `cgltf.h` and uploads its vertices, normals, and triangle indices directly to GPU **VBO/EBO** buffers (static 64-slot pool)."
+  },
+  "model_unload": {
+    "prefix": "model_unload",
+    "body": [
+      "model_unload(${1:handle})"
+    ],
+    "description": "void model_unload(int handle) — Deletes the model's GPU VBO/EBO buffers, frees mesh memory, and invalidates the handle."
+  },
+  "model_draw": {
+    "prefix": "model_draw",
+    "body": [
+      "model_draw(${1:mdl}, ${2:pos}, ${3:scale}, ${4:tint})"
+    ],
+    "description": "void model_draw(int mdl, vec3 pos, float scale, color tint) — Draws a loaded 3D model directly from GPU VRAM at `pos` with uniform `scale` and `tint`."
+  },
+  "model_draw_ex": {
+    "prefix": "model_draw_ex",
+    "body": [
+      "model_draw_ex(${1:mdl}, ${2:pos}, ${3:rot_axis}, ${4:rot_angle}, ${5:scale}, ${6:tint})"
+    ],
+    "description": "void model_draw_ex(int mdl, vec3 pos, vec3 rot_axis, float rot_angle, vec3 scale, color tint) — Draws a 3D model with full position, axis-angle rotation, non-uniform scale, and tint control."
+  },
+  "anim_load": {
+    "prefix": "anim_load",
+    "body": [
+      "anim_load(${1:path})"
+    ],
+    "description": "int anim_load(str path) — Loads keyframe animation tracks from a `.glb`/`.gltf` file via `cgltf.h` (static 32-slot pool)."
+  },
+  "anim_unload": {
+    "prefix": "anim_unload",
+    "body": [
+      "anim_unload(${1:handle})"
+    ],
+    "description": "void anim_unload(int handle) — Frees all loaded animation clips for `handle` and invalidates the handle."
+  },
+  "anim_update": {
+    "prefix": "anim_update",
+    "body": [
+      "anim_update(${1:mdl}, ${2:anim_set}, ${3:anim_idx}, ${4:frame})"
+    ],
+    "description": "void anim_update(int mdl, int anim_set, int anim_idx, int frame) — Samples keyframe `frame` of clip `anim_idx` from `anim_set` and applies the pose to `mdl`."
+  },
+  "anim_is_valid": {
+    "prefix": "anim_is_valid",
+    "body": [
+      "anim_is_valid(${1:mdl}, ${2:anim_set}, ${3:anim_idx})"
+    ],
+    "description": "bool anim_is_valid(int mdl, int anim_set, int anim_idx) — Checks compatibility and validity before calling `anim_update`."
+  },
+  "shader_load": {
+    "prefix": "shader_load",
+    "body": [
+      "shader_load(${1:vert_path}, ${2:frag_path})"
+    ],
+    "description": "int shader_load(str vert_path, str frag_path) — Compiles and links a native OpenGL GLSL shader program using the built-in extension loader (static 32-slot pool)."
+  },
+  "shader_unload": {
+    "prefix": "shader_unload",
+    "body": [
+      "shader_unload(${1:handle})"
+    ],
+    "description": "void shader_unload(int handle) — Deletes the GLSL shader program from the GPU and releases its pool slot."
+  },
+  "shader_begin": {
+    "prefix": "shader_begin",
+    "body": [
+      "shader_begin(${1:handle})"
+    ],
+    "description": "void shader_begin(int handle) — Binds the GLSL shader program (`glUseProgram`) for all subsequent draw calls until `shader_end()` is called."
+  },
+  "shader_end": {
+    "prefix": "shader_end",
+    "body": [
+      "shader_end()"
+    ],
+    "description": "void shader_end() — Unbinds the active GLSL shader program and restores the default rendering pipeline."
+  },
+  "shader_set_float": {
+    "prefix": "shader_set_float",
+    "body": [
+      "shader_set_float(${1:handle}, ${2:uniform_name}, ${3:value})"
+    ],
+    "description": "void shader_set_float(int handle, str uniform_name, float value) — Uploads a `float` uniform value to the specified GLSL shader program."
+  },
+  "shader_set_vec3": {
+    "prefix": "shader_set_vec3",
+    "body": [
+      "shader_set_vec3(${1:handle}, ${2:uniform_name}, ${3:value})"
+    ],
+    "description": "void shader_set_vec3(int handle, str uniform_name, vec3 value) — Uploads a `vec3` uniform value (such as light direction or tint color) to the specified GLSL shader program."
+  },
+  "entity_find_with_tag": {
+    "prefix": "entity_find_with_tag",
+    "body": [
+      "entity_find_with_tag(${1:tag})"
+    ],
+    "description": "entity entity_find_with_tag(str tag) — Finds the first active entity in the scene with the given tag."
+  },
+  "entity_count_with_tag": {
+    "prefix": "entity_count_with_tag",
+    "body": [
+      "entity_count_with_tag(${1:tag})"
+    ],
+    "description": "int entity_count_with_tag(str tag) — Counts how many active entities currently share a given tag."
+  },
+  "entity_add_component": {
+    "prefix": "entity_add_component",
+    "body": [
+      "entity_add_component(${1:target}, ${2:comp_name})"
+    ],
+    "description": "int entity_add_component(entity target, str comp_name) — Attaches a named component to an entity in its pre-allocated static component table (zero `malloc`). Idempotent if already attached."
+  },
+  "entity_get_component": {
+    "prefix": "entity_get_component",
+    "body": [
+      "entity_get_component(${1:target}, ${2:comp_name})"
+    ],
+    "description": "int entity_get_component(entity target, str comp_name) — Checks whether a named component is attached to `target`."
+  },
+  "window_clear": {
+    "prefix": "window_clear",
+    "body": [
+      "window_clear(${1:col})"
+    ],
+    "description": "void window_clear(color col) — Sets the background clear color (`glClearColor`) used at the start of every frame."
+  },
+  "window_get_width": {
+    "prefix": "window_get_width",
+    "body": [
+      "window_get_width()"
+    ],
+    "description": "int window_get_width() — Queries the active viewport width in pixels."
+  },
+  "window_get_height": {
+    "prefix": "window_get_height",
+    "body": [
+      "window_get_height()"
+    ],
+    "description": "int window_get_height() — Queries the active viewport height in pixels."
+  },
+  "window_get_full": {
+    "prefix": "window_get_full",
+    "body": [
+      "window_get_full()"
+    ],
+    "description": "void window_get_full() — Switches the window into true borderless fullscreen covering the entire monitor (including over the taskbar, removing the title bar and minimize/maximize/close buttons). When `window_get_full()` is active, pressing **`ESC`** minimizes the window (ESC has no default window action outside fullscreen), and **`Shift + F4`** closes the window. `window_get_width()` and `window_get_height()` remain available and return the full monitor dimensions."
+  },
+  "scene_set_mode_2d": {
+    "prefix": "scene_set_mode_2d",
+    "body": [
+      "scene_set_mode_2d(${1:enabled})"
+    ],
+    "description": "void scene_set_mode_2d(bool enabled) — Enables or disables pure 2D mode. When `true`, skips rendering the 3D scene pass and grid so only queued 2D sprites, shapes, and text are drawn."
+  },
+  "camera2d_set": {
+    "prefix": "camera2d_set",
+    "body": [
+      "camera2d_set(${1:pos}, ${2:zoom})"
+    ],
+    "description": "void camera2d_set(vec2 pos, float zoom) — Configures the 2D orthographic camera transform applied to all queued 2D draw calls (`draw_rect`, `draw_circle`, `draw_line_2d`, `draw_texture*`)."
+  },
+  "texture_set_filter": {
+    "prefix": "texture_set_filter",
+    "body": [
+      "texture_set_filter(${1:tex}, ${2:pixel_art})"
+    ],
+    "description": "void texture_set_filter(int tex, bool pixel_art) — Changes the OpenGL magnification and minification filter mode of a loaded texture."
+  },
+  "texture_get_size": {
+    "prefix": "texture_get_size",
+    "body": [
+      "texture_get_size(${1:tex})"
+    ],
+    "description": "vec2 texture_get_size(int tex) — Returns the pixel dimensions of a loaded GPU texture. Useful for computing sprite sheet frame sizes dynamically."
+  },
+  "draw_texture_rec": {
+    "prefix": "draw_texture_rec",
+    "body": [
+      "draw_texture_rec(${1:tex}, ${2:src_pos}, ${3:src_size}, ${4:dst_pos}, ${5:tint})"
+    ],
+    "description": "void draw_texture_rec(int tex, vec2 src_pos, vec2 src_size, vec2 dst_pos, color tint) — Enqueues a sub-rectangle of a sprite sheet at 1:1 pixel scale in the static 2D render queue (zero `malloc`)."
+  },
+  "draw_texture_pro": {
+    "prefix": "draw_texture_pro",
+    "body": [
+      "draw_texture_pro(${1:tex}, ${2:src_pos}, ${3:src_size}, ${4:dst_pos}, ${5:dst_size}, ${6:tint})"
+    ],
+    "description": "void draw_texture_pro(int tex, vec2 src_pos, vec2 src_size, vec2 dst_pos, vec2 dst_size, color tint) — Enqueues a sub-rectangle of a texture with arbitrary scaling and horizontal/vertical flipping. Ideal for animated 2D characters and parallax backgrounds."
+  },
+  "draw_line_2d": {
+    "prefix": "draw_line_2d",
+    "body": [
+      "draw_line_2d(${1:a}, ${2:b}, ${3:thickness}, ${4:col})"
+    ],
+    "description": "void draw_line_2d(vec2 a, vec2 b, float thickness, color col) — Enqueues a 2D line segment from `a` to `b` with line width `thickness` in pixels."
+  },
+  "draw_text": {
+    "prefix": "draw_text",
+    "body": [
+      "draw_text(${1:text}, ${2:x}, ${3:y}, ${4:size}, ${5:col})"
+    ],
+    "description": "void draw_text(str text, float x, float y, int size, color col) — Enqueues screen-space HUD text at pixel coordinates `(x, y)` (always fixed to the screen regardless of `camera2d_set`)."
+  },
+  "collide_rect_2d": {
+    "prefix": "collide_rect_2d",
+    "body": [
+      "collide_rect_2d(${1:pos_a}, ${2:size_a}, ${3:pos_b}, ${4:size_b})"
+    ],
+    "description": "bool collide_rect_2d(vec2 pos_a, vec2 size_a, vec2 pos_b, vec2 size_b) — Ultra-fast `O(1)` 2D AABB vs AABB intersection test (zero `malloc`)."
+  },
+  "collide_point_rect_2d": {
+    "prefix": "collide_point_rect_2d",
+    "body": [
+      "collide_point_rect_2d(${1:pt}, ${2:rect_pos}, ${3:rect_size})"
+    ],
+    "description": "bool collide_point_rect_2d(vec2 pt, vec2 rect_pos, vec2 rect_size) — `O(1)` point-in-rectangle test. Ideal for clickable UI buttons with `input_mouse_pos()`."
+  },
+  "collide_circle_2d": {
+    "prefix": "collide_circle_2d",
+    "body": [
+      "collide_circle_2d(${1:center_a}, ${2:r_a}, ${3:center_b}, ${4:r_b})"
+    ],
+    "description": "bool collide_circle_2d(vec2 center_a, float r_a, vec2 center_b, float r_b) — `O(1)` squared-distance circle-vs-circle overlap test (no `sqrt`, zero `malloc`)."
+  },
+  "light_set_dir": {
+    "prefix": "light_set_dir",
+    "body": [
+      "light_set_dir(${1:dir}, ${2:col}, ${3:intensity})"
+    ],
+    "description": "void light_set_dir(vec3 dir, color col, float intensity) — Sets the 3D scene's directional light vector, color, and intensity multiplier."
+  },
+  "light_set_ambient": {
+    "prefix": "light_set_ambient",
+    "body": [
+      "light_set_ambient(${1:col})"
+    ],
+    "description": "void light_set_ambient(color col) — Sets the global 3D ambient light color applied to all lit meshes and entities."
+  },
+  "physics_check_sphere": {
+    "prefix": "physics_check_sphere",
+    "body": [
+      "physics_check_sphere(${1:center}, ${2:radius})"
+    ],
+    "description": "bool physics_check_sphere(vec3 center, float radius) — Fast boolean sphere overlap query (equivalent to `physics_overlap_sphere(center, radius) > 0`)."
+  },
+  "physics_move_and_slide": {
+    "prefix": "physics_move_and_slide",
+    "body": [
+      "physics_move_and_slide(${1:target}, ${2:velocity})"
+    ],
+    "description": "bool physics_move_and_slide(entity target, vec3 velocity) — Moves `target` by `velocity * time_delta()` and resolves spherical overlaps smoothly against other active entities (zero `malloc`). Inspired by Godot's `CharacterBody3D.MoveAndSlide()`."
+  },
+  "audio_pause_music": {
+    "prefix": "audio_pause_music",
+    "body": [
+      "audio_pause_music()"
+    ],
+    "description": "void audio_pause_music() — Pauses the currently playing background music stream without resetting its playback position."
+  },
+  "audio_resume_music": {
+    "prefix": "audio_resume_music",
+    "body": [
+      "audio_resume_music()"
+    ],
+    "description": "void audio_resume_music() — Resumes a paused background music stream from where it left off."
+  },
+  "audio_set_music_volume": {
+    "prefix": "audio_set_music_volume",
+    "body": [
+      "audio_set_music_volume(${1:volume})"
+    ],
+    "description": "void audio_set_music_volume(float volume) — Dynamically adjusts the volume of the active music stream."
+  },
+  "audio_is_music_playing": {
+    "prefix": "audio_is_music_playing",
+    "body": [
+      "audio_is_music_playing()"
+    ],
+    "description": "bool audio_is_music_playing() — Queries whether music playback is currently active."
+  },
+  "math_move_towards": {
+    "scope": "si",
+    "prefix": "math_move_towards",
+    "body": [
+      "math_move_towards(${1:current}, ${2:target}, ${3:max_delta})"
+    ],
+    "description": "Moves a float toward target by at most max_delta without overshooting (float)."
+  },
+  "math_smooth_damp": {
+    "scope": "si",
+    "prefix": "math_smooth_damp",
+    "body": [
+      "math_smooth_damp(${1:current}, ${2:target}, ${3:smooth_time}, ${4:dt})"
+    ],
+    "description": "Framerate-independent exponential smoothing toward target (float)."
+  },
+  "math_repeat": {
+    "scope": "si",
+    "prefix": "math_repeat",
+    "body": [
+      "math_repeat(${1:t}, ${2:length})"
+    ],
+    "description": "Loops value t so it stays within [0, length] (float)."
+  },
+  "math_ping_pong": {
+    "scope": "si",
+    "prefix": "math_ping_pong",
+    "body": [
+      "math_ping_pong(${1:t}, ${2:length})"
+    ],
+    "description": "Oscillates value t back and forth between 0 and length (float)."
+  },
+  "math_delta_angle": {
+    "scope": "si",
+    "prefix": "math_delta_angle",
+    "body": [
+      "math_delta_angle(${1:current_deg}, ${2:target_deg})"
+    ],
+    "description": "Returns the shortest signed angle difference in degrees between two angles [-180, 180] (float)."
+  },
+  "math_lerp_angle": {
+    "scope": "si",
+    "prefix": "math_lerp_angle",
+    "body": [
+      "math_lerp_angle(${1:a_deg}, ${2:b_deg}, ${3:t})"
+    ],
+    "description": "Interpolates between two angles in degrees along the shortest arc (float)."
+  },
+  "math_inverse_lerp": {
+    "scope": "si",
+    "prefix": "math_inverse_lerp",
+    "body": [
+      "math_inverse_lerp(${1:a}, ${2:b}, ${3:value})"
+    ],
+    "description": "Returns the normalized [0, 1] parameter t that produces value between a and b (float)."
+  },
+  "math_remap": {
+    "scope": "si",
+    "prefix": "math_remap",
+    "body": [
+      "math_remap(${1:val}, ${2:in_min}, ${3:in_max}, ${4:out_min}, ${5:out_max})"
+    ],
+    "description": "Linearly remaps val from [in_min, in_max] to [out_min, out_max] (float)."
+  },
+  "vec2_move_towards": {
+    "scope": "si",
+    "prefix": "vec2_move_towards",
+    "body": [
+      "vec2_move_towards(${1:current}, ${2:target}, ${3:max_dist})"
+    ],
+    "description": "Moves a vec2 toward target by at most max_dist (vec2)."
+  },
+  "vec3_move_towards": {
+    "scope": "si",
+    "prefix": "vec3_move_towards",
+    "body": [
+      "vec3_move_towards(${1:current}, ${2:target}, ${3:max_dist})"
+    ],
+    "description": "Moves a vec3 toward target by at most max_dist using SIMD (vec3)."
+  },
+  "vec3_reflect": {
+    "scope": "si",
+    "prefix": "vec3_reflect",
+    "body": [
+      "vec3_reflect(${1:dir}, ${2:normal})"
+    ],
+    "description": "Reflects a 3D direction vector off a surface defined by normal (vec3)."
+  },
+  "vec3_project_on_plane": {
+    "scope": "si",
+    "prefix": "vec3_project_on_plane",
+    "body": [
+      "vec3_project_on_plane(${1:vec}, ${2:plane_normal})"
+    ],
+    "description": "Projects a 3D vector onto a plane defined by its normal (vec3)."
+  },
+  "cursor_set_visible": {
+    "scope": "si",
+    "prefix": "cursor_set_visible",
+    "body": [
+      "cursor_set_visible(${1:false})"
+    ],
+    "description": "Shows or hides the OS mouse cursor inside the game window."
+  },
+  "cursor_set_locked": {
+    "scope": "si",
+    "prefix": "cursor_set_locked",
+    "body": [
+      "cursor_set_locked(${1:true})"
+    ],
+    "description": "Locks and centers the mouse cursor in the window for FPS/3rd-person mouse look."
+  },
+  "input_mouse_delta": {
+    "scope": "si",
+    "prefix": "input_mouse_delta",
+    "body": [
+      "input_mouse_delta()"
+    ],
+    "description": "Returns the per-frame mouse movement delta in pixels (vec2)."
+  },
+  "app_quit": {
+    "scope": "si",
+    "prefix": "app_quit",
+    "body": [
+      "app_quit()"
+    ],
+    "description": "Requests a clean shutdown of the game window and application loop."
+  },
+  "app_get_fps": {
+    "scope": "si",
+    "prefix": "app_get_fps",
+    "body": [
+      "app_get_fps()"
+    ],
+    "description": "Returns the current measured frames per second (int)."
+  },
+  "app_set_target_fps": {
+    "scope": "si",
+    "prefix": "app_set_target_fps",
+    "body": [
+      "app_set_target_fps(${1:60})"
+    ],
+    "description": "Sets the target frame rate cap for the engine loop (0 = uncapped)."
+  },
+  "prefs_set_int": {
+    "scope": "si",
+    "prefix": "prefs_set_int",
+    "body": [
+      "prefs_set_int(\"${1:key}\", ${2:0})"
+    ],
+    "description": "Stores an integer preference under key (call prefs_save() to persist to disk)."
+  },
+  "prefs_get_int": {
+    "scope": "si",
+    "prefix": "prefs_get_int",
+    "body": [
+      "prefs_get_int(\"${1:key}\", ${2:0})"
+    ],
+    "description": "Returns the stored integer for key, or default_val if not found (int)."
+  },
+  "prefs_set_float": {
+    "scope": "si",
+    "prefix": "prefs_set_float",
+    "body": [
+      "prefs_set_float(\"${1:key}\", ${2:1.0})"
+    ],
+    "description": "Stores a float preference under key (call prefs_save() to persist to disk)."
+  },
+  "prefs_get_float": {
+    "scope": "si",
+    "prefix": "prefs_get_float",
+    "body": [
+      "prefs_get_float(\"${1:key}\", ${2:1.0})"
+    ],
+    "description": "Returns the stored float for key, or default_val if not found (float)."
+  },
+  "prefs_set_str": {
+    "scope": "si",
+    "prefix": "prefs_set_str",
+    "body": [
+      "prefs_set_str(\"${1:key}\", \"${2:value}\")"
+    ],
+    "description": "Stores a string preference under key (call prefs_save() to persist to disk)."
+  },
+  "prefs_get_str": {
+    "scope": "si",
+    "prefix": "prefs_get_str",
+    "body": [
+      "prefs_get_str(\"${1:key}\", \"${2:default}\")"
+    ],
+    "description": "Returns the stored string for key, or default_val if not found (str)."
+  },
+  "prefs_has_key": {
+    "scope": "si",
+    "prefix": "prefs_has_key",
+    "body": [
+      "prefs_has_key(\"${1:key}\")"
+    ],
+    "description": "Returns true if key exists in the preferences store (bool)."
+  },
+  "prefs_delete": {
+    "scope": "si",
+    "prefix": "prefs_delete",
+    "body": [
+      "prefs_delete(\"${1:key}\")"
+    ],
+    "description": "Deletes a single key from the preferences store."
+  },
+  "prefs_delete_all": {
+    "scope": "si",
+    "prefix": "prefs_delete_all",
+    "body": [
+      "prefs_delete_all()"
+    ],
+    "description": "Clears all keys from the preferences store."
+  },
+  "prefs_save": {
+    "scope": "si",
+    "prefix": "prefs_save",
+    "body": [
+      "prefs_save()"
+    ],
+    "description": "Writes all preferences to simple_prefs.cfg on disk and returns true on success (bool)."
+  },
+  "debug_draw_box": {
+    "scope": "si",
+    "prefix": "debug_draw_box",
+    "body": [
+      "debug_draw_box(${1:center}, ${2:size}, ${3:color(0.0, 1.0, 0.0, 1.0)}, ${4:0.1})"
+    ],
+    "description": "Draws a 3D wireframe box (12 edges) in the debug queue for duration seconds."
+  },
+  "debug_draw_sphere": {
+    "scope": "si",
+    "prefix": "debug_draw_sphere",
+    "body": [
+      "debug_draw_sphere(${1:center}, ${2:1.0}, ${3:color(0.2, 0.6, 1.0, 1.0)}, ${4:0.1})"
+    ],
+    "description": "Draws a 3D wireframe sphere (3 orthogonal rings) in the debug queue for duration seconds."
+  },
+  "debug_draw_ray": {
+    "scope": "si",
+    "prefix": "debug_draw_ray",
+    "body": [
+      "debug_draw_ray(${1:origin}, ${2:dir}, ${3:color(1.0, 0.0, 0.0, 1.0)}, ${4:0.1})"
+    ],
+    "description": "Draws a 3D debug ray from origin to origin + dir for duration seconds."
+  },
+  "use state_machine": {
+    "scope": "si",
+    "prefix": "use_state_machine",
+    "body": [
+      "use \"../stdlib/state_machine.si\""
+    ],
+    "description": "Import Simple's pure .si Finite State Machine (abstract class State + StateMachine)."
+  },
+  "use bounds": {
+    "scope": "si",
+    "prefix": "use_bounds",
+    "body": [
+      "use \"../stdlib/bounds.si\""
+    ],
+    "description": "Import Simple's pure .si 2D Rect & 3D Bounds AABB classes."
+  },
+  "State subclass": {
+    "scope": "si",
+    "prefix": "State",
+    "body": [
+      "class ${1:IdleState} : State {",
+      "    fn init() {",
+      "        self.name = \"${2:Idle}\"",
+      "    }",
+      "",
+      "    override fn on_enter() {",
+      "        ${3:# called on enter}",
+      "    }",
+      "",
+      "    override fn on_update(float dt) {",
+      "        ${4:# called each frame}",
+      "    }",
+      "",
+      "    override fn on_exit() {",
+      "        ${5:# called on exit}",
+      "    }",
+      "}"
+    ],
+    "description": "Define a custom FSM state subclass inheriting from stdlib/state_machine.si State."
+  },
+  "StateMachine": {
+    "scope": "si",
+    "prefix": "StateMachine",
+    "body": [
+      "StateMachine ${1:fsm} = StateMachine()"
+    ],
+    "description": "Create a Finite State Machine instance (requires stdlib/state_machine.si)."
+  },
+  "Rect": {
+    "scope": "si",
+    "prefix": "Rect",
+    "body": [
+      "Rect ${1:rect} = Rect(${2:0.0}, ${3:0.0}, ${4:100.0}, ${5:100.0})"
+    ],
+    "description": "Create a 2D AABB Rect(x, y, w, h) with contains/intersects/closest_point/expand/clamp_camera (requires stdlib/bounds.si)."
+  },
+  "Bounds": {
+    "scope": "si",
+    "prefix": "Bounds",
+    "body": [
+      "Bounds ${1:box} = Bounds(vec3(${2:0.0}, ${3:0.0}, ${4:0.0}), vec3(${5:2.0}, ${6:2.0}, ${7:2.0}))"
+    ],
+    "description": "Create a 3D AABB Bounds(center, size) with contains/intersects/closest_point/sqr_distance/expand/encapsulate (requires stdlib/bounds.si)."
+  }
 }

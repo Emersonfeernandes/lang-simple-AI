@@ -14,4 +14,10 @@ int  si_window_get_width(void);
 int  si_window_get_height(void);
 void si_window_set_fullscreen(void);
 
+/* Cursor & Application lifecycle */
+void si_cursor_set_visible(bool visible);
+void si_cursor_set_locked(bool locked);
+void si_app_quit(void);
+int  si_app_get_fps(void);
+
 #endif /* SI_ENGINE_WINDOW_H */

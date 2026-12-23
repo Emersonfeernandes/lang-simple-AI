@@ -1,6 +1,6 @@
 # Simple (`.si`) Scripting API Reference
 
-Complete Unity-style reference for all **152 built-in native functions** in the Simple programming language (94 core runtime & game API functions + 58 native engine, 2D/3D graphics, skeletal animation, collision, lighting, shader, audio, and component functions).
+Complete Unity-style reference for all **183 built-in native functions** in the Simple programming language (94 core runtime & game API functions + 58 native engine, 2D/3D graphics, skeletal animation, collision, lighting, shader, audio, and component functions + 18 Game Feel math, FPS cursor, and application lifecycle functions + 10 PlayerPrefs-style local persistence functions + 3 3D debug gizmos).
 
 > **Runtime Guarantees:** All built-in functions have arity and argument types validated at compile time and execute via `O(1)` function-pointer dispatch in the VM with **zero heap allocation (`malloc`)** inside the game loop.
 >
@@ -32,6 +32,9 @@ Complete Unity-style reference for all **152 built-in native functions** in the 
 16. [Event Bus (`event_*`)](#16-event-bus-event_)
 17. [Window, 2D, 3D Models, Animations & GLSL Shaders](#17-window-2d-3d-models-animations--glsl-shaders)
 18. [2D Camera, Collisions, 3D Lighting, Character Physics & Music Controls](#18-2d-camera-collisions-3d-lighting-character-physics--music-controls)
+19. [Game Feel Math, FPS Cursor & Application Lifecycle](#19-game-feel-math-fps-cursor--application-lifecycle)
+20. [Simple Persistence (`prefs_*`)](#20-simple-persistence-prefs_)
+21. [Standard Library OOP Classes (`stdlib/`)](#21-standard-library-oop-classes-stdlib)
 
 ---
 
@@ -3227,5 +3230,641 @@ Queries whether music playback is currently active.
 ```simple
 if !audio_is_music_playing() {
     audio_play_music("assets/menu_theme.ogg", 0.5, true)
+}
+```
+
+---
+
+## 19. Game Feel Math, FPS Cursor & Application Lifecycle
+
+### `math_move_towards`
+
+**Declaration**
+```simple
+float math_move_towards(float current, float target, float max_delta)
+```
+
+**Description**
+Moves `current` toward `target` by at most `max_delta` without overshooting.
+
+**Example**
+```simple
+float speed = math_move_towards(current_speed, 10.0, 25.0 * time_delta())
+```
+
+---
+
+### `math_smooth_damp`
+
+**Declaration**
+```simple
+float math_smooth_damp(float current, float target, float smooth_time, float dt)
+```
+
+**Description**
+Framerate-independent exponential smoothing from `current` toward `target` with response time `smooth_time` (in seconds). Never overshoots.
+
+**Example**
+```simple
+float cam_x = math_smooth_damp(cam_x, player_x, 0.15, time_delta())
+```
+
+---
+
+### `math_repeat`
+
+**Declaration**
+```simple
+float math_repeat(float t, float length)
+```
+
+**Description**
+Loops the value `t` so that it is never larger than `length` and never smaller than `0.0`.
+
+**Example**
+```simple
+float wrapped_yaw = math_repeat(yaw, 360.0)
+```
+
+---
+
+### `math_ping_pong`
+
+**Declaration**
+```simple
+float math_ping_pong(float t, float length)
+```
+
+**Description**
+Oscillates the value `t` back and forth between `0.0` and `length`.
+
+**Example**
+```simple
+float platform_x = math_ping_pong(time_elapsed() * 2.0, 8.0)
+```
+
+---
+
+### `math_delta_angle`
+
+**Declaration**
+```simple
+float math_delta_angle(float current_deg, float target_deg)
+```
+
+**Description**
+Calculates the shortest signed difference in degrees between two angles, in the range `[-180.0, 180.0]`.
+
+**Example**
+```simple
+float diff = math_delta_angle(350.0, 10.0) # returns 20.0
+```
+
+---
+
+### `math_lerp_angle`
+
+**Declaration**
+```simple
+float math_lerp_angle(float a_deg, float b_deg, float t)
+```
+
+**Description**
+Linearly interpolates between two angles in degrees along the shortest arc, clamping `t` to `[0.0, 1.0]`.
+
+**Example**
+```simple
+float yaw = math_lerp_angle(yaw, target_yaw, 10.0 * time_delta())
+```
+
+---
+
+### `math_inverse_lerp`
+
+**Declaration**
+```simple
+float math_inverse_lerp(float a, float b, float value)
+```
+
+**Description**
+Calculates the clamped `[0.0, 1.0]` interpolation factor `t` that produces `value` between `a` and `b`.
+
+**Example**
+```simple
+float hp_ratio = math_inverse_lerp(0.0, 100.0, current_hp)
+```
+
+---
+
+### `math_remap`
+
+**Declaration**
+```simple
+float math_remap(float val, float in_min, float in_max, float out_min, float out_max)
+```
+
+**Description**
+Linearly remaps `val` from the input range `[in_min, in_max]` to the output range `[out_min, out_max]`.
+
+**Example**
+```simple
+float volume = math_remap(dist, 0.0, 30.0, 1.0, 0.0)
+```
+
+---
+
+### `vec2_move_towards`
+
+**Declaration**
+```simple
+vec2 vec2_move_towards(vec2 current, vec2 target, float max_dist)
+```
+
+**Description**
+Moves a 2D point `current` in a straight line toward `target` by at most `max_dist`.
+
+**Example**
+```simple
+vec2 pos = vec2_move_towards(pos, waypoint, 120.0 * time_delta())
+```
+
+---
+
+### `vec3_move_towards`
+
+**Declaration**
+```simple
+vec3 vec3_move_towards(vec3 current, vec3 target, float max_dist)
+```
+
+**Description**
+SIMD-accelerated 3D equivalent of `vec2_move_towards`: moves `current` toward `target` by at most `max_dist`.
+
+**Example**
+```simple
+vec3 next_pos = vec3_move_towards(cur_pos, goal_pos, 5.0 * time_delta())
+```
+
+---
+
+### `vec3_reflect`
+
+**Declaration**
+```simple
+vec3 vec3_reflect(vec3 dir, vec3 normal)
+```
+
+**Description**
+Reflects a 3D direction vector `dir` off the plane defined by `normal`.
+
+**Example**
+```simple
+vec3 bounce = vec3_reflect(bullet_dir, vec3(0.0, 1.0, 0.0))
+```
+
+---
+
+### `vec3_project_on_plane`
+
+**Declaration**
+```simple
+vec3 vec3_project_on_plane(vec3 vec, vec3 plane_normal)
+```
+
+**Description**
+Projects a 3D vector onto a plane defined by `plane_normal` (useful for slope movement).
+
+**Example**
+```simple
+vec3 slope_move = vec3_project_on_plane(move_vel, ground_normal)
+```
+
+---
+
+### `cursor_set_visible`
+
+**Declaration**
+```simple
+void cursor_set_visible(bool visible)
+```
+
+**Description**
+Shows (`true`) or hides (`false`) the OS mouse cursor inside the game window.
+
+**Example**
+```simple
+cursor_set_visible(false)
+```
+
+---
+
+### `cursor_set_locked`
+
+**Declaration**
+```simple
+void cursor_set_locked(bool locked)
+```
+
+**Description**
+Locks and re-centers the mouse cursor inside the client area for FPS and 3rd-person mouse-look cameras. Automatically unlocked on window close.
+
+**Example**
+```simple
+cursor_set_visible(false)
+cursor_set_locked(true)
+```
+
+---
+
+### `input_mouse_delta`
+
+**Declaration**
+```simple
+vec2 input_mouse_delta()
+```
+
+**Description**
+Returns the mouse movement delta `(dx, dy)` in pixels since the previous frame. Works in both free-cursor and locked FPS mode.
+
+**Example**
+```simple
+vec2 md = input_mouse_delta()
+yaw = yaw - md.x * 0.15
+pitch = math_clamp(pitch - md.y * 0.15, -80.0, 80.0)
+```
+
+---
+
+### `app_quit`
+
+**Declaration**
+```simple
+void app_quit()
+```
+
+**Description**
+Requests a clean shutdown of the game window and main loop.
+
+**Example**
+```simple
+if quit_clicked {
+    app_quit()
+}
+```
+
+---
+
+### `app_get_fps`
+
+**Declaration**
+```simple
+int app_get_fps()
+```
+
+**Description**
+Returns the current measured frame rate (frames per second).
+
+**Example**
+```simple
+int fps = app_get_fps()
+```
+
+---
+
+### `app_set_target_fps`
+
+**Declaration**
+```simple
+void app_set_target_fps(int fps)
+```
+
+**Description**
+Sets the target frame rate cap for the engine loop (`60`, `120`, `144`, or `0` for uncapped).
+
+**Example**
+```simple
+app_set_target_fps(120)
+```
+
+---
+
+## 20. Simple Persistence (`prefs_*`)
+
+Unity `PlayerPrefs`-inspired key-value persistence stored in a static 128-entry in-memory pool (zero `malloc`) and saved to `simple_prefs.cfg` on disk when `prefs_save()` is called. Automatically loaded on first access.
+
+### `prefs_set_int`
+
+**Declaration**
+```simple
+void prefs_set_int(str key, int value)
+```
+
+**Description**
+Stores an integer preference under `key` in memory. Call `prefs_save()` to flush changes to disk.
+
+**Example**
+```simple
+prefs_set_int("high_score", 4250)
+prefs_save()
+```
+
+---
+
+### `prefs_get_int`
+
+**Declaration**
+```simple
+int prefs_get_int(str key, int default_val)
+```
+
+**Description**
+Returns the stored integer for `key`, or `default_val` if the key does not exist.
+
+**Example**
+```simple
+int best = prefs_get_int("high_score", 0)
+```
+
+---
+
+### `prefs_set_float`
+
+**Declaration**
+```simple
+void prefs_set_float(str key, float value)
+```
+
+**Description**
+Stores a floating-point preference under `key` in memory.
+
+**Example**
+```simple
+prefs_set_float("music_volume", 0.75)
+```
+
+---
+
+### `prefs_get_float`
+
+**Declaration**
+```simple
+float prefs_get_float(str key, float default_val)
+```
+
+**Description**
+Returns the stored float for `key`, or `default_val` if the key does not exist.
+
+**Example**
+```simple
+float vol = prefs_get_float("music_volume", 1.0)
+```
+
+---
+
+### `prefs_set_str`
+
+**Declaration**
+```simple
+void prefs_set_str(str key, str value)
+```
+
+**Description**
+Stores a string preference (up to 255 characters) under `key` in memory.
+
+**Example**
+```simple
+prefs_set_str("player_name", "NinjaPro")
+```
+
+---
+
+### `prefs_get_str`
+
+**Declaration**
+```simple
+str prefs_get_str(str key, str default_val)
+```
+
+**Description**
+Returns the stored string for `key`, or `default_val` if the key does not exist.
+
+**Example**
+```simple
+str name = prefs_get_str("player_name", "Player 1")
+```
+
+---
+
+### `prefs_has_key`
+
+**Declaration**
+```simple
+bool prefs_has_key(str key)
+```
+
+**Description**
+Returns `true` if `key` exists in the preferences store.
+
+**Example**
+```simple
+if prefs_has_key("high_score") {
+    print("Saved score found!")
+}
+```
+
+---
+
+### `prefs_delete`
+
+**Declaration**
+```simple
+void prefs_delete(str key)
+```
+
+**Description**
+Removes a single key from the preferences store.
+
+**Example**
+```simple
+prefs_delete("temp_checkpoint")
+```
+
+---
+
+### `prefs_delete_all`
+
+**Declaration**
+```simple
+void prefs_delete_all()
+```
+
+**Description**
+Clears all keys from the in-memory preferences store. Call `prefs_save()` to also clear the file on disk.
+
+**Example**
+```simple
+prefs_delete_all()
+prefs_save()
+```
+
+---
+
+### `prefs_save`
+
+**Declaration**
+```simple
+bool prefs_save()
+```
+
+**Description**
+Writes all current preferences to `simple_prefs.cfg` on disk and returns `true` on success.
+
+**Example**
+```simple
+prefs_set_int("level_unlocked", 3)
+prefs_save()
+```
+
+---
+
+### `debug_draw_box`
+
+**Declaration**
+```simple
+void debug_draw_box(vec3 center, vec3 size, color col, float duration)
+```
+
+**Description**
+Draws a 3D wireframe box (12 edges) centered at `center` with dimensions `size` in the 3D debug queue for `duration` seconds.
+
+**Example**
+```simple
+debug_draw_box(vec3(0.0, 1.0, 0.0), vec3(2.0, 2.0, 2.0), color(0.0, 1.0, 0.0, 1.0), 0.1)
+```
+
+---
+
+### `debug_draw_sphere`
+
+**Declaration**
+```simple
+void debug_draw_sphere(vec3 center, float radius, color col, float duration)
+```
+
+**Description**
+Draws a 3D wireframe sphere (3 orthogonal 16-segment rings) centered at `center` with `radius` for `duration` seconds. Ideal for visualizing `physics_overlap_sphere` and AI detection radii.
+
+**Example**
+```simple
+debug_draw_sphere(enemy_pos, 5.0, color(0.2, 0.6, 1.0, 1.0), 0.1)
+```
+
+---
+
+### `debug_draw_ray`
+
+**Declaration**
+```simple
+void debug_draw_ray(vec3 origin, vec3 dir, color col, float duration)
+```
+
+**Description**
+Draws a 3D debug line from `origin` to `origin + dir` for `duration` seconds (matching Unity's `Debug.DrawRay`).
+
+**Example**
+```simple
+debug_draw_ray(pos, vec3_scale(forward, 10.0), color(1.0, 0.0, 0.0, 1.0), 0.2)
+```
+
+---
+
+## 21. Standard Library OOP Classes (`stdlib/`)
+
+Pure `.si` object-oriented modules built with `class`, `abstract class`, inheritance (`:`), and polymorphic `override` (zero C binary bloat, zero `malloc`).
+
+### `stdlib/state_machine.si` — `abstract class State` & `class StateMachine`
+
+**Import**
+```simple
+use "../stdlib/state_machine.si"
+```
+
+**`abstract class State`**
+- **Fields**: `str name`, `float elapsed`
+- **Virtual callbacks** (override in subclasses):
+  - `fn on_enter()` — called once when entering the state.
+  - `fn on_update(float dt)` — called every tick by `StateMachine.update(dt)`.
+  - `fn on_exit()` — called once before transitioning away or stopping.
+
+**`class StateMachine`**
+- **Fields**: `State current`, `bool has_state`, `str current_name`, `str previous_name`, `int transition_count`
+- **Methods**:
+  - `StateMachine()` — initializes an empty state machine.
+  - `void change(State next_state)` — exits the current state (if any), resets `next_state.elapsed = 0.0`, switches to `next_state`, and calls `on_enter()`.
+  - `void update(float dt)` — increments `elapsed` and dispatches `on_update(dt)` polymorphically.
+  - `bool is_state(str state_name)` — returns `true` if the active state matches `state_name`.
+  - `float get_state_time()` — returns seconds elapsed in the active state.
+  - `void stop()` — calls `on_exit()` and clears the active state.
+
+**Example**
+```simple
+use "../stdlib/state_machine.si"
+
+class IdleState : State {
+    fn init() { self.name = "Idle" }
+    override fn on_enter() { print("Entered Idle") }
+    override fn on_update(float dt) { }
+    override fn on_exit() { print("Exited Idle") }
+}
+
+StateMachine fsm = StateMachine()
+IdleState idle = IdleState()
+fsm.change(idle)
+fsm.update(time_delta())
+```
+
+---
+
+### `stdlib/bounds.si` — `class Rect` (2D AABB) & `class Bounds` (3D AABB)
+
+**Import**
+```simple
+use "../stdlib/bounds.si"
+```
+
+**`class Rect`** (2D Axis-Aligned Bounding Box)
+- **Fields**: `float x`, `float y`, `float w`, `float h`
+- **Constructor**: `Rect(float x, float y, float w, float h)`
+- **Methods**:
+  - `vec2 min_point()` / `vec2 max_point()` / `vec2 center()`
+  - `bool contains(vec2 pt)` — returns `true` if `pt` is inside the rectangle.
+  - `bool intersects(Rect other)` — returns `true` if two 2D rectangles overlap.
+  - `vec2 closest_point(vec2 pt)` — clamps `pt` onto or inside the rectangle.
+  - `void expand(float amount)` — expands width and height equally around the center.
+  - `void encapsulate(vec2 pt)` — grows the rectangle to include `pt`.
+  - `vec2 clamp_camera(vec2 cam_pos, float view_w, float view_h)` — clamps a 2D camera top-left position inside the map rectangle.
+
+**`class Bounds`** (3D Axis-Aligned Bounding Box)
+- **Fields**: `vec3 center`, `vec3 extents` *(half-size)*
+- **Constructor**: `Bounds(vec3 center, vec3 size)`
+- **Methods**:
+  - `vec3 size()` / `vec3 min_point()` / `vec3 max_point()`
+  - `bool contains(vec3 pt)` — returns `true` if `pt` is inside the 3D box.
+  - `bool intersects(Bounds other)` — returns `true` if two 3D boxes overlap.
+  - `vec3 closest_point(vec3 pt)` — clamps `pt` onto or inside the 3D box.
+  - `float sqr_distance(vec3 pt)` — squared distance from `pt` to the closest point on the box (`0.0` if inside).
+  - `void expand(float amount)` / `void expand_vec(vec3 amount)` — expands total size uniformly or per axis.
+  - `void encapsulate(vec3 pt)` — grows the 3D box to include `pt`.
+
+**Example**
+```simple
+use "../stdlib/bounds.si"
+
+Rect map_bounds = Rect(0.0, 0.0, 3000.0, 1000.0)
+vec2 cam = map_bounds.clamp_camera(cam_pos, 1280.0, 720.0)
+
+Bounds trigger = Bounds(vec3(0.0, 1.0, 0.0), vec3(4.0, 2.0, 4.0))
+if trigger.contains(player_pos) {
+    print("Player entered trigger zone!")
 }
 ```

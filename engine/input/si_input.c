@@ -91,6 +91,10 @@ SiVec2 si_input_mouse_pos(void) {
     return (SiVec2){ g_si_plat.mouse_x, g_si_plat.mouse_y };
 }
 
+SiVec2 si_input_mouse_delta(void) {
+    return (SiVec2){ g_si_plat.mouse_dx, g_si_plat.mouse_dy };
+}
+
 float si_input_mouse_wheel(void) {
     return g_si_plat.mouse_wheel;
 }

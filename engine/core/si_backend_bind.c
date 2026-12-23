@@ -22,6 +22,12 @@ void si_engine_attach_gfx_backend(SiEngineContext* ctx) {
     b.camera2d_set                 = si_camera2d_set;
     b.light_set_dir                = si_light_set_dir;
     b.light_set_ambient            = si_light_set_ambient;
+    b.cursor_set_visible           = si_cursor_set_visible;
+    b.cursor_set_locked            = si_cursor_set_locked;
+    b.input_mouse_delta            = si_input_mouse_delta;
+    b.app_quit                     = si_app_quit;
+    b.app_get_fps                  = si_app_get_fps;
+    b.app_set_target_fps           = si_window_set_target_fps;
     b.input_mouse_wheel            = si_input_mouse_wheel;
     b.input_gamepad_available      = si_input_gamepad_available;
     b.input_gamepad_button_pressed = si_input_gamepad_button_pressed;

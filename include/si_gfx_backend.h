@@ -23,6 +23,14 @@ typedef struct {
     void     (*light_set_dir)(SiVec3 dir, SiColor col, float intensity);
     void     (*light_set_ambient)(SiColor col);
 
+    /* Cursor & Application Lifecycle */
+    void     (*cursor_set_visible)(bool visible);
+    void     (*cursor_set_locked)(bool locked);
+    SiVec2   (*input_mouse_delta)(void);
+    void     (*app_quit)(void);
+    int      (*app_get_fps)(void);
+    void     (*app_set_target_fps)(int fps);
+
     /* Extended Input (mouse wheel & gamepad) */
     float    (*input_mouse_wheel)(void);
     bool     (*input_gamepad_available)(int pad);

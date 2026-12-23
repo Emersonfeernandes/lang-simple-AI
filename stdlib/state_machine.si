@@ -1,0 +1,96 @@
+# ============================================================================
+# Simple (.si) Standard Library — Finite State Machine (FSM)
+#
+# Inspired by Unity's Animator / StateMachineBehaviour pattern.
+# Pure .si OOP (abstract class + override), zero malloc, zero C binary bloat.
+#
+# Usage:
+#   use "../stdlib/state_machine.si"
+#
+#   class IdleState : State {
+#       fn init() { self.name = "Idle" }
+#       override fn on_enter() { print("Entered Idle") }
+#       override fn on_update(float dt) { ... }
+#       override fn on_exit() { print("Exited Idle") }
+#   }
+# ============================================================================
+
+abstract class State {
+    str   name
+    float elapsed
+
+    fn on_enter() {
+    }
+
+    fn on_update(float dt) {
+    }
+
+    fn on_exit() {
+    }
+}
+
+class StateMachine {
+    State current
+    bool  has_state
+    str   current_name
+    str   previous_name
+    int   transition_count
+
+    fn init() {
+        self.has_state = false
+        self.current_name = ""
+        self.previous_name = ""
+        self.transition_count = 0
+    }
+
+    # Transition to a new state, invoking on_exit() on the previous state
+    # and on_enter() on the incoming state.
+    fn change(State next_state) {
+        if self.has_state {
+            State prev = self.current
+            prev.on_exit()
+            self.previous_name = self.current_name
+        }
+        next_state.elapsed = 0.0
+        self.current = next_state
+        self.current_name = next_state.name
+        self.has_state = true
+        self.transition_count = self.transition_count + 1
+        next_state.on_enter()
+    }
+
+    # Advance active state timer and invoke polymorphic on_update(dt).
+    fn update(float dt) {
+        if !self.has_state {
+            return
+        }
+        State cur = self.current
+        cur.elapsed = cur.elapsed + dt
+        cur.on_update(dt)
+    }
+
+    # Returns true if the active state matches the given name.
+    fn is_state(str state_name) -> bool {
+        return self.has_state && self.current_name == state_name
+    }
+
+    # Returns seconds elapsed since entering the current state.
+    fn get_state_time() -> float {
+        if !self.has_state {
+            return 0.0
+        }
+        State cur = self.current
+        return cur.elapsed
+    }
+
+    # Cleanly exits the active state and stops the machine.
+    fn stop() {
+        if self.has_state {
+            State cur = self.current
+            cur.on_exit()
+            self.previous_name = self.current_name
+            self.current_name = ""
+            self.has_state = false
+        }
+    }
+}
