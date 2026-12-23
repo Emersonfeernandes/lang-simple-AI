@@ -3,6 +3,7 @@ build/
 *.o
 *.obj
 *.a
+*.glb
 *.lib
 *.so
 *.dll

@@ -75,9 +75,12 @@ class PersonagemAnimado {
         }
 
         self.tempo_anim += dt * 30.0
+        if self.tempo_anim >= 10000.0 {
+            self.tempo_anim = 0.0
+        }
         int frame = 0
         float f = self.tempo_anim
-        while f >= 1.0 && frame < 120 {
+        while f >= 1.0 && frame < 10000 {
             f -= 1.0
             frame++
         }
@@ -149,16 +152,22 @@ class Jogador : PersonagemAnimado {
         cc.z += giro * 90.0 * dt
         self.cam_cfg = cc
 
-        # --- 2. Camera-relative horizontal directions ---
+        # --- 2. Camera-relative horizontal directions (derived directly from live camera) ---
         float cam_rad = cc.z * 0.0174532925
-        vec3 frente  = vec3(math_sin(cam_rad), 0.0, math_cos(cam_rad))
-        vec3 direita = vec3(-math_cos(cam_rad), 0.0, math_sin(cam_rad))
+        vec3 frente = vec3(self.cam_target.x - self.cam_pos.x, 0.0, self.cam_target.z - self.cam_pos.z)
+        if vec3_length(frente) > 0.001 {
+            frente = vec3_normalize(frente)
+        } else {
+            frente = vec3(0.0, 0.0, 1.0)
+        }
+        # OpenGL right-handed cross(frente, up(0,1,0)) = (-frente.z, 0, frente.x)
+        vec3 direita = vec3(-frente.z, 0.0, frente.x)
 
         vec3 direcao = vec3(0.0, 0.0, 0.0)
-        if input_key_down(87) { direcao = vec3_add(direcao, frente) }   # W
-        if input_key_down(83) { direcao = vec3_sub(direcao, frente) }   # S
-        if input_key_down(68) { direcao = vec3_add(direcao, direita) }  # D
-        if input_key_down(65) { direcao = vec3_sub(direcao, direita) }  # A
+        if input_key_down(87) { direcao = vec3_add(direcao, frente) }   # W = forward (away from camera)
+        if input_key_down(83) { direcao = vec3_sub(direcao, frente) }   # S = backward (toward camera)
+        if input_key_down(68) { direcao = vec3_add(direcao, direita) }  # D = screen right
+        if input_key_down(65) { direcao = vec3_sub(direcao, direita) }  # A = screen left
 
         bool movendo  = vec3_length(direcao) > 0.01
         bool correndo = movendo && input_key_down(16) # SHIFT
@@ -170,12 +179,9 @@ class Jogador : PersonagemAnimado {
 
             p = vec3_add(p, vec3_scale(direcao, vel * dt))
 
-            # Smooth shortest-angle Y rotation toward movement direction (+180 model offset)
-            float alvo = math_atan2(direcao.x, direcao.z) * 57.2957795 + 180.0
-            float dif = alvo - pr.x
-            while dif > 180.0 { dif -= 360.0 }
-            while dif < -180.0 { dif += 360.0 }
-            pr.x += dif * math_min(1.0, 12.0 * dt)
+            # Mixamo glTF faces +Z at rot_y=0, so atan2(x, z) faces movement direction directly
+            float alvo = math_atan2(direcao.x, direcao.z) * 57.2957795
+            pr.x = math_lerp_angle(pr.x, alvo, math_min(1.0, 12.0 * dt))
             self.props = pr
         }
 
@@ -212,7 +218,7 @@ class Jogador : PersonagemAnimado {
 
         # --- 5. Smooth 3rd-person camera follow ---
         vec3 alvo_cam = vec3(p.x, p.y + pr.z * 0.9, p.z)
-        float ox = math_sin(cam_rad) * cc.x
+        float ox = -math_sin(cam_rad) * cc.x
         float oz = -math_cos(cam_rad) * cc.x
         vec3 desejado = vec3(p.x + ox, p.y + cc.y, p.z + oz)
 
@@ -222,6 +228,124 @@ class Jogador : PersonagemAnimado {
 
         camera_set_pos(self.cam_pos)
         camera_set_target(self.cam_target)
+    }
+}
+
+class Monstro {
+    int   modelo
+    int   anim_run
+    int   anim_atack
+    int   estado          # 0 = correndo (perseguindo), 1 = atacando
+    float tempo_anim
+    vec3  pos
+    float rot_y
+    float escala
+    float velocidade
+    float alcance_ataque
+    float dist_jogador
+
+    fn init(str base_dir, vec3 pos_inicial) {
+        self.modelo         = model_load(base_dir + "monster.glb")
+        self.anim_run       = anim_load(base_dir + "monster_run.glb")
+        self.anim_atack     = anim_load(base_dir + "monster_atack.glb")
+        self.estado         = -1
+        self.tempo_anim     = 0.0
+        self.pos            = pos_inicial
+        self.rot_y          = 180.0
+        self.escala         = 1.0
+        self.velocidade     = 4.2
+        self.alcance_ataque = 1.35
+        self.dist_jogador   = 0.0
+    }
+
+    fn trocar_estado(int novo) {
+        if novo == self.estado {
+            return
+        }
+        self.estado = novo
+        self.tempo_anim = 0.0
+    }
+
+    fn update(float dt, vec3 alvo_pos) {
+        if self.modelo == 0 {
+            return
+        }
+
+        vec3 p = self.pos
+        vec3 diff = vec3(alvo_pos.x - p.x, 0.0, alvo_pos.z - p.z)
+        float dist = vec3_length(diff)
+        self.dist_jogador = dist
+
+        if dist > 0.05 {
+            vec3 dir = vec3_normalize(diff)
+
+            # Rotate smoothly to face the player (Mixamo glTF faces +Z at rot_y=0)
+            float alvo_ang = math_atan2(dir.x, dir.z) * 57.2957795
+            self.rot_y = math_lerp_angle(self.rot_y, alvo_ang, math_min(1.0, 10.0 * dt))
+
+            # Hysteresis: enter attack at <= 1.35m, resume chasing only when > 1.95m
+            if self.estado == 1 {
+                if dist > self.alcance_ataque + 0.6 {
+                    self.trocar_estado(0)
+                }
+            } else {
+                if dist <= self.alcance_ataque {
+                    self.trocar_estado(1)
+                } else {
+                    self.trocar_estado(0)
+                }
+            }
+
+            if self.estado == 0 {
+                p = vec3_add(p, vec3_scale(dir, self.velocidade * dt))
+                self.pos = p
+            }
+        } else {
+            self.trocar_estado(1)
+        }
+
+        # Select animation set, clip index & exact keyframe loop count
+        int aset = self.anim_run
+        int clip_idx = 2
+        float clip_frames = 17.0
+        if self.estado == 1 {
+            aset = self.anim_atack
+            clip_idx = 1
+            clip_frames = 80.0
+        }
+        if !anim_is_valid(self.modelo, aset, clip_idx) {
+            clip_idx = 0
+            clip_frames = 2.0
+        }
+        if !anim_is_valid(self.modelo, aset, clip_idx) {
+            return
+        }
+
+        self.tempo_anim += dt * 30.0
+        while self.tempo_anim >= clip_frames {
+            self.tempo_anim -= clip_frames
+        }
+        int frame = 0
+        float f = self.tempo_anim
+        while f >= 1.0 && frame < 200 {
+            f -= 1.0
+            frame++
+        }
+        anim_update(self.modelo, aset, clip_idx, frame)
+    }
+
+    fn desenhar() {
+        if self.modelo != 0 {
+            model_draw_ex(self.modelo, self.pos, vec3(0.0, 1.0, 0.0), self.rot_y,
+                          vec3(self.escala, self.escala, self.escala),
+                          color(1.0, 1.0, 1.0, 1.0))
+        }
+    }
+
+    fn descarregar() {
+        anim_unload(self.anim_run)
+        anim_unload(self.anim_atack)
+        model_unload(self.modelo)
     }
 }
 
@@ -251,6 +375,7 @@ if probe != 0 {
 }
 
 Jogador jogador = Jogador(ASSETS, 1.8, 6.0, 2.0)
+Monstro monstro = Monstro(ASSETS, vec3(0.0, 0.0, 10.0))
 
 str clip_nomes[4]
 clip_nomes[0] = "idle (assets/idle.glb)"
@@ -286,16 +411,25 @@ while true {
     }
 
     jogador.update(dt)
+    monstro.update(dt, jogador.pos)
+
     jogador.desenhar()
+    monstro.desenhar()
 
     draw_text("W A S D = Mover | Q E / Setas = Girar Camera | SHIFT = Correr | ESPACO = Pular",
               16.0, 16.0, 18, color(0.15, 0.15, 0.15, 1.0))
+    if monstro.estado == 1 {
+        draw_text("MONSTRO: ATACANDO!", 16.0, 44.0, 18, color(0.85, 0.1, 0.1, 1.0))
+    } else {
+        draw_text("MONSTRO: PERSEGUINDO (segure SHIFT para correr mais rapido!)",
+                  16.0, 44.0, 16, color(0.65, 0.25, 0.05, 1.0))
+    }
     if jogador.indice_teste >= 0 {
         draw_text("MODO TESTE (F1 sai) | PageUp/PageDown troca | Clipe: " + clip_nomes[jogador.indice_teste],
-                  16.0, 44.0, 18, color(0.85, 0.1, 0.1, 1.0))
+                  16.0, 70.0, 18, color(0.85, 0.1, 0.1, 1.0))
     } else {
         draw_text("F1 = Modo de teste de clipes | ESC = Sair",
-                  16.0, 44.0, 16, color(0.35, 0.35, 0.35, 1.0))
+                  16.0, 70.0, 16, color(0.35, 0.35, 0.35, 1.0))
     }
 
     wait(0.0)
