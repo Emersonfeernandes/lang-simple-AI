@@ -279,7 +279,34 @@ Em `for`, `continue` salta para o incremento. Usar fora de laços é erro de com
 
 ### Proteção contra loop infinito
 
-Cada script tem um **orçamento de 10.000 instruções por frame** (sem `wait`). Se estourar, a VM encerra o script com `Orcamento de 10000 instrucoes por frame excedido (possivel loop infinito sem wait)` — o jogo nunca trava.
+Cada script tem um **orçamento de 10.000 instruções por frame** (`SI_MAX_INSTRUCTIONS_PER_FRAME`, sem `wait`). Se estourar, a VM encerra o script com `Orcamento de 10000 instrucoes por frame excedido (possivel loop infinito sem wait)` — o jogo nunca trava.
+
+> **Sintoma de diagnóstico:** Se modelos 3D, sprites 2D e textos de HUD (`draw_text`) sumirem de repente após alguns segundos de jogo — enquanto a janela e o contador de FPS do motor C continuam respondendo — verifique se algum laço `while`/`for` dentro do frame está crescendo indefinidamente com o tempo e estourando o orçamento de 10.000 instruções.
+
+#### Boa prática: use contadores incrementais `O(1)` para animações
+
+Evite converter um acumulador `float` crescente em índice `int` usando `while` a cada frame (ex.: após ~30 segundos a 30 FPS, `tempo_anim = 900.0` executa 900 iterações por frame e ultrapassa 10.000 instruções de bytecode):
+
+```simple
+# RUIM: O(N) por frame — cresce com o tempo e aborta o script após ~30s!
+self.tempo_anim += dt * 30.0
+int frame = 0
+float f = self.tempo_anim
+while f >= 1.0 {
+    f -= 1.0
+    frame++
+}
+
+# BOM: O(1) por frame — roda 0 ou 1 iteração por frame, seguro por horas!
+self.tempo_anim += dt * 30.0
+while self.tempo_anim >= 1.0 {
+    self.tempo_anim -= 1.0
+    self.frame_atual++
+    if self.frame_atual >= max_frames {
+        self.frame_atual = 0
+    }
+}
+```
 
 ---
 
@@ -604,6 +631,10 @@ simple build examples\teste.si --console
 
 :: Escolher nome/pasta de saida:
 simple build examples\missao.si -o meu_jogo.exe
+
+:: Caminhos com espacos — coloque cada caminho entre suas proprias aspas (deixe o -o fora das aspas):
+simple play "examples\The snake will smoke\main.si"
+simple build "examples\The snake will smoke\main.si" -o "examples\The snake will smoke\The snake will smoke.exe"
 ```
 
 Exemplo de saída do disassembler:

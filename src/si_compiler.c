@@ -61,6 +61,26 @@ static bool chunk_write_byte(SiChunk* chunk, uint8_t byte, uint32_t line) {
 }
 
 static int32_t chunk_add_constant(SiChunk* chunk, SiValue value) {
+    /* Deduplicate scalar and string constants to keep .sic files compact */
+    for (uint32_t i = 0; i < chunk->const_count; i++) {
+        const SiValue* c = &chunk->constants[i];
+        if (c->type != value.type) continue;
+        if (c->type == SI_TYPE_INT && c->as.i == value.as.i) {
+            return (int32_t)i;
+        }
+        if (c->type == SI_TYPE_FLOAT &&
+            memcmp(&c->as.f, &value.as.f, sizeof(double)) == 0) {
+            return (int32_t)i;
+        }
+        if (c->type == SI_TYPE_BOOL && c->as.b == value.as.b) {
+            return (int32_t)i;
+        }
+        if (c->type == SI_TYPE_STR && c->as.s && value.as.s &&
+            strcmp(c->as.s, value.as.s) == 0) {
+            return (int32_t)i;
+        }
+    }
+
     if (chunk->const_count >= SI_CONSTANTS_MAX) {
         return -1;
     }

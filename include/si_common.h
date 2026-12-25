@@ -15,7 +15,7 @@
 #define SI_FUNCTIONS_MAX                128
 #define SI_NATIVES_MAX                  256
 #define SI_NATIVE_NAME_MAX              64
-#define SI_CONSTANTS_MAX                1024
+#define SI_CONSTANTS_MAX                4096
 #define SI_CODE_MAX                     65536
 #define SI_STR_ARENA_MAX                65536
 #define SI_MAX_INSTRUCTIONS_PER_FRAME   10000
@@ -26,7 +26,7 @@
 #define SI_MAX_STRUCT_DEFS              32
 #define SI_MAX_STRUCT_FIELDS            16
 #define SI_MAX_CLASS_METHODS            48
-#define SI_MAX_STRUCTS                  64
+#define SI_MAX_STRUCTS                  256
 #define SI_TEMP_STR_SLOTS               32
 #define SI_TEMP_STR_LEN                 256
 

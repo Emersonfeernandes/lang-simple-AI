@@ -23,6 +23,7 @@ class PersonagemAnimado {
     int   anim_run
     int   anim_jump
     int   anim_atual      # 0=idle, 1=walk, 2=run, 3=jump
+    int   frame_atual
     float tempo_anim
     bool  loop_anim
     vec3  pos
@@ -34,20 +35,22 @@ class PersonagemAnimado {
         self.anim_walk = anim_load(base_dir + "walk.glb")
         self.anim_run  = anim_load(base_dir + "run.glb")
         self.anim_jump = anim_load(base_dir + "jump.glb")
-        self.anim_atual = -1
-        self.tempo_anim = 0.0
-        self.loop_anim  = true
-        self.pos        = vec3(0.0, 0.0, 0.0)
-        self.props      = vec3(0.0, 1.0, alt_desejada)
+        self.anim_atual  = -1
+        self.frame_atual = 0
+        self.tempo_anim  = 0.0
+        self.loop_anim   = true
+        self.pos         = vec3(0.0, 0.0, 0.0)
+        self.props       = vec3(0.0, 1.0, alt_desejada)
     }
 
     fn tocar(int id, bool loop_mode) {
         if id == self.anim_atual {
             return
         }
-        self.anim_atual = id
-        self.tempo_anim = 0.0
-        self.loop_anim  = loop_mode
+        self.anim_atual  = id
+        self.frame_atual = 0
+        self.tempo_anim  = 0.0
+        self.loop_anim   = loop_mode
     }
 
     fn atualizar_animacao(float dt) {
@@ -57,16 +60,20 @@ class PersonagemAnimado {
 
         int aset = self.anim_idle
         int clip_idx = 0
+        int max_frames = 299
         if self.anim_atual == 1 {
             aset = self.anim_walk
             clip_idx = 0
+            max_frames = 30
         } else if self.anim_atual == 2 {
             aset = self.anim_run
             clip_idx = 3
+            max_frames = 17
             if !anim_is_valid(self.modelo, aset, clip_idx) { clip_idx = 0 }
         } else if self.anim_atual == 3 {
             aset = self.anim_jump
             clip_idx = 1
+            max_frames = 29
             if !anim_is_valid(self.modelo, aset, clip_idx) { clip_idx = 0 }
         }
 
@@ -74,20 +81,20 @@ class PersonagemAnimado {
             return
         }
 
+        # O(1) incremental frame counter (never exceeds VM per-frame instruction budget)
         self.tempo_anim += dt * 30.0
-        if self.tempo_anim >= 10000.0 {
-            self.tempo_anim = 0.0
+        while self.tempo_anim >= 1.0 {
+            self.tempo_anim -= 1.0
+            self.frame_atual++
+            if self.frame_atual >= max_frames {
+                if self.loop_anim {
+                    self.frame_atual = 0
+                } else {
+                    self.frame_atual = max_frames - 1
+                }
+            }
         }
-        int frame = 0
-        float f = self.tempo_anim
-        while f >= 1.0 && frame < 10000 {
-            f -= 1.0
-            frame++
-        }
-        if !self.loop_anim && frame > 55 {
-            frame = 55
-        }
-        anim_update(self.modelo, aset, clip_idx, frame)
+        anim_update(self.modelo, aset, clip_idx, self.frame_atual)
     }
 
     fn desenhar() {
@@ -108,27 +115,26 @@ class PersonagemAnimado {
 }
 
 class Jogador : PersonagemAnimado {
-    float vel_y
-    bool  no_chao
+    vec2  fis             # x = vel_y, y = 1.0 (no_chao) / 0.0 (no ar)
     vec3  cam_cfg         # x = distancia, y = altura, z = angulo orbital (deg)
     vec3  cam_pos
     vec3  cam_target
     int   indice_teste    # -1 = normal gameplay, 0..3 = F1 clip test mode
 
     fn init(str base_dir, float alt, float dist_cam, float alt_cam) {
-        self.modelo    = model_load(base_dir + "ca.glb")
-        self.anim_idle = anim_load(base_dir + "idle.glb")
-        self.anim_walk = anim_load(base_dir + "walk.glb")
-        self.anim_run  = anim_load(base_dir + "run.glb")
-        self.anim_jump = anim_load(base_dir + "jump.glb")
-        self.anim_atual = -1
-        self.tempo_anim = 0.0
-        self.loop_anim  = true
-        self.pos        = vec3(0.0, 0.0, 0.0)
-        self.props      = vec3(0.0, 0.475, alt)
+        self.modelo      = model_load(base_dir + "ca.glb")
+        self.anim_idle   = anim_load(base_dir + "idle.glb")
+        self.anim_walk   = anim_load(base_dir + "walk.glb")
+        self.anim_run    = anim_load(base_dir + "run.glb")
+        self.anim_jump   = anim_load(base_dir + "jump.glb")
+        self.anim_atual  = -1
+        self.frame_atual = 0
+        self.tempo_anim  = 0.0
+        self.loop_anim   = true
+        self.pos         = vec3(0.0, 0.0, 0.0)
+        self.props       = vec3(0.0, 0.475, alt)
 
-        self.vel_y        = 0.0
-        self.no_chao      = true
+        self.fis          = vec2(0.0, 1.0)
         self.cam_cfg      = vec3(dist_cam, alt_cam, 0.0)
         self.cam_pos      = vec3(0.0, alt_cam, -dist_cam)
         self.cam_target   = vec3(0.0, alt * 0.9, 0.0)
@@ -186,25 +192,27 @@ class Jogador : PersonagemAnimado {
         }
 
         # --- 3. Jump & Gravity (SPACE = 32) ---
-        if input_key_pressed(32) && self.no_chao {
-            self.vel_y = 6.0
-            self.no_chao = false
+        vec2 fs = self.fis
+        if input_key_pressed(32) && fs.y > 0.5 {
+            fs.x = 6.0
+            fs.y = 0.0
         }
 
-        if !self.no_chao {
-            self.vel_y -= 18.0 * dt
-            p.y += self.vel_y * dt
+        if fs.y < 0.5 {
+            fs.x -= 18.0 * dt
+            p.y += fs.x * dt
             if p.y <= 0.0 {
                 p.y = 0.0
-                self.vel_y = 0.0
-                self.no_chao = true
+                fs.x = 0.0
+                fs.y = 1.0
             }
         }
+        self.fis = fs
         self.pos = p
 
         # --- 4. Animation state selection ---
         if self.indice_teste < 0 {
-            if !self.no_chao {
+            if fs.y < 0.5 {
                 self.tocar(3, false)
             } else if correndo {
                 self.tocar(2, true)
@@ -236,6 +244,7 @@ class Monstro {
     int   anim_run
     int   anim_atack
     int   estado          # 0 = correndo (perseguindo), 1 = atacando
+    int   frame_atual
     float tempo_anim
     vec3  pos
     float rot_y
@@ -249,6 +258,7 @@ class Monstro {
         self.anim_run       = anim_load(base_dir + "monster_run.glb")
         self.anim_atack     = anim_load(base_dir + "monster_atack.glb")
         self.estado         = -1
+        self.frame_atual    = 0
         self.tempo_anim     = 0.0
         self.pos            = pos_inicial
         self.rot_y          = 180.0
@@ -263,6 +273,7 @@ class Monstro {
             return
         }
         self.estado = novo
+        self.frame_atual = 0
         self.tempo_anim = 0.0
     }
 
@@ -307,31 +318,30 @@ class Monstro {
         # Select animation set, clip index & exact keyframe loop count
         int aset = self.anim_run
         int clip_idx = 2
-        float clip_frames = 17.0
+        int max_frames = 17
         if self.estado == 1 {
             aset = self.anim_atack
             clip_idx = 1
-            clip_frames = 80.0
+            max_frames = 80
         }
         if !anim_is_valid(self.modelo, aset, clip_idx) {
             clip_idx = 0
-            clip_frames = 2.0
+            max_frames = 2
         }
         if !anim_is_valid(self.modelo, aset, clip_idx) {
             return
         }
 
+        # O(1) incremental frame counter
         self.tempo_anim += dt * 30.0
-        while self.tempo_anim >= clip_frames {
-            self.tempo_anim -= clip_frames
+        while self.tempo_anim >= 1.0 {
+            self.tempo_anim -= 1.0
+            self.frame_atual++
+            if self.frame_atual >= max_frames {
+                self.frame_atual = 0
+            }
         }
-        int frame = 0
-        float f = self.tempo_anim
-        while f >= 1.0 && frame < 200 {
-            f -= 1.0
-            frame++
-        }
-        anim_update(self.modelo, aset, clip_idx, frame)
+        anim_update(self.modelo, aset, clip_idx, self.frame_atual)
     }
 
     fn desenhar() {

@@ -95,11 +95,15 @@ gcc -std=c23 -Wall -Wextra -Wpedantic -Werror -O3 -march=native -DSI_ENABLE_ENGI
 
 # Open the interactive 2D/3D OpenGL + Audio + Shader engine window
 ./simple play examples/missao.si
+./simple play "examples/The snake will smoke/main.si"
 
 # Package a .si script into a standalone double-click executable (2D/3D Window or Console)
 ./simple build examples/missao.si
 ./simple build examples/teste.si --console
 ./simple build examples/missao.si -o my_game.exe
+
+# Paths with spaces: wrap each path in its own quotes (keep -o outside the quotes)
+./simple build "examples/The snake will smoke/main.si" -o "examples/The snake will smoke/The snake will smoke.exe"
 
 # Transpile to C23 AOT and compile with GCC -std=c23 -O3 -march=native
 ./simple --emit-c benchmarks/particles.si

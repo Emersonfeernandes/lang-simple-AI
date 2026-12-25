@@ -275,7 +275,34 @@ In `for`, `continue` jumps to the increment clause. Using `break`/`continue` out
 
 ### Infinite-Loop Protection
 
-Each script has a **per-frame budget of 10,000 instructions** (without `wait`). Exceeding it cleanly stops that script with a runtime error so a runaway loop can never freeze the game.
+Each script has a **per-frame budget of 10,000 instructions** (`SI_MAX_INSTRUCTIONS_PER_FRAME`, without calling `wait`). Exceeding it cleanly stops that script with a runtime error so a runaway loop can never freeze the game.
+
+> **Troubleshooting symptom:** If models, sprites, and `draw_text` HUD elements suddenly disappear after running for a while — while the window and C engine FPS counter stay responsive — check whether a `while`/`for` loop inside your frame is growing unbounded over time and tripping the 10,000-instruction budget.
+
+#### Best Practice: Use `O(1)` Incremental Frame Counters
+
+Avoid converting an ever-growing `float` timer to an `int` frame index with a `while` loop (e.g., after ~30 seconds at 30 FPS, `timer = 900.0` runs 900 iterations per frame and exceeds 10,000 bytecode instructions):
+
+```simple
+# BAD: O(N) per frame — grows with elapsed time and aborts the script after ~30s!
+self.anim_time += dt * 30.0
+int frame = 0
+float f = self.anim_time
+while f >= 1.0 {
+    f -= 1.0
+    frame++
+}
+
+# GOOD: O(1) per frame — runs 0 or 1 iteration per frame, safe for hours!
+self.anim_time += dt * 30.0
+while self.anim_time >= 1.0 {
+    self.anim_time -= 1.0
+    self.current_frame++
+    if self.current_frame >= max_frames {
+        self.current_frame = 0
+    }
+}
+```
 
 ---
 
@@ -598,6 +625,10 @@ simple build examples\teste.si --console
 
 :: Choose a custom output path:
 simple build examples\missao.si -o my_game.exe
+
+:: Paths with spaces — wrap each path in its own quotes (keep -o outside the quotes):
+simple play "examples\The snake will smoke\main.si"
+simple build "examples\The snake will smoke\main.si" -o "examples\The snake will smoke\The snake will smoke.exe"
 
 :: Transpile .si to pure C11 source code:
 simple --emit-c benchmarks\particles.si -o particles.c
