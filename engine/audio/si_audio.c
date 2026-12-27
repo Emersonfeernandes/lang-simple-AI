@@ -1,6 +1,8 @@
 #include "si_audio.h"
+#include "si_vfs.h"
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #if defined(__GNUC__) || defined(__clang__)
@@ -25,16 +27,22 @@
 #define SI_AUDIO_PATH_MAX   128
 
 typedef struct {
-    bool     active;
-    char     path[SI_AUDIO_PATH_MAX];
-    ma_sound sound;
+    bool           active;
+    bool           from_mem;
+    char           path[SI_AUDIO_PATH_MAX];
+    unsigned char* mem_buf;
+    ma_decoder     mem_dec;
+    ma_sound       sound;
 } SiSoundSlot;
 
-static ma_engine   g_ma_engine;
-static bool        g_audio_ready = false;
-static SiSoundSlot g_sound_pool[SI_AUDIO_MAX_SOUNDS];
-static ma_sound    g_current_music;
-static bool        g_music_loaded = false;
+static ma_engine      g_ma_engine;
+static bool           g_audio_ready    = false;
+static SiSoundSlot    g_sound_pool[SI_AUDIO_MAX_SOUNDS];
+static ma_sound       g_current_music;
+static ma_decoder     g_music_dec;
+static unsigned char* g_music_mem_buf  = nullptr;
+static bool           g_music_from_mem = false;
+static bool           g_music_loaded   = false;
 
 static float clampf_audio(float v, float lo, float hi) {
     return v < lo ? lo : (v > hi ? hi : v);
@@ -62,16 +70,35 @@ static ma_sound* find_or_load_sound(const char* path) {
         }
     }
 
-    if (free_slot < 0 || !file_exists_local(path)) return NULL;
+    if (free_slot < 0) return nullptr;
 
-    if (ma_sound_init_from_file(&g_ma_engine, path, 0, NULL, NULL,
-                                &g_sound_pool[free_slot].sound) != MA_SUCCESS) {
-        return NULL;
+    SiSoundSlot* slot = &g_sound_pool[free_slot];
+    if (file_exists_local(path)) {
+        if (ma_sound_init_from_file(&g_ma_engine, path, 0, nullptr, nullptr, &slot->sound) != MA_SUCCESS) {
+            return nullptr;
+        }
+        slot->from_mem = false;
+        slot->mem_buf = nullptr;
+    } else {
+        size_t sz = 0;
+        unsigned char* buf = si_vfs_read_file(path, &sz);
+        if (!buf || sz == 0) { free(buf); return nullptr; }
+        if (ma_decoder_init_memory(buf, sz, nullptr, &slot->mem_dec) != MA_SUCCESS) {
+            free(buf);
+            return nullptr;
+        }
+        if (ma_sound_init_from_data_source(&g_ma_engine, &slot->mem_dec, 0, nullptr, &slot->sound) != MA_SUCCESS) {
+            ma_decoder_uninit(&slot->mem_dec);
+            free(buf);
+            return nullptr;
+        }
+        slot->from_mem = true;
+        slot->mem_buf = buf;
     }
 
-    g_sound_pool[free_slot].active = true;
-    snprintf(g_sound_pool[free_slot].path, SI_AUDIO_PATH_MAX, "%s", path);
-    return &g_sound_pool[free_slot].sound;
+    slot->active = true;
+    snprintf(slot->path, SI_AUDIO_PATH_MAX, "%.*s", SI_AUDIO_PATH_MAX - 1, path);
+    return &slot->sound;
 }
 
 void si_audio_init(void) {
@@ -95,12 +122,24 @@ void si_audio_shutdown(void) {
 
     if (g_music_loaded) {
         ma_sound_uninit(&g_current_music);
+        if (g_music_from_mem) {
+            ma_decoder_uninit(&g_music_dec);
+            free(g_music_mem_buf);
+            g_music_mem_buf = nullptr;
+            g_music_from_mem = false;
+        }
         g_music_loaded = false;
     }
 
     for (int i = 0; i < SI_AUDIO_MAX_SOUNDS; i++) {
         if (g_sound_pool[i].active) {
             ma_sound_uninit(&g_sound_pool[i].sound);
+            if (g_sound_pool[i].from_mem) {
+                ma_decoder_uninit(&g_sound_pool[i].mem_dec);
+                free(g_sound_pool[i].mem_buf);
+                g_sound_pool[i].mem_buf = nullptr;
+                g_sound_pool[i].from_mem = false;
+            }
             g_sound_pool[i].active = false;
         }
     }
@@ -149,7 +188,7 @@ void si_audio_play_3d(const char* sound_id, SiVec3 pos, float volume, SiVec3 lis
 }
 
 void si_audio_play_music(const char* track_id, float volume, bool loop) {
-    if (!g_audio_ready || !file_exists_local(track_id)) {
+    if (!g_audio_ready || !track_id || !track_id[0]) {
         printf("[AUDIO MUSIC] '%s' (vol=%.2f, loop=%s)\n",
                track_id ? track_id : "", volume, loop ? "true" : "false");
         return;
@@ -157,12 +196,40 @@ void si_audio_play_music(const char* track_id, float volume, bool loop) {
 
     if (g_music_loaded) {
         ma_sound_uninit(&g_current_music);
+        if (g_music_from_mem) {
+            ma_decoder_uninit(&g_music_dec);
+            free(g_music_mem_buf);
+            g_music_mem_buf = nullptr;
+            g_music_from_mem = false;
+        }
         g_music_loaded = false;
     }
 
-    if (ma_sound_init_from_file(&g_ma_engine, track_id, MA_SOUND_FLAG_STREAM,
-                                NULL, NULL, &g_current_music) != MA_SUCCESS) {
-        return;
+    if (file_exists_local(track_id)) {
+        if (ma_sound_init_from_file(&g_ma_engine, track_id, MA_SOUND_FLAG_STREAM,
+                                    nullptr, nullptr, &g_current_music) != MA_SUCCESS) {
+            return;
+        }
+        g_music_from_mem = false;
+    } else {
+        size_t sz = 0;
+        unsigned char* buf = si_vfs_read_file(track_id, &sz);
+        if (!buf || sz == 0) {
+            free(buf);
+            printf("[AUDIO MUSIC] '%s' (vol=%.2f, loop=%s)\n", track_id, volume, loop ? "true" : "false");
+            return;
+        }
+        if (ma_decoder_init_memory(buf, sz, nullptr, &g_music_dec) != MA_SUCCESS) {
+            free(buf);
+            return;
+        }
+        if (ma_sound_init_from_data_source(&g_ma_engine, &g_music_dec, 0, nullptr, &g_current_music) != MA_SUCCESS) {
+            ma_decoder_uninit(&g_music_dec);
+            free(buf);
+            return;
+        }
+        g_music_mem_buf = buf;
+        g_music_from_mem = true;
     }
 
     ma_sound_set_looping(&g_current_music, loop ? MA_TRUE : MA_FALSE);

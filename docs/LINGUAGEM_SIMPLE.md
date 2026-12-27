@@ -635,6 +635,9 @@ simple build examples\missao.si -o meu_jogo.exe
 :: Caminhos com espacos — coloque cada caminho entre suas proprias aspas (deixe o -o fora das aspas):
 simple play "examples\The snake will smoke\main.si"
 simple build "examples\The snake will smoke\main.si" -o "examples\The snake will smoke\The snake will smoke.exe"
+
+:: Empacotar a pasta assets/ em um unico arquivo assets.sipak ao lado do .exe (VFS transparente — sem mudar codigo .si):
+simple build "examples\The snake will smoke\main.si" --pack "examples\The snake will smoke\assets" -o "examples\The snake will smoke\The snake will smoke.exe"
 ```
 
 Exemplo de saída do disassembler:

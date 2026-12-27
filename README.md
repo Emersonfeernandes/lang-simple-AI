@@ -105,6 +105,9 @@ gcc -std=c23 -Wall -Wextra -Wpedantic -Werror -O3 -march=native -DSI_ENABLE_ENGI
 # Paths with spaces: wrap each path in its own quotes (keep -o outside the quotes)
 ./simple build "examples/The snake will smoke/main.si" -o "examples/The snake will smoke/The snake will smoke.exe"
 
+# Pack an assets folder into a single assets.sipak VFS archive next to the .exe (no loose assets folder needed!)
+./simple build "examples/The snake will smoke/main.si" --pack "examples/The snake will smoke/assets" -o "examples/The snake will smoke/The snake will smoke.exe"
+
 # Transpile to C23 AOT and compile with GCC -std=c23 -O3 -march=native
 ./simple --emit-c benchmarks/particles.si
 ./simple build --aot benchmarks/particles.si -o particles_aot.exe

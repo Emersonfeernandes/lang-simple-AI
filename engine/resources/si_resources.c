@@ -1,4 +1,5 @@
 #include "si_resources_internal.h"
+#include "si_vfs.h"
 #include "../graphics/si_gl_loader.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -171,8 +172,12 @@ void si_resources_shutdown(void) {
 
 SiHandle si_image_load(const char* filepath) {
     if (!filepath || !filepath[0]) return SI_HANDLE_NULL;
+    size_t fsz = 0;
+    unsigned char* fbuf = si_vfs_read_file(filepath, &fsz);
+    if (!fbuf || fsz == 0) { free(fbuf); return SI_HANDLE_NULL; }
     int w = 0, h = 0, comp = 0;
-    unsigned char* px = stbi_load(filepath, &w, &h, &comp, 4);
+    unsigned char* px = stbi_load_from_memory(fbuf, (int)fsz, &w, &h, &comp, 4);
+    free(fbuf);
     if (!px) return SI_HANDLE_NULL;
 
     for (uint16_t i = 0; i < SI_MAX_IMAGES; i++) {
@@ -207,8 +212,12 @@ bool si_image_is_valid(SiHandle handle) {
 
 SiHandle si_texture_load(const char* filepath) {
     if (!filepath || !filepath[0]) return SI_HANDLE_NULL;
+    size_t fsz = 0;
+    unsigned char* fbuf = si_vfs_read_file(filepath, &fsz);
+    if (!fbuf || fsz == 0) { free(fbuf); return SI_HANDLE_NULL; }
     int w = 0, h = 0, comp = 0;
-    unsigned char* px = stbi_load(filepath, &w, &h, &comp, 4);
+    unsigned char* px = stbi_load_from_memory(fbuf, (int)fsz, &w, &h, &comp, 4);
+    free(fbuf);
     if (!px) return SI_HANDLE_NULL;
 
     GLuint gl_id = upload_rgba_texture(px, w, h);
@@ -310,14 +319,23 @@ static void mat4_identity(float m[16]) {
 SiHandle si_model_load(const char* filepath) {
     if (!filepath || !filepath[0]) return SI_HANDLE_NULL;
 
+    size_t fsz = 0;
+    unsigned char* fbuf = si_vfs_read_file(filepath, &fsz);
+    if (!fbuf || fsz == 0) { free(fbuf); return SI_HANDLE_NULL; }
+
     cgltf_options opts;
     memset(&opts, 0, sizeof(opts));
     cgltf_data* data = NULL;
-    if (cgltf_parse_file(&opts, filepath, &data) != cgltf_result_success) return SI_HANDLE_NULL;
-    if (cgltf_load_buffers(&opts, data, filepath) != cgltf_result_success) {
-        cgltf_free(data);
+    if (cgltf_parse(&opts, fbuf, fsz, &data) != cgltf_result_success) {
+        free(fbuf);
         return SI_HANDLE_NULL;
     }
+    if (cgltf_load_buffers(&opts, data, filepath) != cgltf_result_success) {
+        cgltf_free(data);
+        free(fbuf);
+        return SI_HANDLE_NULL;
+    }
+    free(fbuf);
 
     size_t total_verts = 0, total_inds = 0;
     for (size_t mi = 0; mi < data->meshes_count; mi++) {
@@ -612,14 +630,23 @@ static int find_or_add_track(SiAnimClipData* clip, const char* bname, int cap) {
 SiHandle si_anim_load(const char* filepath) {
     if (!filepath || !filepath[0]) return SI_HANDLE_NULL;
 
+    size_t fsz = 0;
+    unsigned char* fbuf = si_vfs_read_file(filepath, &fsz);
+    if (!fbuf || fsz == 0) { free(fbuf); return SI_HANDLE_NULL; }
+
     cgltf_options opts;
     memset(&opts, 0, sizeof(opts));
     cgltf_data* data = NULL;
-    if (cgltf_parse_file(&opts, filepath, &data) != cgltf_result_success) return SI_HANDLE_NULL;
-    if (cgltf_load_buffers(&opts, data, filepath) != cgltf_result_success || data->animations_count == 0) {
-        cgltf_free(data);
+    if (cgltf_parse(&opts, fbuf, fsz, &data) != cgltf_result_success) {
+        free(fbuf);
         return SI_HANDLE_NULL;
     }
+    if (cgltf_load_buffers(&opts, data, filepath) != cgltf_result_success || data->animations_count == 0) {
+        cgltf_free(data);
+        free(fbuf);
+        return SI_HANDLE_NULL;
+    }
+    free(fbuf);
 
     int count = (int)data->animations_count;
     SiAnimClipData* clips = (SiAnimClipData*)calloc((size_t)count, sizeof(SiAnimClipData));

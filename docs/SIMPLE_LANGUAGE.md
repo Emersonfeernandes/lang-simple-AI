@@ -630,6 +630,9 @@ simple build examples\missao.si -o my_game.exe
 simple play "examples\The snake will smoke\main.si"
 simple build "examples\The snake will smoke\main.si" -o "examples\The snake will smoke\The snake will smoke.exe"
 
+:: Pack assets/ into a single assets.sipak archive next to the .exe (transparent VFS — no code changes needed):
+simple build "examples\The snake will smoke\main.si" --pack "examples\The snake will smoke\assets" -o "examples\The snake will smoke\The snake will smoke.exe"
+
 :: Transpile .si to pure C11 source code:
 simple --emit-c benchmarks\particles.si -o particles.c
 

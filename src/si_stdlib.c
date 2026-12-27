@@ -1,5 +1,6 @@
 #include "si_stdlib.h"
 #include "si_simd.h"
+#include "si_vfs.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -2144,11 +2145,13 @@ static int  g_json_val_cursor = 0;
 static bool json_load_cached(const char* path) {
     if (!path || !path[0]) return false;
     if (g_json_loaded && strcmp(g_json_cached_path, path) == 0) return true;
-    FILE* f = fopen(path, "rb");
-    if (!f) return false;
-    size_t n = fread(g_json_buf, 1, SI_JSON_BUF_MAX - 1, f);
-    fclose(f);
-    g_json_buf[n] = '\0';
+    size_t sz = 0;
+    unsigned char* buf = si_vfs_read_file(path, &sz);
+    if (!buf) return false;
+    size_t copy_n = sz < (SI_JSON_BUF_MAX - 1) ? sz : (SI_JSON_BUF_MAX - 1);
+    memcpy(g_json_buf, buf, copy_n);
+    g_json_buf[copy_n] = '\0';
+    free(buf);
     snprintf(g_json_cached_path, sizeof(g_json_cached_path), "%.*s",
              (int)(sizeof(g_json_cached_path) - 1), path);
     g_json_loaded = true;
