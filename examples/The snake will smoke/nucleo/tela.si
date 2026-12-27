@@ -1,0 +1,11 @@
+# ============================================================================
+# Nucleo/tela.si — Game screen state constants
+# ============================================================================
+
+int TELA_MENU     = 0
+int TELA_JOGANDO  = 1
+int TELA_OPCOES   = 2
+int TELA_TUTORIAL = 3
+int TELA_CREDITOS = 4
+int TELA_GAMEOVER = 5
+int TELA_VITORIA  = 6

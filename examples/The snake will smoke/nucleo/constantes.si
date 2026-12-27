@@ -1,0 +1,14 @@
+# ============================================================================
+# Nucleo/constantes.si — Global dimensions, physics & colors
+# ============================================================================
+
+float VIEW_H = 720.0
+float GR_Y   = 620.0
+float WORLD_W = 3400.0
+
+color WHITE       = color(1.0, 1.0, 1.0, 1.0)
+color HUD_BG      = color(0.08, 0.10, 0.08, 0.88)
+color HUD_BORDER  = color(0.45, 0.50, 0.36, 1.0)
+color GOLD_TEXT   = color(0.98, 0.84, 0.22, 1.0)
+color GREEN_TEXT  = color(0.35, 0.95, 0.45, 1.0)
+color RED_TEXT    = color(0.95, 0.24, 0.22, 1.0)

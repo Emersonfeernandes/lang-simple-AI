@@ -1,0 +1,481 @@
+# ============================================================================
+# THE SNAKE WILL SMOKE ("A Cobra Vai Fumar" — FEB 1944)
+# Modular OOP Architecture in pure Simple (.si)
+#
+# Folder Layout:
+#   nucleo/     (constantes.si, estado.si, tela.si)
+#   entidades/  (plataforma.si, bala.si, granada.si, explosao.si, jogador.si, inimigo.si)
+#   sistemas/   (recursos.si, i18n.si, recorde.si, entrada.si, colisao.si)
+#   jogo/       (mundo.si, fases.si)
+#   graficos/   (desenho.si, renderizador.si, telas.si)
+#   main.si     (Entry point, fullscreen window & main 60 FPS loop)
+# ============================================================================
+
+# --- 1. Window & Fullscreen Setup ---
+window_set_title("The Snake Will Smoke — A Cobra Vai Fumar (Simple .si)")
+window_get_full()
+scene_set_mode_2d(true)
+window_clear(color(0.10, 0.12, 0.15, 1.0))
+
+# --- 2. Modular Imports (compile-time resolved, zero runtime overhead) ---
+use "nucleo/constantes.si"
+use "nucleo/estado.si"
+use "nucleo/tela.si"
+
+use "entidades/plataforma.si"
+use "entidades/bala.si"
+use "entidades/granada.si"
+use "entidades/explosao.si"
+use "entidades/jogador.si"
+use "entidades/inimigo.si"
+
+use "sistemas/recursos.si"
+use "sistemas/i18n.si"
+use "sistemas/recorde.si"
+use "sistemas/entrada.si"
+
+use "jogo/mundo.si"
+use "sistemas/colisao.si"
+use "jogo/fases.si"
+
+use "graficos/desenho.si"
+use "graficos/renderizador.si"
+use "graficos/telas.si"
+
+# --- 3. Load Persisted Options & High Score (Default language: English) ---
+load_saved_prefs()
+music_play(MUS_TITLE, 0.50)
+
+# ============================================================================
+# Main Game Loop (60 FPS Cooperative Coroutine)
+# ============================================================================
+while true {
+    float dt = time_delta()
+    if dt <= 0.0 { dt = 0.016 }
+    if dt > 0.05 { dt = 0.05 }
+
+    update_mouse_edge()
+
+    float win_w = window_get_width()
+    float win_h = window_get_height()
+    if win_w < 320.0 { win_w = 1280.0 }
+    if win_h < 240.0 { win_h = 720.0 }
+    float cam_zoom = win_h / VIEW_H
+    float vis_w = win_w / cam_zoom
+
+    # --- Menu, Options, Tutorial, Credits, Game Over & Victory Screens ---
+    if game_screen == TELA_MENU {
+        update_and_draw_menu(win_w, win_h, vis_w, cam_zoom)
+        wait(0.0)
+        continue
+    }
+    if game_screen == TELA_OPCOES {
+        update_and_draw_options(win_w, win_h, vis_w, cam_zoom)
+        wait(0.0)
+        continue
+    }
+    if game_screen == TELA_TUTORIAL {
+        update_and_draw_tutorial(win_w, win_h, vis_w, cam_zoom)
+        wait(0.0)
+        continue
+    }
+    if game_screen == TELA_CREDITOS {
+        update_and_draw_credits(win_w, win_h, vis_w, cam_zoom)
+        wait(0.0)
+        continue
+    }
+    if game_screen == TELA_GAMEOVER {
+        update_and_draw_gameover(win_w, win_h, vis_w, cam_zoom)
+        wait(0.0)
+        continue
+    }
+    if game_screen == TELA_VITORIA {
+        update_and_draw_victory(win_w, win_h, vis_w, cam_zoom)
+        wait(0.0)
+        continue
+    }
+
+    # ========================================================================
+    # ACTIVE GAMEPLAY (LEVEL 1 + BOSS 1 ASSASSIN -> LEVEL 2 + BOSS 2 HEAVY)
+    # ========================================================================
+    if banner_t > 0.0        { banner_t -= dt }
+    if player.invuln_t > 0.0 { player.invuln_t -= dt }
+    if player.shoot_cd > 0.0 { player.shoot_cd -= dt }
+    if player.gren_cd  > 0.0 { player.gren_cd  -= dt }
+
+    # --- 1. Player Controls ---
+    bool p_dead   = (player.state == ST_DYING)
+    bool p_action = (player.state == ST_SHOOT || player.state == ST_MELEE || player.state == ST_GRENADE)
+
+    if !p_dead {
+        if (input_key_pressed(87) || input_key_pressed(74)) && !p_action && player.shoot_cd <= 0.0 {
+            player.set_state(ST_SHOOT)
+            player.shoot_cd = 0.28
+        }
+        if (input_key_pressed(70) || input_key_pressed(75)) && !p_action {
+            player.set_state(ST_MELEE)
+        }
+        if (input_key_pressed(69) || input_key_pressed(71)) && !p_action && player.grenades > 0 && player.gren_cd <= 0.0 {
+            player.set_state(ST_GRENADE)
+            player.gren_cd = 0.75
+        }
+        if input_key_pressed(32) && player.on_ground && !p_action {
+            player.vy = -760.0
+            player.on_ground = false
+            player.set_state(ST_JUMP)
+        }
+
+        # Re-evaluate p_action so newly triggered combat states are never overwritten
+        p_action = (player.state == ST_SHOOT || player.state == ST_MELEE || player.state == ST_GRENADE)
+
+        bool move_r = input_key_down(68) || input_key_down(39)
+        bool move_l = input_key_down(65) || input_key_down(37)
+        bool sprint = input_key_down(16)
+        float p_spd = 230.0
+        if sprint { p_spd = 360.0 }
+        if p_action && player.on_ground { p_spd = 40.0 }
+
+        bool moving = false
+        if move_r && !move_l {
+            player.facing_left = false
+            player.x += p_spd * dt
+            moving = true
+        } else if move_l && !move_r {
+            player.facing_left = true
+            player.x -= p_spd * dt
+            moving = true
+        }
+
+        if !p_action {
+            if !player.on_ground { player.set_state(ST_JUMP) }
+            else if moving && sprint { player.set_state(ST_RUN) }
+            else if moving { player.set_state(ST_WALK) }
+            else { player.set_state(ST_IDLE) }
+        }
+    }
+
+    player.x = math_clamp(player.x, 45.0, WORLD_W - 45.0)
+
+    # Player vertical physics
+    float p_prev_y = player.y
+    player.vy = math_min(player.vy + 1850.0 * dt, 1050.0)
+    player.y += player.vy * dt
+    player.on_ground = false
+
+    float land_y = resolve_actor_ground(player.x, player.y, p_prev_y, player.vy, 28.0, 125.0, plat_count)
+    if land_y >= 0.0 {
+        player.y = land_y
+        player.vy = 0.0
+        player.on_ground = true
+    }
+
+    if player.y > VIEW_H + 140.0 {
+        player.take_damage(35)
+        if player.state != ST_DYING {
+            player.x = math_max(120.0, player.x - 180.0)
+            player.y = GR_Y - 120.0
+            player.vy = 0.0
+        }
+    }
+
+    # Player O(1) animation + combat triggers
+    int p_max_f = 4
+    float p_fps = 8.0
+    if player.state == ST_WALK    { p_max_f = 5; p_fps = 10.0 }
+    else if player.state == ST_RUN     { p_max_f = 5; p_fps = 14.0 }
+    else if player.state == ST_SHOOT   { p_max_f = 5; p_fps = 16.0 }
+    else if player.state == ST_MELEE   { p_max_f = 4; p_fps = 14.0 }
+    else if player.state == ST_JUMP    { p_max_f = 5; p_fps = 10.0 }
+    else if player.state == ST_DYING   { p_max_f = 5; p_fps = 7.0 }
+    else if player.state == ST_GRENADE { p_max_f = 6; p_fps = 14.0 }
+
+    player.anim_t += dt * p_fps
+    while player.anim_t >= 1.0 {
+        player.anim_t -= 1.0
+        player.frame++
+
+        if player.state == ST_SHOOT && !player.action_done && player.frame >= 2 {
+            player.action_done = true
+            float dir = 1.0
+            if player.facing_left { dir = -1.0 }
+            spawn_bullet(true, false, player.x + dir * 48.0, player.y - 82.0, dir, 22)
+            sfx_play(SFX_RIFLE, 0.70, 1.0)
+        } else if player.state == ST_MELEE && !player.action_done && player.frame >= 2 {
+            player.action_done = true
+            sfx_play(SFX_KNIFE, 0.75, 1.35)
+            float dir = 1.0
+            if player.facing_left { dir = -1.0 }
+            float hx = player.x + dir * 55.0 - 45.0
+            for int e = 0, e < enemy_count, e++ {
+                Enemy en = enemies[e]
+                if en.alive && en.state != ST_DYING {
+                    if collide_rect_2d(vec2(hx, player.y - 120.0), vec2(90.0, 120.0),
+                                       vec2(en.x - 42.0, en.y - 150.0), vec2(84.0, 150.0)) {
+                        en.take_damage(34)
+                    }
+                }
+            }
+        } else if player.state == ST_GRENADE && !player.action_done && player.frame >= 3 {
+            player.action_done = true
+            player.grenades--
+            float dir = 1.0
+            if player.facing_left { dir = -1.0 }
+            spawn_grenade(true, player.x + dir * 32.0, player.y - 95.0, dir)
+        }
+
+        if player.frame >= p_max_f {
+            if player.state == ST_DYING {
+                player.frame = p_max_f - 1
+                save_best_score()
+                game_screen = TELA_GAMEOVER
+            } else if player.state == ST_SHOOT || player.state == ST_MELEE || player.state == ST_GRENADE {
+                player.set_state(ST_IDLE)
+            } else if player.state == ST_JUMP {
+                player.frame = p_max_f - 1
+            } else {
+                player.frame = 0
+            }
+        }
+    }
+
+    # --- 2. Update Bullets & Throwing Knives ---
+    for int i = 0, i < 16, i++ {
+        Bullet b = bullets[i]
+        if !b.active { continue }
+        float step = b.vx * dt
+        b.x += step
+        b.dist += math_abs(step)
+        b.anim_t += dt * 16.0
+        while b.anim_t >= 1.0 {
+            b.anim_t -= 1.0
+            b.frame++
+            if b.frame >= 4 { b.frame = 0 }
+        }
+        if b.dist > 1100.0 || b.x < 0.0 || b.x > WORLD_W {
+            b.active = false
+            continue
+        }
+
+        if b.from_player {
+            for int e = 0, e < enemy_count, e++ {
+                Enemy en = enemies[e]
+                if en.alive && en.state != ST_DYING {
+                    float eh = 135.0
+                    if en.kind != EN_SOLDIER { eh = 185.0 }
+                    if collide_rect_2d(vec2(b.x - 16.0, b.y - 10.0), vec2(32.0, 20.0),
+                                       vec2(en.x - 38.0, en.y - eh), vec2(76.0, eh)) {
+                        en.take_damage(b.dmg)
+                        b.active = false
+                        break
+                    }
+                }
+            }
+        } else {
+            if collide_rect_2d(vec2(b.x - 16.0, b.y - 10.0), vec2(32.0, 20.0),
+                               vec2(player.x - 28.0, player.y - 120.0), vec2(56.0, 120.0)) {
+                player.take_damage(b.dmg)
+                b.active = false
+            }
+        }
+    }
+
+    # --- 3. Update Grenades & Explosions ---
+    for int i = 0, i < 6, i++ {
+        Grenade g = grenades[i]
+        if !g.active { continue }
+        g.vy += 1250.0 * dt
+        g.x += g.vx * dt
+        g.y += g.vy * dt
+        g.fuse -= dt
+        g.anim_t += dt * 14.0
+        while g.anim_t >= 1.0 {
+            g.anim_t -= 1.0
+            g.frame++
+            if g.frame >= 4 { g.frame = 0 }
+        }
+        if g.y >= GR_Y - 12.0 {
+            g.y = GR_Y - 12.0
+            g.vy = -g.vy * 0.45
+            g.vx *= 0.72
+        }
+        if g.fuse <= 0.0 {
+            g.active = false
+            trigger_explosion(g.x, g.y, g.from_player)
+        }
+    }
+
+    for int i = 0, i < 6, i++ {
+        Explosion xp = explosions[i]
+        if !xp.active { continue }
+        xp.anim_t += dt * 15.0
+        while xp.anim_t >= 1.0 {
+            xp.anim_t -= 1.0
+            xp.frame++
+            if xp.frame >= 8 { xp.active = false }
+        }
+    }
+
+    # --- 4. Update Enemies, Boss 1 (Assassin) & Boss 2 (Heavy) ---
+    int alive_enemies = 0
+    for int e = 0, e < enemy_count, e++ {
+        Enemy en = enemies[e]
+        if !en.alive { continue }
+        if en.state != ST_DYING { alive_enemies++ }
+
+        if en.hurt_flash > 0.0 { en.hurt_flash -= dt }
+        if en.cd_shoot   > 0.0 { en.cd_shoot   -= dt }
+        if en.cd_gren    > 0.0 { en.cd_gren    -= dt }
+
+        float ey_prev = en.y
+        en.vy = math_min(en.vy + 1650.0 * dt, 950.0)
+        en.y += en.vy * dt
+        en.on_ground = false
+        float eland = resolve_actor_ground(en.x, en.y, ey_prev, en.vy, 32.0, 130.0, plat_count)
+        if eland >= 0.0 {
+            en.y = eland
+            en.vy = 0.0
+            en.on_ground = true
+        }
+
+        if en.state == ST_DYING {
+            en.anim_t += dt * 7.0
+            while en.anim_t >= 1.0 {
+                en.anim_t -= 1.0
+                en.frame++
+                if en.frame >= 5 {
+                    en.alive = false
+                    if en.kind == EN_BOSS_2 { score += 1500 }
+                    else if en.kind == EN_BOSS_1 { score += 800 }
+                    else { score += 150 }
+                    if player.grenades < 6 { player.grenades++ }
+                }
+            }
+            continue
+        }
+
+        float dx = player.x - en.x
+        float adx = math_abs(dx)
+        bool e_action = (en.state == ST_SHOOT || en.state == ST_MELEE || en.state == ST_GRENADE)
+
+        if !e_action {
+            en.facing_left = dx < 0.0
+            float sight = 780.0
+            if en.kind != EN_SOLDIER { sight = 1050.0 }
+
+            if adx < sight && player.state != ST_DYING {
+                float melee_r = 95.0
+                if en.kind == EN_BOSS_1 { melee_r = 115.0 }
+                else if en.kind == EN_BOSS_2 { melee_r = 125.0 }
+
+                if adx <= melee_r {
+                    en.set_state(ST_MELEE)
+                } else if en.kind != EN_BOSS_1 && en.cd_gren <= 0.0 && adx > 260.0 && adx < 560.0 {
+                    en.set_state(ST_GRENADE)
+                    en.cd_gren = 4.2
+                    if en.kind == EN_BOSS_2 { en.cd_gren = 3.0 }
+                } else if en.cd_shoot <= 0.0 && adx < 680.0 {
+                    en.set_state(ST_SHOOT)
+                    en.cd_shoot = 1.6
+                    if en.kind == EN_BOSS_1 { en.cd_shoot = 1.25 }
+                    else if en.kind == EN_BOSS_2 { en.cd_shoot = 1.05 }
+                } else if adx > 160.0 {
+                    float espd = 125.0
+                    if en.kind == EN_BOSS_1 { en.set_state(ST_RUN); espd = 215.0 }
+                    else if en.kind == EN_BOSS_2 { en.set_state(ST_RUN); espd = 165.0 }
+                    else { en.set_state(ST_WALK) }
+                    float mdir = 1.0
+                    if dx < 0.0 { mdir = -1.0 }
+                    if has_ground_ahead(en.x + mdir * 48.0, en.y, plat_count) {
+                        en.x += mdir * espd * dt
+                    } else {
+                        en.set_state(ST_IDLE)
+                    }
+                } else {
+                    en.set_state(ST_IDLE)
+                }
+            } else {
+                en.set_state(ST_IDLE)
+            }
+        }
+
+        int emax = 4
+        float efps = 8.0
+        if en.state == ST_WALK    { emax = 5; efps = 9.0 }
+        else if en.state == ST_RUN     { emax = 5; efps = 12.0 }
+        else if en.state == ST_SHOOT   { emax = 5; efps = 12.0 }
+        else if en.state == ST_MELEE   { emax = 4; if en.kind != EN_SOLDIER { emax = 5 }; efps = 13.0 }
+        else if en.state == ST_GRENADE { emax = 6; efps = 11.0 }
+
+        en.anim_t += dt * efps
+        while en.anim_t >= 1.0 {
+            en.anim_t -= 1.0
+            en.frame++
+
+            if en.state == ST_SHOOT && !en.action_done && en.frame >= 2 {
+                en.action_done = true
+                float edir = 1.0
+                if en.facing_left { edir = -1.0 }
+                if en.kind == EN_BOSS_1 {
+                    # Boss 1 Assassin throws spinning knives!
+                    spawn_bullet(false, true, en.x + edir * 48.0, en.y - 95.0, edir, 15)
+                    sfx_play(SFX_KNIFE, 0.70, 1.15)
+                } else if en.kind == EN_BOSS_2 {
+                    spawn_bullet(false, false, en.x + edir * 58.0, en.y - 105.0, edir, 18)
+                    sfx_play(SFX_BOSS, 0.75, 0.95)
+                } else {
+                    spawn_bullet(false, false, en.x + edir * 44.0, en.y - 84.0, edir, 11)
+                    sfx_play(SFX_ENEMY, 0.55, 1.0)
+                }
+            } else if en.state == ST_MELEE && !en.action_done && en.frame >= 2 {
+                en.action_done = true
+                if math_abs(player.x - en.x) <= 135.0 && math_abs(player.y - en.y) <= 100.0 {
+                    int mdmg = 14
+                    if en.kind == EN_BOSS_1 { mdmg = 20 }
+                    else if en.kind == EN_BOSS_2 { mdmg = 26 }
+                    player.take_damage(mdmg)
+                }
+            } else if en.state == ST_GRENADE && !en.action_done && en.frame >= 3 {
+                en.action_done = true
+                float edir = 1.0
+                if en.facing_left { edir = -1.0 }
+                spawn_grenade(false, en.x + edir * 36.0, en.y - 95.0, edir)
+            }
+
+            if en.frame >= emax {
+                if e_action { en.set_state(ST_IDLE) } else { en.frame = 0 }
+            }
+        }
+    }
+
+    # --- 5. Level Progression (2 Levels: Level 1 -> Level 2 -> Victory) ---
+    if alive_enemies == 0 && player.state != ST_DYING {
+        if current_lvl < 2 {
+            score += 600
+            load_level(2)
+        } else {
+            score += 1500
+            save_best_score()
+            music_play(MUS_END, 0.50)
+            game_screen = TELA_VITORIA
+        }
+        wait(0.0)
+        continue
+    }
+
+    # --- 6. Smooth Camera Follow + Screen Shake + Render ---
+    float max_cx = math_max(0.0, WORLD_W - vis_w)
+    float target_cx = math_clamp(player.x - vis_w * 0.42, 0.0, max_cx)
+    cam_x = math_smooth_damp(cam_x, target_cx, 0.14, dt)
+
+    float shx = 0.0
+    float shy = 0.0
+    if shake_t > 0.0 {
+        shake_t -= dt
+        shx = math_random_range(-8.0, 8.0)
+        shy = math_random_range(-8.0, 8.0)
+    }
+    float draw_cx = math_clamp(cam_x + shx, 0.0, max_cx)
+    render_gameplay(draw_cx, shy, vis_w, win_w, win_h, cam_zoom)
+
+    wait(0.0)
+}

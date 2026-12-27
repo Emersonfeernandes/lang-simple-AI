@@ -1,0 +1,262 @@
+# ============================================================================
+# Graficos/telas.si — Title Menu (menu_inicial_preview.png), Options, Tutorial,
+#                     Credits, Game Over & Victory screens
+# ============================================================================
+
+fn draw_military_panel(float vis_w, float px, float py, float pw, float ph) {
+    draw_rect(px - 4.0, py - 4.0, pw + 8.0, ph + 8.0, HUD_BORDER)
+    draw_rect(px, py, pw, ph, HUD_BG)
+}
+
+fn update_and_draw_menu(float win_w, float win_h, float vis_w, float cam_zoom) {
+    camera2d_set(vec2(0.0, 0.0), cam_zoom)
+
+    # Background (menu_fundo_1920x1080.png)
+    if tex_menu_bg != 0 {
+        draw_texture_pro(tex_menu_bg, vec2(0.0, 0.0), vec2(1920.0, 1080.0),
+                         vec2(0.0, 0.0), vec2(vis_w, VIEW_H), WHITE)
+    } else {
+        draw_rect(0.0, 0.0, vis_w, VIEW_H, color(0.10, 0.12, 0.14, 1.0))
+    }
+
+    # Hero Logo: English default (logo_the_snake_will_smoke.png 1536x1024), Portuguese (logo_cobra_fumando.png 1506x1014)
+    float sx = vis_w / 1920.0
+    float sy = VIEW_H / 1080.0
+    if opt_lang == 1 && tex_menu_logo_pt != 0 {
+        draw_texture_pro(tex_menu_logo_pt, vec2(0.0, 0.0), vec2(1506.0, 1014.0),
+                         vec2(321.0 * sx, 30.0 * sy), vec2(1277.0 * sx, 860.0 * sy), WHITE)
+    } else if tex_menu_logo_en != 0 {
+        draw_texture_pro(tex_menu_logo_en, vec2(0.0, 0.0), vec2(1536.0, 1024.0),
+                         vec2(321.0 * sx, 30.0 * sy), vec2(1277.0 * sx, 860.0 * sy), WHITE)
+    }
+
+    # Keyboard navigation (Left/Right or A/D)
+    if input_key_pressed(39) || input_key_pressed(68) {
+        menu_sel++
+        if menu_sel > 3 { menu_sel = 0 }
+    }
+    if input_key_pressed(37) || input_key_pressed(65) {
+        menu_sel--
+        if menu_sel < 0 { menu_sel = 3 }
+    }
+
+    # 4 Menu Buttons (menu_layout.json: y=940, w=360, h=96, x=180/580/980/1380)
+    # Zero array allocations inside the per-frame loop!
+    bool activate = input_key_pressed(13) || input_key_pressed(32)
+
+    for int i = 0, i < 4, i++ {
+        float bx = 180.0 + i * 400.0
+        str blabel = tr("btn_play", "PLAY")
+        if i == 1 { blabel = tr("btn_options", "OPTIONS") }
+        else if i == 2 { blabel = tr("btn_credits", "CREDITS") }
+        else if i == 3 { blabel = tr("btn_quit", "QUIT") }
+
+        if mouse_in_menu_rect(bx, 940.0, 360.0, 96.0, win_w, win_h) {
+            menu_sel = i
+            if mouse_clicked { activate = true }
+        }
+
+        bool sel = (menu_sel == i)
+        float dx = bx * sx
+        float dy = 940.0 * sy
+        float dw = 360.0 * sx
+        float dh = 96.0 * sy
+
+        if opt_lang == 1 && tex_menu_btns != 0 {
+            # Exact Portuguese button sprites from menu_botoes.png (normal x=0, hover x=368)
+            float src_x = 0.0
+            if sel { src_x = 368.0 }
+            draw_texture_pro(tex_menu_btns, vec2(src_x, i * 104.0), vec2(360.0, 96.0),
+                             vec2(dx, dy), vec2(dw, dh), WHITE)
+        } else {
+            # Military olive plate + localized text (default English)
+            color bcol = color(0.40, 0.45, 0.30, 0.96)
+            color tcol = color(0.96, 0.96, 0.92, 1.0)
+            if sel {
+                bcol = color(0.54, 0.60, 0.38, 1.0)
+                tcol = GOLD_TEXT
+            }
+            draw_rect(dx - 3.0, dy - 3.0, dw + 6.0, dh + 6.0, color(0.18, 0.21, 0.14, 1.0))
+            draw_rect(dx, dy, dw, dh, bcol)
+            # Screen-space centered label
+            float lx = (bx + 115.0) * (win_w / 1920.0)
+            float ly = 975.0 * (win_h / 1080.0)
+            draw_text(blabel, lx, ly, ui_font_sz(22), tcol)
+        }
+    }
+
+    if activate {
+        if menu_sel == 0 {
+            score = 0
+            game_screen = TELA_JOGANDO
+            load_level(1)
+        } else if menu_sel == 1 {
+            opt_sel = 0
+            game_screen = TELA_OPCOES
+        } else if menu_sel == 2 {
+            game_screen = TELA_CREDITOS
+        } else {
+            save_options()
+            app_quit()
+        }
+    }
+}
+
+fn update_and_draw_options(float win_w, float win_h, float vis_w, float cam_zoom) {
+    camera2d_set(vec2(0.0, 0.0), cam_zoom)
+    if tex_menu_bg != 0 {
+        draw_texture_pro(tex_menu_bg, vec2(0.0, 0.0), vec2(1920.0, 1080.0),
+                         vec2(0.0, 0.0), vec2(vis_w, VIEW_H), color(0.45, 0.45, 0.45, 1.0))
+    } else {
+        draw_rect(0.0, 0.0, vis_w, VIEW_H, color(0.08, 0.10, 0.08, 1.0))
+    }
+
+    draw_military_panel(vis_w, vis_w * 0.16, 70.0, vis_w * 0.68, VIEW_H - 140.0)
+
+    # Navigation (Up/Down or W/S)
+    if input_key_pressed(40) || input_key_pressed(83) {
+        opt_sel++
+        if opt_sel > 5 { opt_sel = 0 }
+    }
+    if input_key_pressed(38) || input_key_pressed(87) {
+        opt_sel--
+        if opt_sel < 0 { opt_sel = 5 }
+    }
+
+    bool dec = input_key_pressed(37) || input_key_pressed(65)
+    bool inc = input_key_pressed(39) || input_key_pressed(68)
+    bool ok  = input_key_pressed(13) || input_key_pressed(32)
+
+    if opt_sel == 0 {
+        if dec { opt_volume = math_clamp(opt_volume - 0.1, 0.0, 1.0); apply_audio_volume(); save_options() }
+        if inc { opt_volume = math_clamp(opt_volume + 0.1, 0.0, 1.0); apply_audio_volume(); save_options() }
+    } else if opt_sel == 1 {
+        if dec && opt_font_size > 0 { opt_font_size--; save_options() }
+        if inc && opt_font_size < 2 { opt_font_size++; save_options() }
+    } else if opt_sel == 2 {
+        if dec { opt_font_style--; if opt_font_style < 0 { opt_font_style = 2 }; save_options() }
+        if inc { opt_font_style++; if opt_font_style > 2 { opt_font_style = 0 }; save_options() }
+    } else if opt_sel == 3 {
+        if dec || inc || ok {
+            if opt_lang == 0 { opt_lang = 1 } else { opt_lang = 0 }
+            save_options()
+        }
+    } else if opt_sel == 4 {
+        if ok { game_screen = TELA_TUTORIAL }
+    } else if opt_sel == 5 {
+        if ok { save_options(); game_screen = TELA_MENU }
+    }
+
+    if input_key_pressed(8) { # BACKSPACE
+        save_options()
+        game_screen = TELA_MENU
+    }
+
+    # Volume visual bar in world space
+    float bar_x = vis_w * 0.50
+    draw_rect(bar_x, 200.0, 220.0, 22.0, color(0.18, 0.20, 0.18, 1.0))
+    draw_rect(bar_x + 3.0, 203.0, 214.0 * opt_volume, 16.0, GREEN_TEXT)
+
+    # Labels
+    float tx = win_w * 0.22
+    draw_text(tr("opt_title", "OPTIONS"), win_w * 0.5 - 70.0, win_h * 0.14, ui_font_sz(28), GOLD_TEXT)
+
+    str fsz_txt = "Normal"
+    if opt_font_size == 0 { fsz_txt = "Small" }
+    else if opt_font_size == 2 { fsz_txt = "Large" }
+
+    str fst_txt = tr("style_normal", "Standard")
+    if opt_font_style == 1 { fst_txt = tr("style_bold", "High Contrast") }
+    else if opt_font_style == 2 { fst_txt = tr("style_military", "Military Gold") }
+
+    color c0 = ui_text_color(WHITE); if opt_sel == 0 { c0 = GOLD_TEXT }
+    color c1 = ui_text_color(WHITE); if opt_sel == 1 { c1 = GOLD_TEXT }
+    color c2 = ui_text_color(WHITE); if opt_sel == 2 { c2 = GOLD_TEXT }
+    color c3 = ui_text_color(WHITE); if opt_sel == 3 { c3 = GOLD_TEXT }
+    color c4 = ui_text_color(WHITE); if opt_sel == 4 { c4 = GOLD_TEXT }
+    color c5 = ui_text_color(WHITE); if opt_sel == 5 { c5 = GOLD_TEXT }
+
+    draw_text("< " + tr("opt_volume",     "Game Volume") + " >",                     tx, win_h * 0.28, ui_font_sz(20), c0)
+    draw_text("< " + tr("opt_font_size",  "Font Size") + ": " + fsz_txt + " >",       tx, win_h * 0.37, ui_font_sz(20), c1)
+    draw_text("< " + tr("opt_font_style", "Font Style") + ": " + fst_txt + " >",      tx, win_h * 0.46, ui_font_sz(20), c2)
+    draw_text("< " + tr("opt_language",   "Language: English") + " >",                tx, win_h * 0.55, ui_font_sz(20), c3)
+    draw_text("> " + tr("opt_tutorial",   "How to Play (Controls)"),                  tx, win_h * 0.64, ui_font_sz(20), c4)
+    draw_text("> " + tr("opt_back",       "Back to Menu"),                            tx, win_h * 0.73, ui_font_sz(20), c5)
+
+    draw_text(tr("opt_hint", "UP/DOWN: Select | LEFT/RIGHT: Change | ENTER: Open/Back"),
+              win_w * 0.22, win_h * 0.84, ui_font_sz(15), color(0.75, 0.80, 0.75, 1.0))
+}
+
+fn update_and_draw_tutorial(float win_w, float win_h, float vis_w, float cam_zoom) {
+    camera2d_set(vec2(0.0, 0.0), cam_zoom)
+    draw_rect(0.0, 0.0, vis_w, VIEW_H, color(0.06, 0.08, 0.07, 1.0))
+    draw_military_panel(vis_w, vis_w * 0.14, 70.0, vis_w * 0.72, VIEW_H - 140.0)
+
+    float tx = win_w * 0.20
+    draw_text(tr("tut_title",   "HOW TO PLAY — CONTROLS"), win_w * 0.5 - 170.0, win_h * 0.15, ui_font_sz(26), GOLD_TEXT)
+    draw_text(tr("tut_move",    "A / D or Left / Right : Move Pracinha"), tx, win_h * 0.27, ui_font_sz(18), ui_text_color(WHITE))
+    draw_text(tr("tut_run",     "SHIFT : Sprint faster"),                 tx, win_h * 0.35, ui_font_sz(18), ui_text_color(WHITE))
+    draw_text(tr("tut_jump",    "SPACE : Jump onto platforms"),           tx, win_h * 0.43, ui_font_sz(18), ui_text_color(WHITE))
+    draw_text(tr("tut_shoot",   "W or J : Shoot Rifle"),                  tx, win_h * 0.51, ui_font_sz(18), ui_text_color(WHITE))
+    draw_text(tr("tut_knife",   "F or K : Knife Melee Attack"),           tx, win_h * 0.59, ui_font_sz(18), ui_text_color(WHITE))
+    draw_text(tr("tut_grenade", "E or G : Throw Parabolic Grenade"),      tx, win_h * 0.67, ui_font_sz(18), ui_text_color(WHITE))
+    draw_text(tr("tut_sys",     "ESC: Minimize | Shift+F4: Close Game"),  tx, win_h * 0.75, ui_font_sz(16), color(0.80, 0.85, 0.80, 1.0))
+    draw_text(tr("tut_back",    "Press ENTER or BACKSPACE to return"),    win_w * 0.5 - 175.0, win_h * 0.84, ui_font_sz(17), GREEN_TEXT)
+
+    if input_key_pressed(13) || input_key_pressed(8) || input_key_pressed(32) {
+        game_screen = TELA_OPCOES
+    }
+}
+
+fn update_and_draw_credits(float win_w, float win_h, float vis_w, float cam_zoom) {
+    camera2d_set(vec2(0.0, 0.0), cam_zoom)
+    if tex_menu_bg != 0 {
+        draw_texture_pro(tex_menu_bg, vec2(0.0, 0.0), vec2(1920.0, 1080.0),
+                         vec2(0.0, 0.0), vec2(vis_w, VIEW_H), color(0.45, 0.45, 0.45, 1.0))
+    } else {
+        draw_rect(0.0, 0.0, vis_w, VIEW_H, color(0.07, 0.09, 0.08, 1.0))
+    }
+    draw_military_panel(vis_w, vis_w * 0.16, 110.0, vis_w * 0.68, VIEW_H - 220.0)
+
+    float tx = win_w * 0.22
+    draw_text(tr("cred_title",  "CREDITS"), win_w * 0.5 - 65.0, win_h * 0.22, ui_font_sz(28), GOLD_TEXT)
+    draw_text(tr("cred_dev",    "Development & Programming: Emerson"),               tx, win_h * 0.37, ui_font_sz(20), ui_text_color(WHITE))
+    draw_text(tr("cred_art",    "Art & Audio Assets: https://opengameart.org/ + AI"), tx, win_h * 0.48, ui_font_sz(19), ui_text_color(WHITE))
+    draw_text(tr("cred_engine", "Engine & Language: Simple (.si) — Pure C23"),       tx, win_h * 0.59, ui_font_sz(19), color(0.75, 0.92, 0.78, 1.0))
+    draw_text(tr("cred_back",   "Press ENTER or BACKSPACE to return"),               win_w * 0.5 - 175.0, win_h * 0.74, ui_font_sz(18), GREEN_TEXT)
+
+    if input_key_pressed(13) || input_key_pressed(8) || input_key_pressed(32) {
+        game_screen = TELA_MENU
+    }
+}
+
+fn update_and_draw_gameover(float win_w, float win_h, float vis_w, float cam_zoom) {
+    camera2d_set(vec2(0.0, 0.0), cam_zoom)
+    draw_rect(0.0, 0.0, vis_w, VIEW_H, color(0.14, 0.05, 0.05, 1.0))
+    draw_text(tr("gameover_title", "MISSION FAILED — GAME OVER"), win_w * 0.5 - 210.0, win_h * 0.36, ui_font_sz(30), RED_TEXT)
+    draw_text(tr("gameover_retry", "Press R or ENTER to Retry Level | M: Main Menu"), win_w * 0.5 - 235.0, win_h * 0.50, ui_font_sz(20), WHITE)
+    if input_key_pressed(82) || input_key_pressed(13) {
+        game_screen = TELA_JOGANDO
+        load_level(current_lvl)
+    } else if input_key_pressed(77) {
+        music_play(MUS_TITLE, 0.50)
+        game_screen = TELA_MENU
+    }
+}
+
+fn update_and_draw_victory(float win_w, float win_h, float vis_w, float cam_zoom) {
+    camera2d_set(vec2(0.0, 0.0), cam_zoom)
+    draw_rect(0.0, 0.0, vis_w, VIEW_H, color(0.08, 0.14, 0.10, 1.0))
+    draw_char_cell(tex_player, 227.0, 165.0, 17.0, 0, 0, vis_w * 0.5, GR_Y, 210.0, false, WHITE)
+    draw_text(tr("victory_title", "VICTORY! THE SNAKE HAS SMOKED!"), win_w * 0.5 - 245.0, win_h * 0.22, ui_font_sz(30), GOLD_TEXT)
+    draw_text(tr("victory_sub",   "Both Levels & Bosses Cleared! High Score Saved."), win_w * 0.5 - 235.0, win_h * 0.34, ui_font_sz(19), color(0.85, 0.96, 0.88, 1.0))
+    draw_text(tr("victory_again", "Press ENTER to Play Again | M: Main Menu"), win_w * 0.5 - 200.0, win_h * 0.46, ui_font_sz(20), GREEN_TEXT)
+    if input_key_pressed(13) {
+        score = 0
+        game_screen = TELA_JOGANDO
+        load_level(1)
+    } else if input_key_pressed(77) {
+        music_play(MUS_TITLE, 0.50)
+        game_screen = TELA_MENU
+    }
+}

@@ -1,0 +1,135 @@
+# ============================================================================
+# Jogo/mundo.si — Static pre-allocated pools & world simulation state
+# ============================================================================
+
+Plat      plats[16]
+int       plat_count = 0
+Enemy     enemies[6]
+int       enemy_count = 0
+Bullet    bullets[16]
+Grenade   grenades[6]
+Explosion explosions[6]
+
+for int _i = 0, _i < 16, _i++ {
+    plats[_i]   = Plat(0.0, 0.0, 0.0, 0.0, 0, 0)
+    bullets[_i] = Bullet()
+}
+for int _i = 0, _i < 6, _i++ {
+    enemies[_i] = Enemy(0, 0.0, GR_Y, 50)
+    Enemy _e0 = enemies[_i]
+    _e0.alive = false
+    grenades[_i]   = Grenade()
+    explosions[_i] = Explosion()
+}
+
+Player player = Player(140.0, GR_Y)
+
+int   game_screen = TELA_MENU
+int   current_lvl = 1
+float cam_x       = 0.0
+float shake_t     = 0.0
+float banner_t    = 0.0
+str   banner_msg  = ""
+int   menu_sel    = 0     # 0=Play, 1=Options, 2=Credits, 3=Quit
+int   opt_sel     = 0     # 0=Vol, 1=FontSize, 2=FontStyle, 3=Lang, 4=Tutorial, 5=Back
+
+fn set_plat(int idx, float x, float y, float w, float h, int kind, int style) {
+    Plat p = plats[idx]
+    p.set(x, y, w, h, kind, style)
+}
+
+fn set_enemy(int idx, int kind, float sx, float sy, int max_hp) {
+    Enemy e = enemies[idx]
+    e.reset(kind, sx, sy, max_hp)
+}
+
+fn clear_projectiles() {
+    for int i = 0, i < 16, i++ {
+        Bullet b = bullets[i]
+        b.active = false
+    }
+    for int i = 0, i < 6, i++ {
+        Grenade g = grenades[i]
+        g.active = false
+        Explosion xp = explosions[i]
+        xp.active = false
+    }
+}
+
+fn spawn_bullet(bool from_player, bool is_knife, float bx, float by, float dir, int dmg) {
+    for int i = 0, i < 16, i++ {
+        Bullet b = bullets[i]
+        if !b.active {
+            b.active = true
+            b.from_player = from_player
+            b.is_knife = is_knife
+            b.x = bx
+            b.y = by
+            float spd = 820.0
+            if !from_player { spd = 560.0 }
+            if is_knife { spd = 660.0 }
+            b.vx = dir * spd
+            b.dist = 0.0
+            b.dmg = dmg
+            b.frame = 0
+            b.anim_t = 0.0
+            return
+        }
+    }
+}
+
+fn spawn_grenade(bool from_player, float gx, float gy, float dir) {
+    for int i = 0, i < 6, i++ {
+        Grenade g = grenades[i]
+        if !g.active {
+            g.active = true
+            g.from_player = from_player
+            g.x = gx
+            g.y = gy
+            g.vx = dir * 420.0
+            g.vy = -480.0
+            g.fuse = 1.35
+            g.frame = 0
+            g.anim_t = 0.0
+            return
+        }
+    }
+}
+
+fn trigger_explosion(float ex, float ey, bool from_player) {
+    sfx_play(SFX_BOOM, 0.85, 1.0)
+    shake_t = 0.35
+
+    for int i = 0, i < 6, i++ {
+        Explosion xp = explosions[i]
+        if !xp.active {
+            xp.active = true
+            xp.x = ex
+            xp.y = ey
+            xp.scale = 1.35
+            xp.frame = 0
+            xp.anim_t = 0.0
+            break
+        }
+    }
+
+    float blast_r = 175.0
+    if from_player {
+        for int e = 0, e < enemy_count, e++ {
+            Enemy en = enemies[e]
+            if en.alive && en.state != ST_DYING {
+                float dx = en.x - ex
+                float dy = (en.y - 60.0) - ey
+                if math_sqrt(dx * dx + dy * dy) <= blast_r {
+                    en.take_damage(65)
+                }
+            }
+        }
+    } else {
+        float dx = player.x - ex
+        float dy = (player.y - 60.0) - ey
+        if math_sqrt(dx * dx + dy * dy) <= blast_r * 0.85 {
+            player.take_damage(24)
+        }
+    }
+}

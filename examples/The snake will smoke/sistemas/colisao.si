@@ -1,0 +1,27 @@
+# ============================================================================
+# Sistemas/colisao.si — Platform & ground probe collision helpers
+# ============================================================================
+
+fn resolve_actor_ground(float ax, float ay, float prev_y, float vy, float hw, float hh,
+                        int p_count) {
+    for int i = 0, i < p_count, i++ {
+        Plat pr = plats[i]
+        if collide_rect_2d(vec2(ax - hw, ay - hh), vec2(hw * 2.0, hh),
+                           vec2(pr.x, pr.y), vec2(pr.w, pr.h)) {
+            if vy >= 0.0 && prev_y <= pr.y + 24.0 {
+                return pr.y
+            }
+        }
+    }
+    return -1.0
+}
+
+fn has_ground_ahead(float probe_x, float feet_y, int p_count) {
+    for int p = 0, p < p_count, p++ {
+        Plat pr = plats[p]
+        if probe_x >= pr.x && probe_x <= pr.x + pr.w && pr.y >= feet_y - 16.0 && pr.y <= feet_y + 40.0 {
+            return true
+        }
+    }
+    return false
+}

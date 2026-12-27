@@ -1,0 +1,30 @@
+# ============================================================================
+# Entidades/plataforma.si — Solid ground and one-way platforms
+# ============================================================================
+
+class Plat {
+    float x
+    float y
+    float w
+    float h
+    int   kind      # 1 = solid ground/wall, 2 = one-way platform
+    int   style     # 0 = ground, 1 = metal platform, 2 = brick/bunker
+
+    fn init(float x, float y, float w, float h, int kind, int style) {
+        self.x = x
+        self.y = y
+        self.w = w
+        self.h = h
+        self.kind = kind
+        self.style = style
+    }
+
+    fn set(float x, float y, float w, float h, int kind, int style) {
+        self.x = x
+        self.y = y
+        self.w = w
+        self.h = h
+        self.kind = kind
+        self.style = style
+    }
+}

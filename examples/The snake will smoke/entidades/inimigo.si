@@ -1,0 +1,78 @@
+# ============================================================================
+# Entidades/inimigo.si — Enemy Soldier, Boss 1 (Assassin), Boss 2 (Heavy)
+# ============================================================================
+
+class Enemy {
+    bool  alive
+    int   kind          # 0 = Soldier, 1 = Boss 1 Assassin, 2 = Boss 2 Heavy
+    float x
+    float y
+    float vy
+    bool  on_ground
+    bool  facing_left
+    int   state
+    int   frame
+    float anim_t
+    int   hp
+    int   max_hp
+    float cd_shoot
+    float cd_gren
+    bool  action_done
+    float hurt_flash
+
+    fn init(int kind, float sx, float sy, int max_hp) {
+        self.alive = true
+        self.kind = kind
+        self.x = sx
+        self.y = sy
+        self.vy = 0.0
+        self.on_ground = false
+        self.facing_left = true
+        self.state = 0
+        self.frame = 0
+        self.anim_t = 0.0
+        self.hp = max_hp
+        self.max_hp = max_hp
+        self.cd_shoot = 1.0
+        self.cd_gren = 3.5
+        self.action_done = false
+        self.hurt_flash = 0.0
+    }
+
+    fn reset(int kind, float sx, float sy, int max_hp) {
+        self.alive = true
+        self.kind = kind
+        self.x = sx
+        self.y = sy
+        self.vy = 0.0
+        self.on_ground = false
+        self.facing_left = true
+        self.state = 0
+        self.frame = 0
+        self.anim_t = 0.0
+        self.hp = max_hp
+        self.max_hp = max_hp
+        self.cd_shoot = 1.0
+        self.cd_gren = 3.5
+        self.action_done = false
+        self.hurt_flash = 0.0
+    }
+
+    fn set_state(int st) {
+        if self.state == st { return }
+        self.state = st
+        self.frame = 0
+        self.anim_t = 0.0
+        self.action_done = false
+    }
+
+    fn take_damage(int amount) {
+        if !self.alive || self.state == 6 { return }
+        self.hp -= amount
+        self.hurt_flash = 0.16
+        if self.hp <= 0 {
+            self.hp = 0
+            self.set_state(6)
+        }
+    }
+}

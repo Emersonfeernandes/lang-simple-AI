@@ -252,7 +252,8 @@ static const SiNativeSig k_stdlib_sigs[] = {
     { "prefs_has_key",                SI_TYPE_BOOL,   1, { SI_TYPE_STR } },
     { "prefs_delete",                 SI_TYPE_VOID,   1, { SI_TYPE_STR } },
     { "prefs_delete_all",             SI_TYPE_VOID,   0, { SI_TYPE_VOID } },
-    { "prefs_save",                   SI_TYPE_BOOL,   0, { SI_TYPE_VOID } }
+    { "prefs_save",                   SI_TYPE_BOOL,   0, { SI_TYPE_VOID } },
+    { "json_get_str",                 SI_TYPE_STR,    3, { SI_TYPE_STR, SI_TYPE_STR, SI_TYPE_STR } }
 };
 
 const SiNativeSig* si_stdlib_lookup_sig(const char* name, uint32_t name_len) {
@@ -2126,6 +2127,133 @@ static SiValue nat_prefs_save(SiVM*, int, SiValue*) {
 }
 
 /* ============================================================================
+ * Q. Lightweight JSON String Lookup (Static Cache, Zero Malloc in Game Loop)
+ * Supports 1-level ("key") and 2-level ("section.key") UTF-8 JSON files.
+ * ============================================================================ */
+
+#define SI_JSON_BUF_MAX    32768
+#define SI_JSON_VAL_SLOTS  16
+#define SI_JSON_VAL_MAX    256
+
+static char g_json_cached_path[256];
+static char g_json_buf[SI_JSON_BUF_MAX];
+static bool g_json_loaded = false;
+static char g_json_vals[SI_JSON_VAL_SLOTS][SI_JSON_VAL_MAX];
+static int  g_json_val_cursor = 0;
+
+static bool json_load_cached(const char* path) {
+    if (!path || !path[0]) return false;
+    if (g_json_loaded && strcmp(g_json_cached_path, path) == 0) return true;
+    FILE* f = fopen(path, "rb");
+    if (!f) return false;
+    size_t n = fread(g_json_buf, 1, SI_JSON_BUF_MAX - 1, f);
+    fclose(f);
+    g_json_buf[n] = '\0';
+    snprintf(g_json_cached_path, sizeof(g_json_cached_path), "%.*s",
+             (int)(sizeof(g_json_cached_path) - 1), path);
+    g_json_loaded = true;
+    return true;
+}
+
+static const char* json_skip_ws(const char* p) {
+    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
+    return p;
+}
+
+static const char* json_find_key_in_object(const char* start, const char* key, size_t key_len) {
+    const char* p = json_skip_ws(start);
+    if (*p != '{') return nullptr;
+    p++;
+    int depth = 1;
+    while (*p && depth > 0) {
+        p = json_skip_ws(p);
+        if (*p == '}') {
+            depth--;
+            p++;
+            continue;
+        }
+        if (*p == '{') {
+            depth++;
+            p++;
+            continue;
+        }
+        if (*p == '"') {
+            const char* kstart = ++p;
+            while (*p && *p != '"') {
+                if (*p == '\\' && p[1]) p++;
+                p++;
+            }
+            size_t klen = (size_t)(p - kstart);
+            if (*p == '"') p++;
+            p = json_skip_ws(p);
+            if (*p == ':') {
+                p = json_skip_ws(p + 1);
+                if (depth == 1 && klen == key_len && memcmp(kstart, key, key_len) == 0) {
+                    return p;
+                }
+                if (*p == '{') {
+                    depth++;
+                    p++;
+                } else if (*p == '"') {
+                    p++;
+                    while (*p && *p != '"') {
+                        if (*p == '\\' && p[1]) p++;
+                        p++;
+                    }
+                    if (*p == '"') p++;
+                }
+            }
+            continue;
+        }
+        p++;
+    }
+    return nullptr;
+}
+
+static SiValue nat_json_get_str(SiVM*, int, SiValue* argv) {
+    const char* path = argv[0].as.s ? argv[0].as.s : "";
+    const char* full_key = argv[1].as.s ? argv[1].as.s : "";
+    const char* def_val = argv[2].as.s ? argv[2].as.s : "";
+
+    if (!json_load_cached(path) || !full_key[0]) {
+        return si_val_str(def_val);
+    }
+
+    const char* val_pos = nullptr;
+    const char* dot = strchr(full_key, '.');
+    if (dot) {
+        const char* sec = json_find_key_in_object(g_json_buf, full_key, (size_t)(dot - full_key));
+        if (sec) {
+            val_pos = json_find_key_in_object(sec, dot + 1, strlen(dot + 1));
+        }
+    } else {
+        val_pos = json_find_key_in_object(g_json_buf, full_key, strlen(full_key));
+    }
+
+    if (!val_pos || *val_pos != '"') {
+        return si_val_str(def_val);
+    }
+
+    char* out = g_json_vals[g_json_val_cursor];
+    g_json_val_cursor = (g_json_val_cursor + 1) % SI_JSON_VAL_SLOTS;
+    size_t j = 0;
+    val_pos++;
+    while (*val_pos && *val_pos != '"' && j + 1 < SI_JSON_VAL_MAX) {
+        if (*val_pos == '\\' && val_pos[1]) {
+            val_pos++;
+            if (*val_pos == 'n') out[j++] = '\n';
+            else if (*val_pos == 't') out[j++] = '\t';
+            else out[j++] = *val_pos;
+        } else {
+            out[j++] = *val_pos;
+        }
+        val_pos++;
+    }
+    out[j] = '\0';
+    return si_val_str(out);
+}
+
+/* ============================================================================
  * Bulk Registration in the VM (via si_register_native)
  * ============================================================================ */
 
@@ -2338,6 +2466,7 @@ bool si_stdlib_register_all(SiVM* vm) {
     ok &= si_register_native(vm, "prefs_delete",                 nat_prefs_delete);
     ok &= si_register_native(vm, "prefs_delete_all",             nat_prefs_delete_all);
     ok &= si_register_native(vm, "prefs_save",                   nat_prefs_save);
+    ok &= si_register_native(vm, "json_get_str",                 nat_json_get_str);
 
     return ok;
 }

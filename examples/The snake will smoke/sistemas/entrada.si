@@ -1,0 +1,20 @@
+# ============================================================================
+# Sistemas/entrada.si — Keyboard & mouse helpers (incl. click edge detection)
+# ============================================================================
+
+bool _prev_mouse_l = false
+bool mouse_clicked = false
+
+fn update_mouse_edge() {
+    bool down = input_mouse_button(0)
+    mouse_clicked = down && !_prev_mouse_l
+    _prev_mouse_l = down
+}
+
+# Checks if mouse cursor is inside a rectangle in virtual 1920x1080 menu coordinates
+fn mouse_in_menu_rect(float rx, float ry, float rw, float rh, float win_w, float win_h) {
+    vec2 mp = input_mouse_pos()
+    float mx = (mp.x / win_w) * 1920.0
+    float my = (mp.y / win_h) * 1080.0
+    return mx >= rx && mx <= rx + rw && my >= ry && my <= ry + rh
+}

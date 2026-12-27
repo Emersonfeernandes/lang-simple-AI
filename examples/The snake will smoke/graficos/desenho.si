@@ -1,0 +1,112 @@
+# ============================================================================
+# Graficos/desenho.si — Sprite cell, Assassin packed-atlas & parallax helpers
+# ============================================================================
+
+# Draw grid-aligned character frame anchored at feet (midbottom), compensating transparent bottom padding
+fn draw_char_cell(int tex, float cell_w, float cell_h, float pad_bottom, int row, int col,
+                  float feet_x, float feet_y, float draw_h, bool flip_x, color tint) {
+    if tex == 0 { return }
+    float scale = draw_h / cell_h
+    float dw = cell_w * scale
+    float dh = draw_h
+    float sx = col * cell_w
+    float sy = row * cell_h
+    float sw = cell_w
+    if flip_x { sw = -cell_w }
+    draw_texture_pro(tex, vec2(sx, sy), vec2(sw, cell_h),
+                     vec2(feet_x - dw * 0.5, feet_y - dh + pad_bottom * scale), vec2(dw, dh), tint)
+}
+
+# Draw a single packed atlas rect anchored at feet
+fn draw_packed_feet(int tex, float sx, float sy, float sw, float sh,
+                    float feet_x, float feet_y, float draw_h, bool flip_x, color tint) {
+    if tex == 0 || sh <= 0.0 { return }
+    float scale = draw_h / sh
+    float dw = sw * scale
+    float dh = draw_h
+    float rsw = sw
+    if flip_x { rsw = -sw }
+    draw_texture_pro(tex, vec2(sx, sy), vec2(rsw, sh),
+                     vec2(feet_x - dw * 0.5, feet_y - dh), vec2(dw, dh), tint)
+}
+
+# Boss 1 (Assassin) packed-atlas renderer (assassino_hd_0.png & assassino_hd_1.png, facing: right)
+fn draw_boss1_assassin(int st, int frame, float feet_x, float feet_y, float draw_h, bool flip_x, color tint) {
+    int f = frame
+    if st == ST_WALK || st == ST_RUN {
+        f = frame - (frame / 4) * 4
+        if f == 0 { draw_packed_feet(tex_boss1_a, 2469.0, 0.0, 586.0, 656.0, feet_x, feet_y, draw_h, flip_x, tint) }
+        else if f == 1 { draw_packed_feet(tex_boss1_a, 655.0, 0.0, 588.0, 679.0, feet_x, feet_y, draw_h, flip_x, tint) }
+        else if f == 2 { draw_packed_feet(tex_boss1_a, 1247.0, 0.0, 586.0, 667.0, feet_x, feet_y, draw_h, flip_x, tint) }
+        else { draw_packed_feet(tex_boss1_a, 3008.0, 2610.0, 580.0, 617.0, feet_x, feet_y, draw_h, flip_x, tint) }
+    } else if st == ST_MELEE {
+        f = frame - (frame / 5) * 5
+        if f == 0 { draw_packed_feet(tex_boss1_a, 1886.0, 707.0, 646.0, 625.0, feet_x, feet_y, draw_h, flip_x, tint) }
+        else if f == 1 { draw_packed_feet(tex_boss1_a, 1798.0, 1982.0, 612.0, 622.0, feet_x, feet_y, draw_h, flip_x, tint) }
+        else if f == 2 { draw_packed_feet(tex_boss1_a, 2927.0, 1982.0, 540.0, 621.0, feet_x, feet_y, draw_h, flip_x, tint) }
+        else if f == 3 { draw_packed_feet(tex_boss1_a, 0.0, 2610.0, 655.0, 621.0, feet_x, feet_y, draw_h, flip_x, tint) }
+        else { draw_packed_feet(tex_boss1_a, 2416.0, 1354.0, 600.0, 624.0, feet_x, feet_y, draw_h, flip_x, tint) }
+    } else if st == ST_SHOOT || st == ST_GRENADE {
+        f = frame - (frame / 5) * 5
+        if f == 0 { draw_packed_feet(tex_boss1_a, 3020.0, 1354.0, 612.0, 624.0, feet_x, feet_y, draw_h, flip_x, tint) }
+        else if f == 1 { draw_packed_feet(tex_boss1_a, 0.0, 1982.0, 669.0, 624.0, feet_x, feet_y, draw_h, flip_x, tint) }
+        else if f == 2 { draw_packed_feet(tex_boss1_a, 1124.0, 2610.0, 692.0, 619.0, feet_x, feet_y, draw_h, flip_x, tint) }
+        else if f == 3 { draw_packed_feet(tex_boss1_a, 673.0, 1982.0, 517.0, 624.0, feet_x, feet_y, draw_h, flip_x, tint) }
+        else { draw_packed_feet(tex_boss1_a, 1194.0, 1982.0, 600.0, 624.0, feet_x, feet_y, draw_h, flip_x, tint) }
+    } else if st == ST_DYING {
+        f = frame - (frame / 5) * 5
+        if f == 0 { draw_packed_feet(tex_boss1_b, 567.0, 0.0, 597.0, 612.0, feet_x, feet_y, draw_h, flip_x, tint) }
+        else if f == 1 { draw_packed_feet(tex_boss1_b, 1731.0, 1231.0, 501.0, 588.0, feet_x, feet_y, draw_h, flip_x, tint) }
+        else if f == 2 { draw_packed_feet(tex_boss1_b, 571.0, 618.0, 560.0, 606.0, feet_x, feet_y, draw_h, flip_x, tint) }
+        else if f == 3 { draw_packed_feet(tex_boss1_b, 667.0, 1827.0, 628.0, 581.0, feet_x, feet_y, draw_h, flip_x, tint) }
+        else { draw_packed_feet(tex_boss1_b, 2236.0, 1231.0, 753.0, 585.0, feet_x, feet_y, draw_h, flip_x, tint) }
+    } else {
+        f = frame - (frame / 4) * 4
+        if f == 0 { draw_packed_feet(tex_boss1_a, 0.0, 1354.0, 600.0, 624.0, feet_x, feet_y, draw_h, flip_x, tint) }
+        else if f == 1 { draw_packed_feet(tex_boss1_a, 604.0, 1354.0, 600.0, 624.0, feet_x, feet_y, draw_h, flip_x, tint) }
+        else if f == 2 { draw_packed_feet(tex_boss1_a, 1208.0, 1354.0, 600.0, 624.0, feet_x, feet_y, draw_h, flip_x, tint) }
+        else { draw_packed_feet(tex_boss1_a, 1812.0, 1354.0, 600.0, 624.0, feet_x, feet_y, draw_h, flip_x, tint) }
+    }
+}
+
+# Draw 5-layer parallax sky + mountains + forest from TileMap 1 (y=1905/2073) or TileMap 2 (y=1096/1264)
+fn draw_parallax_sky(int tex, float sky_y, float fg_y, float draw_cx, float vis_w) {
+    if tex == 0 { return }
+    # Layer 1: Full sky backdrop
+    draw_texture_pro(tex, vec2(0.0, sky_y), vec2(272.0, 160.0),
+                     vec2(draw_cx - 32.0, -16.0), vec2(vis_w + 64.0, GR_Y + 32.0), WHITE)
+
+    # Layer 2: Far mountains (0.15 parallax)
+    float m_w = 680.0
+    float m_off = math_repeat(draw_cx * 0.15, m_w)
+    for int i = 0, i < 5, i++ {
+        float bx = draw_cx - m_off + i * m_w - m_w
+        draw_texture_pro(tex, vec2(280.0, sky_y), vec2(272.0, 160.0),
+                         vec2(bx, GR_Y - 400.0), vec2(m_w, 400.0), WHITE)
+    }
+
+    # Layer 3: Near mountains (0.28 parallax)
+    float n_w = 1088.0
+    float n_off = math_repeat(draw_cx * 0.28, n_w)
+    for int i = 0, i < 4, i++ {
+        float bx = draw_cx - n_off + i * n_w - n_w
+        draw_texture_pro(tex, vec2(560.0, sky_y), vec2(544.0, 160.0),
+                         vec2(bx, GR_Y - 340.0), vec2(n_w, 340.0), WHITE)
+    }
+
+    # Layer 4: Forest trees silhouette (0.45 parallax)
+    float t_off = math_repeat(draw_cx * 0.45, n_w)
+    for int i = 0, i < 4, i++ {
+        float bx = draw_cx - t_off + i * n_w - n_w
+        draw_texture_pro(tex, vec2(1112.0, sky_y), vec2(544.0, 160.0),
+                         vec2(bx, GR_Y - 310.0), vec2(n_w, 320.0), WHITE)
+    }
+
+    # Layer 5: Foreground trees (0.65 parallax)
+    float f_off = math_repeat(draw_cx * 0.65, n_w)
+    for int i = 0, i < 4, i++ {
+        float bx = draw_cx - f_off + i * n_w - n_w
+        draw_texture_pro(tex, vec2(0.0, fg_y), vec2(544.0, 160.0),
+                         vec2(bx, GR_Y - 260.0), vec2(n_w, 270.0), WHITE)
+    }
+}

@@ -1,0 +1,21 @@
+# ============================================================================
+# Entidades/explosao.si — Animated grenade blast effect
+# ============================================================================
+
+class Explosion {
+    bool  active
+    float x
+    float y
+    float scale
+    int   frame
+    float anim_t
+
+    fn init() {
+        self.active = false
+        self.x = 0.0
+        self.y = 0.0
+        self.scale = 1.2
+        self.frame = 0
+        self.anim_t = 0.0
+    }
+}

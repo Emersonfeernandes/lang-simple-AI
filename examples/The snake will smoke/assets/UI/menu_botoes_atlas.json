@@ -1,0 +1,252 @@
+{
+ "frames": {
+  "btn_jogar_normal": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 360,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 360,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 360,
+    "h": 96
+   }
+  },
+  "btn_jogar_hover": {
+   "frame": {
+    "x": 368,
+    "y": 0,
+    "w": 360,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 360,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 360,
+    "h": 96
+   }
+  },
+  "btn_jogar_pressed": {
+   "frame": {
+    "x": 736,
+    "y": 0,
+    "w": 360,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 360,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 360,
+    "h": 96
+   }
+  },
+  "btn_opcoes_normal": {
+   "frame": {
+    "x": 0,
+    "y": 104,
+    "w": 360,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 360,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 360,
+    "h": 96
+   }
+  },
+  "btn_opcoes_hover": {
+   "frame": {
+    "x": 368,
+    "y": 104,
+    "w": 360,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 360,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 360,
+    "h": 96
+   }
+  },
+  "btn_opcoes_pressed": {
+   "frame": {
+    "x": 736,
+    "y": 104,
+    "w": 360,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 360,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 360,
+    "h": 96
+   }
+  },
+  "btn_creditos_normal": {
+   "frame": {
+    "x": 0,
+    "y": 208,
+    "w": 360,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 360,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 360,
+    "h": 96
+   }
+  },
+  "btn_creditos_hover": {
+   "frame": {
+    "x": 368,
+    "y": 208,
+    "w": 360,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 360,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 360,
+    "h": 96
+   }
+  },
+  "btn_creditos_pressed": {
+   "frame": {
+    "x": 736,
+    "y": 208,
+    "w": 360,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 360,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 360,
+    "h": 96
+   }
+  },
+  "btn_sair_normal": {
+   "frame": {
+    "x": 0,
+    "y": 312,
+    "w": 360,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 360,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 360,
+    "h": 96
+   }
+  },
+  "btn_sair_hover": {
+   "frame": {
+    "x": 368,
+    "y": 312,
+    "w": 360,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 360,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 360,
+    "h": 96
+   }
+  },
+  "btn_sair_pressed": {
+   "frame": {
+    "x": 736,
+    "y": 312,
+    "w": 360,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 360,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 360,
+    "h": 96
+   }
+  }
+ },
+ "meta": {
+  "image": "menu_botoes.png",
+  "size": {
+   "w": 1096,
+   "h": 416
+  },
+  "scale": "1"
+ }
+}

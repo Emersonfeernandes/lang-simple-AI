@@ -1,0 +1,40 @@
+{
+ "resolution": [
+  1920,
+  1080
+ ],
+ "background": "menu_fundo_1920x1080.png",
+ "logo": {
+  "file": "logo_cobra_fumando.png",
+  "x": 321,
+  "y": 30,
+  "w": 1277,
+  "h": 860
+ },
+ "buttons": {
+  "btn_JOGAR": {
+   "x": 180,
+   "y": 940,
+   "w": 360,
+   "h": 96
+  },
+  "btn_OPÇÕES": {
+   "x": 580,
+   "y": 940,
+   "w": 360,
+   "h": 96
+  },
+  "btn_CRÉDITOS": {
+   "x": 980,
+   "y": 940,
+   "w": 360,
+   "h": 96
+  },
+  "btn_SAIR": {
+   "x": 1380,
+   "y": 940,
+   "w": 360,
+   "h": 96
+  }
+ }
+}

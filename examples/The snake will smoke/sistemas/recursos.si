@@ -1,0 +1,78 @@
+# ============================================================================
+# Sistemas/recursos.si — Asset path auto-detection, textures & audio paths
+# Note: All persistent paths use literal string constants (chunk str_arena),
+# never temporary string concatenations, so they remain valid forever!
+# ============================================================================
+
+bool _use_repo_root = false
+int _probe_tex = texture_load("examples/The snake will smoke/assets/player/pracinha_spritesheet.png")
+if _probe_tex != 0 {
+    texture_unload(_probe_tex)
+    _use_repo_root = true
+}
+
+str I18N_PATH = "assets/i18n/strings.json"
+str MUS_TITLE = "assets/music_ambient/Juhani Junkala [Retro Game Music Pack] Title Screen.wav"
+str MUS_LVL1  = "assets/music_ambient/Juhani Junkala [Retro Game Music Pack] Level 1.wav"
+str MUS_LVL2  = "assets/music_ambient/Juhani Junkala [Retro Game Music Pack] Level 2.wav"
+str MUS_END   = "assets/music_ambient/Juhani Junkala [Retro Game Music Pack] Ending.wav"
+str SFX_RIFLE = "assets/sound_effect/shot/mosin.wav"
+str SFX_ENEMY = "assets/sound_effect/shot/sks.wav"
+str SFX_BOSS  = "assets/sound_effect/shot/shotty.wav"
+str SFX_KNIFE = "assets/sound_effect/shot/cz.wav"
+str SFX_BOOM  = "assets/sound_effect/Chunky Explosion.mp3"
+
+int tex_player       = 0
+int tex_soldier      = 0
+int tex_boss1_a      = 0
+int tex_boss1_b      = 0
+int tex_boss2        = 0
+int tex_tilemap1     = 0
+int tex_tilemap2     = 0
+int tex_menu_bg      = 0
+int tex_menu_logo_en = 0
+int tex_menu_logo_pt = 0
+int tex_menu_btns    = 0
+
+if _use_repo_root {
+    I18N_PATH = "examples/The snake will smoke/assets/i18n/strings.json"
+    MUS_TITLE = "examples/The snake will smoke/assets/music_ambient/Juhani Junkala [Retro Game Music Pack] Title Screen.wav"
+    MUS_LVL1  = "examples/The snake will smoke/assets/music_ambient/Juhani Junkala [Retro Game Music Pack] Level 1.wav"
+    MUS_LVL2  = "examples/The snake will smoke/assets/music_ambient/Juhani Junkala [Retro Game Music Pack] Level 2.wav"
+    MUS_END   = "examples/The snake will smoke/assets/music_ambient/Juhani Junkala [Retro Game Music Pack] Ending.wav"
+    SFX_RIFLE = "examples/The snake will smoke/assets/sound_effect/shot/mosin.wav"
+    SFX_ENEMY = "examples/The snake will smoke/assets/sound_effect/shot/sks.wav"
+    SFX_BOSS  = "examples/The snake will smoke/assets/sound_effect/shot/shotty.wav"
+    SFX_KNIFE = "examples/The snake will smoke/assets/sound_effect/shot/cz.wav"
+    SFX_BOOM  = "examples/The snake will smoke/assets/sound_effect/Chunky Explosion.mp3"
+
+    tex_player       = texture_load("examples/The snake will smoke/assets/player/pracinha_spritesheet.png")
+    tex_soldier      = texture_load("examples/The snake will smoke/assets/enemy/soldado_inimigo_spritesheet.png")
+    tex_boss1_a      = texture_load("examples/The snake will smoke/assets/assassino_boss_1/assassino_hd_0.png")
+    tex_boss1_b      = texture_load("examples/The snake will smoke/assets/assassino_boss_1/assassino_hd_1.png")
+    tex_boss2        = texture_load("examples/The snake will smoke/assets/enemy/boss_spritesheet.png")
+    tex_tilemap1     = texture_load("examples/The snake will smoke/assets/tilemaps/ww2_tilemap.png")
+    tex_tilemap2     = texture_load("examples/The snake will smoke/assets/tilemaps/ww2_tilemap2.png")
+    tex_menu_bg      = texture_load("examples/The snake will smoke/assets/UI/menu_fundo_1920x1080.png")
+    tex_menu_logo_en = texture_load("examples/The snake will smoke/assets/UI/logo_the_snake_will_smoke.png")
+    tex_menu_logo_pt = texture_load("examples/The snake will smoke/assets/UI/logo_cobra_fumando.png")
+    tex_menu_btns    = texture_load("examples/The snake will smoke/assets/UI/menu_botoes.png")
+} else {
+    tex_player       = texture_load("assets/player/pracinha_spritesheet.png")
+    tex_soldier      = texture_load("assets/enemy/soldado_inimigo_spritesheet.png")
+    tex_boss1_a      = texture_load("assets/assassino_boss_1/assassino_hd_0.png")
+    tex_boss1_b      = texture_load("assets/assassino_boss_1/assassino_hd_1.png")
+    tex_boss2        = texture_load("assets/enemy/boss_spritesheet.png")
+    tex_tilemap1     = texture_load("assets/tilemaps/ww2_tilemap.png")
+    tex_tilemap2     = texture_load("assets/tilemaps/ww2_tilemap2.png")
+    tex_menu_bg      = texture_load("assets/UI/menu_fundo_1920x1080.png")
+    tex_menu_logo_en = texture_load("assets/UI/logo_the_snake_will_smoke.png")
+    tex_menu_logo_pt = texture_load("assets/UI/logo_cobra_fumando.png")
+    tex_menu_btns    = texture_load("assets/UI/menu_botoes.png")
+}
+
+if tex_player   != 0 { texture_set_filter(tex_player,   true) }
+if tex_soldier  != 0 { texture_set_filter(tex_soldier,  true) }
+if tex_boss2    != 0 { texture_set_filter(tex_boss2,    true) }
+if tex_tilemap1 != 0 { texture_set_filter(tex_tilemap1, true) }
+if tex_tilemap2 != 0 { texture_set_filter(tex_tilemap2, true) }

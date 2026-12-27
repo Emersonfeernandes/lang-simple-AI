@@ -1,0 +1,148 @@
+# ============================================================================
+# Graficos/renderizador.si — Gameplay world renderer (TileMap 1 & 2) & HUD
+# ============================================================================
+
+fn render_gameplay(float draw_cx, float shy, float vis_w, float win_w, float win_h, float cam_zoom) {
+    camera2d_set(vec2(draw_cx, shy), cam_zoom)
+
+    # 1. Sky + 5-layer Parallax Mountains & Forest (TileMap 1 for Level 1, TileMap 2 for Level 2)
+    if current_lvl == 1 {
+        draw_parallax_sky(tex_tilemap1, 1905.0, 2073.0, draw_cx, vis_w)
+        if tex_tilemap1 != 0 {
+            for int d = 0, d < 8, d++ {
+                float dx_bg = 180.0 + d * 460.0
+                if dx_bg < draw_cx - 320.0 || dx_bg > draw_cx + vis_w + 320.0 { continue }
+                draw_texture_pro(tex_tilemap1, vec2(336.0, 392.0), vec2(256.0, 88.0),
+                                 vec2(dx_bg + 90.0, GR_Y - 56.0), vec2(165.0, 58.0), WHITE)
+                draw_texture_pro(tex_tilemap1, vec2(712.0, 392.0), vec2(128.0, 72.0),
+                                 vec2(dx_bg + 320.0, GR_Y - 46.0), vec2(96.0, 50.0), WHITE)
+            }
+        }
+    } else {
+        draw_parallax_sky(tex_tilemap2, 1096.0, 1264.0, draw_cx, vis_w)
+        if tex_tilemap2 != 0 {
+            for int d = 0, d < 8, d++ {
+                float dx_bg = 160.0 + d * 440.0
+                if dx_bg < draw_cx - 320.0 || dx_bg > draw_cx + vis_w + 320.0 { continue }
+                draw_texture_pro(tex_tilemap2, vec2(32.0, 1040.0), vec2(64.0, 48.0),
+                                 vec2(dx_bg + 60.0, GR_Y - 64.0), vec2(96.0, 68.0), WHITE)
+                draw_texture_pro(tex_tilemap2, vec2(224.0, 1056.0), vec2(32.0, 32.0),
+                                 vec2(dx_bg + 200.0, GR_Y - 48.0), vec2(48.0, 48.0), WHITE)
+                draw_texture_pro(tex_tilemap2, vec2(288.0, 1056.0), vec2(64.0, 32.0),
+                                 vec2(dx_bg + 300.0, GR_Y - 34.0), vec2(96.0, 40.0), WHITE)
+            }
+        }
+    }
+
+    # 2. Ground & Platforms
+    for int i = 0, i < plat_count, i++ {
+        Plat pr = plats[i]
+        if pr.x + pr.w < draw_cx - 64.0 || pr.x > draw_cx + vis_w + 64.0 { continue }
+        if current_lvl == 1 && tex_tilemap1 != 0 {
+            if pr.style == 0 {
+                draw_texture_pro(tex_tilemap1, vec2(256.0, 0.0), vec2(128.0, 128.0),
+                                 vec2(pr.x, pr.y), vec2(pr.w, pr.h), WHITE)
+            } else if pr.style == 1 {
+                draw_texture_pro(tex_tilemap1, vec2(384.0, 128.0), vec2(128.0, 128.0),
+                                 vec2(pr.x, pr.y), vec2(pr.w, pr.h), WHITE)
+            } else {
+                draw_texture_pro(tex_tilemap1, vec2(896.0, 128.0), vec2(128.0, 128.0),
+                                 vec2(pr.x, pr.y), vec2(pr.w, pr.h), WHITE)
+            }
+        } else if tex_tilemap2 != 0 {
+            if pr.style == 0 {
+                draw_rect(pr.x, pr.y, pr.w, pr.h, color(0.62, 0.50, 0.34, 1.0))
+                draw_rect(pr.x, pr.y, pr.w, 12.0, color(0.46, 0.38, 0.24, 1.0))
+            } else if pr.style == 1 {
+                draw_texture_pro(tex_tilemap1, vec2(384.0, 128.0), vec2(128.0, 128.0),
+                                 vec2(pr.x, pr.y), vec2(pr.w, pr.h), color(0.82, 0.72, 0.85, 1.0))
+            } else {
+                draw_texture_pro(tex_tilemap1, vec2(896.0, 128.0), vec2(128.0, 128.0),
+                                 vec2(pr.x, pr.y), vec2(pr.w, pr.h), color(0.78, 0.68, 0.82, 1.0))
+            }
+        } else {
+            draw_rect(pr.x, pr.y, pr.w, pr.h, color(0.35, 0.35, 0.35, 1.0))
+        }
+    }
+
+    # 3. Enemies, Boss 1 (Assassin) & Boss 2 (Heavy Commander)
+    for int e = 0, e < enemy_count, e++ {
+        Enemy en = enemies[e]
+        if !en.alive { continue }
+        if en.x < draw_cx - 260.0 || en.x > draw_cx + vis_w + 260.0 { continue }
+
+        color etint = WHITE
+        if en.hurt_flash > 0.0 { etint = color(1.0, 0.35, 0.35, 1.0) }
+
+        if en.kind == EN_BOSS_1 {
+            draw_boss1_assassin(en.state, en.frame, en.x, en.y, 195.0, en.facing_left, etint)
+        } else if en.kind == EN_BOSS_2 {
+            # boss_spritesheet.png (357x255): 17px transparent below feet, facing: "left"
+            draw_char_cell(tex_boss2, 357.0, 255.0, 17.0, en.state, en.frame, en.x, en.y, 215.0, !en.facing_left, etint)
+        } else {
+            # soldado_inimigo_spritesheet.png (431x308): 32px transparent below feet, facing: "right"
+            draw_char_cell(tex_soldier, 431.0, 308.0, 32.0, en.state, en.frame, en.x, en.y, 165.0, en.facing_left, etint)
+        }
+
+        if en.state != ST_DYING {
+            float bar_w = 68.0
+            float bar_y = en.y - 165.0
+            if en.kind == EN_BOSS_1 { bar_w = 120.0; bar_y = en.y - 205.0 }
+            else if en.kind == EN_BOSS_2 { bar_w = 136.0; bar_y = en.y - 224.0 }
+            float hr = en.hp * 1.0 / en.max_hp
+            draw_rect(en.x - bar_w * 0.5, bar_y, bar_w, 8.0, color(0.12, 0.12, 0.12, 0.85))
+            draw_rect(en.x - bar_w * 0.5, bar_y, bar_w * hr, 8.0, color(0.92, 0.18, 0.18, 1.0))
+        }
+    }
+
+    # 4. Player (Pracinha — 227x165: 17px transparent below feet)
+    bool blink = (player.invuln_t > 0.0 && math_sin(time_elapsed() * 42.0) > 0.0)
+    if !blink {
+        draw_char_cell(tex_player, 227.0, 165.0, 17.0, player.state, player.frame, player.x, player.y, 165.0, player.facing_left, WHITE)
+    }
+
+    # 5. Bullets & Boss 1 Throwing Knives
+    for int i = 0, i < 16, i++ {
+        Bullet b = bullets[i]
+        if !b.active { continue }
+        bool bflip = b.vx < 0.0
+        if b.is_knife && tex_boss1_b != 0 {
+            float kw = 180.0
+            if bflip { kw = -180.0 }
+            draw_texture_pro(tex_boss1_b, vec2(2617.0, 1827.0), vec2(kw, 60.0),
+                             vec2(b.x - 24.0, b.y - 10.0), vec2(48.0, 18.0), WHITE)
+        } else {
+            float bw = 48.0
+            if bflip { bw = -48.0 }
+            draw_texture_pro(tex_player, vec2(144.0 + b.frame * 48.0, 1320.0), vec2(bw, 32.0),
+                             vec2(b.x - 20.0, b.y - 12.0), vec2(40.0, 24.0), WHITE)
+        }
+    }
+
+    # 6. Grenades & Explosions
+    for int i = 0, i < 6, i++ {
+        Grenade g = grenades[i]
+        if !g.active { continue }
+        draw_texture_pro(tex_player, vec2(g.frame * 32.0, 1320.0), vec2(32.0, 32.0),
+                         vec2(g.x - 14.0, g.y - 14.0), vec2(28.0, 28.0), WHITE)
+    }
+    for int i = 0, i < 6, i++ {
+        Explosion xp = explosions[i]
+        if !xp.active { continue }
+        float sz = 160.0 * xp.scale
+        draw_texture_pro(tex_player, vec2(xp.frame * 160.0, 1352.0), vec2(160.0, 160.0),
+                         vec2(xp.x - sz * 0.5, xp.y - sz * 0.65), vec2(sz, sz), WHITE)
+    }
+
+    # 7. Fixed Screen-Space HUD
+    float hp_r = player.hp * 1.0 / player.max_hp
+    draw_rect(draw_cx + 18.0, 18.0, 210.0, 22.0, color(0.08, 0.08, 0.10, 0.85))
+    draw_rect(draw_cx + 21.0, 21.0, 204.0 * hp_r, 16.0, color(0.18, 0.82, 0.30, 1.0))
+
+    draw_text(tr("hud_hp", "PRACINHA HP"), 24.0, 44.0, ui_font_sz(15), ui_text_color(color(0.92, 0.95, 0.98, 1.0)))
+    if banner_t > 0.0 {
+        draw_text(banner_msg, win_w * 0.5 - 230.0, win_h * 0.16, ui_font_sz(24), GOLD_TEXT)
+    }
+    draw_text(tr("hud_controls", "A/D: Move | SHIFT: Run | SPACE: Jump | W/J: Shoot | F/K: Knife | E/G: Grenade"),
+              20.0, win_h - 28.0, ui_font_sz(15), ui_text_color(color(0.92, 0.94, 0.97, 1.0)))
+}

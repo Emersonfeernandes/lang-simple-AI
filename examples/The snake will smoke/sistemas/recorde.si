@@ -1,0 +1,33 @@
+# ============================================================================
+# Sistemas/recorde.si — PlayerPrefs persistence for High Score & Options
+# ============================================================================
+
+int score      = 0
+int high_score = 0
+
+fn load_saved_prefs() {
+    high_score     = prefs_get_int("tsws_highscore", 0)
+    opt_lang       = prefs_get_int("tsws_lang", 0)
+    opt_volume     = math_clamp(prefs_get_float("tsws_volume", 0.70), 0.0, 1.0)
+    opt_font_size  = prefs_get_int("tsws_font_size", 1)
+    opt_font_style = prefs_get_int("tsws_font_style", 0)
+    if opt_lang < 0 || opt_lang > 1 { opt_lang = 0 }
+    if opt_font_size < 0 || opt_font_size > 2 { opt_font_size = 1 }
+    if opt_font_style < 0 || opt_font_style > 2 { opt_font_style = 0 }
+}
+
+fn save_options() {
+    prefs_set_int("tsws_lang", opt_lang)
+    prefs_set_float("tsws_volume", opt_volume)
+    prefs_set_int("tsws_font_size", opt_font_size)
+    prefs_set_int("tsws_font_style", opt_font_style)
+    prefs_save()
+}
+
+fn save_best_score() {
+    if score > high_score {
+        high_score = score
+        prefs_set_int("tsws_highscore", high_score)
+        prefs_save()
+    }
+}

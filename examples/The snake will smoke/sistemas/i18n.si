@@ -1,0 +1,47 @@
+# ============================================================================
+# Sistemas/i18n.si — Localization (JSON: en default / pt_BR) & Options State
+# ============================================================================
+
+int   opt_lang       = 0      # 0 = English (default), 1 = Portuguese (Brazil)
+float opt_volume     = 0.70   # 0.0 .. 1.0 (controls music + SFX volume)
+int   opt_font_size  = 1      # 0 = Small (-2), 1 = Normal (0), 2 = Large (+4)
+int   opt_font_style = 0      # 0 = Standard, 1 = High Contrast, 2 = Military Gold
+
+fn tr(str key, str fallback) {
+    str prefix = "en."
+    if opt_lang == 1 {
+        prefix = "pt_BR."
+    }
+    return json_get_str(I18N_PATH, prefix + key, fallback)
+}
+
+fn ui_font_sz(int base_sz) {
+    if opt_font_size == 0 { return base_sz - 2 }
+    if opt_font_size == 2 { return base_sz + 4 }
+    return base_sz
+}
+
+fn ui_text_color(color base_col) {
+    if opt_font_style == 1 {
+        return color(1.0, 1.0, 1.0, 1.0)
+    }
+    if opt_font_style == 2 {
+        return color(0.98, 0.86, 0.30, 1.0)
+    }
+    return base_col
+}
+
+fn sfx_play(str path, float gain, float pitch) {
+    float v = gain * opt_volume
+    if v > 0.01 {
+        audio_play_2d(path, v, pitch)
+    }
+}
+
+fn music_play(str path, float gain) {
+    audio_play_music(path, gain * opt_volume, true)
+}
+
+fn apply_audio_volume() {
+    audio_set_music_volume(0.50 * opt_volume)
+}

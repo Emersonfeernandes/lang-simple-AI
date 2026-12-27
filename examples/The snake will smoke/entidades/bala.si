@@ -1,0 +1,29 @@
+# ============================================================================
+# Entidades/bala.si — Rifle bullets and Boss 1 Assassin throwing knives
+# ============================================================================
+
+class Bullet {
+    bool  active
+    bool  from_player
+    bool  is_knife
+    float x
+    float y
+    float vx
+    float dist
+    int   dmg
+    int   frame
+    float anim_t
+
+    fn init() {
+        self.active = false
+        self.from_player = true
+        self.is_knife = false
+        self.x = 0.0
+        self.y = 0.0
+        self.vx = 0.0
+        self.dist = 0.0
+        self.dmg = 15
+        self.frame = 0
+        self.anim_t = 0.0
+    }
+}

@@ -1,0 +1,1779 @@
+{
+ "textures": [
+  {
+   "image": "assassino_hd_0.png",
+   "format": "RGBA8888",
+   "size": {
+    "w": 3902,
+    "h": 3851
+   },
+   "scale": 1,
+   "frames": [
+    {
+     "filename": "attack_00",
+     "frame": {
+      "x": 1886,
+      "y": 707,
+      "w": 646,
+      "h": 625
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 291,
+      "y": 214,
+      "w": 646,
+      "h": 625
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "attack_01",
+     "frame": {
+      "x": 1798,
+      "y": 1982,
+      "w": 612,
+      "h": 622
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 260,
+      "y": 217,
+      "w": 612,
+      "h": 622
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "attack_02",
+     "frame": {
+      "x": 2927,
+      "y": 1982,
+      "w": 540,
+      "h": 621
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 247,
+      "y": 218,
+      "w": 540,
+      "h": 621
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "attack_03",
+     "frame": {
+      "x": 0,
+      "y": 2610,
+      "w": 655,
+      "h": 621
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 317,
+      "y": 218,
+      "w": 655,
+      "h": 621
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "attack_05",
+     "frame": {
+      "x": 2345,
+      "y": 3235,
+      "w": 530,
+      "h": 614
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 424,
+      "y": 225,
+      "w": 530,
+      "h": 614
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "attack_06",
+     "frame": {
+      "x": 2414,
+      "y": 1982,
+      "w": 509,
+      "h": 622
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 368,
+      "y": 217,
+      "w": 509,
+      "h": 622
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "attack_07",
+     "frame": {
+      "x": 2416,
+      "y": 1354,
+      "w": 600,
+      "h": 624
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 292,
+      "y": 215,
+      "w": 600,
+      "h": 624
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "dying_03",
+     "frame": {
+      "x": 623,
+      "y": 707,
+      "w": 657,
+      "h": 630
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 100,
+      "y": 211,
+      "w": 657,
+      "h": 630
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "dying_04",
+     "frame": {
+      "x": 0,
+      "y": 0,
+      "w": 651,
+      "h": 703
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 47,
+      "y": 151,
+      "w": 651,
+      "h": 703
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "hurt_00",
+     "frame": {
+      "x": 3343,
+      "y": 3235,
+      "w": 559,
+      "h": 614
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 358,
+      "y": 225,
+      "w": 559,
+      "h": 614
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "hurt_03",
+     "frame": {
+      "x": 2536,
+      "y": 707,
+      "w": 602,
+      "h": 625
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 282,
+      "y": 214,
+      "w": 602,
+      "h": 625
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "idle_00",
+     "frame": {
+      "x": 3142,
+      "y": 707,
+      "w": 600,
+      "h": 624
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 292,
+      "y": 215,
+      "w": 600,
+      "h": 624
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "idle_01",
+     "frame": {
+      "x": 1185,
+      "y": 3235,
+      "w": 576,
+      "h": 614
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 327,
+      "y": 224,
+      "w": 576,
+      "h": 614
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "idle_05",
+     "frame": {
+      "x": 1765,
+      "y": 3235,
+      "w": 576,
+      "h": 614
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 327,
+      "y": 224,
+      "w": 576,
+      "h": 614
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "idle_06",
+     "frame": {
+      "x": 0,
+      "y": 1354,
+      "w": 600,
+      "h": 624
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 292,
+      "y": 215,
+      "w": 600,
+      "h": 624
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "idle_07",
+     "frame": {
+      "x": 604,
+      "y": 1354,
+      "w": 600,
+      "h": 624
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 292,
+      "y": 215,
+      "w": 600,
+      "h": 624
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "idle_08",
+     "frame": {
+      "x": 1208,
+      "y": 1354,
+      "w": 600,
+      "h": 624
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 292,
+      "y": 215,
+      "w": 600,
+      "h": 624
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "idle_09",
+     "frame": {
+      "x": 1812,
+      "y": 1354,
+      "w": 600,
+      "h": 624
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 292,
+      "y": 215,
+      "w": 600,
+      "h": 624
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "jump_01",
+     "frame": {
+      "x": 578,
+      "y": 3235,
+      "w": 603,
+      "h": 615
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 333,
+      "y": 145,
+      "w": 603,
+      "h": 615
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "jump_05",
+     "frame": {
+      "x": 1820,
+      "y": 2610,
+      "w": 582,
+      "h": 618
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 366,
+      "y": 155,
+      "w": 582,
+      "h": 618
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "run_01",
+     "frame": {
+      "x": 2469,
+      "y": 0,
+      "w": 586,
+      "h": 656
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 284,
+      "y": 198,
+      "w": 586,
+      "h": 656
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "run_02",
+     "frame": {
+      "x": 655,
+      "y": 0,
+      "w": 588,
+      "h": 679
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 284,
+      "y": 204,
+      "w": 588,
+      "h": 679
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "run_03",
+     "frame": {
+      "x": 1247,
+      "y": 0,
+      "w": 586,
+      "h": 667
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 284,
+      "y": 198,
+      "w": 586,
+      "h": 667
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "run_04",
+     "frame": {
+      "x": 3008,
+      "y": 2610,
+      "w": 580,
+      "h": 617
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 284,
+      "y": 206,
+      "w": 580,
+      "h": 617
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "throw_00",
+     "frame": {
+      "x": 3020,
+      "y": 1354,
+      "w": 612,
+      "h": 624
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 280,
+      "y": 215,
+      "w": 612,
+      "h": 624
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "throw_01",
+     "frame": {
+      "x": 0,
+      "y": 1982,
+      "w": 669,
+      "h": 624
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 222,
+      "y": 215,
+      "w": 669,
+      "h": 624
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "throw_02",
+     "frame": {
+      "x": 1124,
+      "y": 2610,
+      "w": 692,
+      "h": 619
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 195,
+      "y": 220,
+      "w": 692,
+      "h": 619
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "throw_03",
+     "frame": {
+      "x": 673,
+      "y": 1982,
+      "w": 517,
+      "h": 624
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 372,
+      "y": 215,
+      "w": 517,
+      "h": 624
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "throw_04",
+     "frame": {
+      "x": 2879,
+      "y": 3235,
+      "w": 460,
+      "h": 614
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 424,
+      "y": 225,
+      "w": 460,
+      "h": 614
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "throw_05",
+     "frame": {
+      "x": 659,
+      "y": 2610,
+      "w": 461,
+      "h": 621
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 424,
+      "y": 218,
+      "w": 461,
+      "h": 621
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "throw_06",
+     "frame": {
+      "x": 1194,
+      "y": 1982,
+      "w": 600,
+      "h": 624
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 292,
+      "y": 215,
+      "w": 600,
+      "h": 624
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "walk_00",
+     "frame": {
+      "x": 2406,
+      "y": 2610,
+      "w": 598,
+      "h": 617
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 293,
+      "y": 214,
+      "w": 598,
+      "h": 617
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "walk_01",
+     "frame": {
+      "x": 0,
+      "y": 707,
+      "w": 619,
+      "h": 643
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 283,
+      "y": 207,
+      "w": 619,
+      "h": 643
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "walk_02",
+     "frame": {
+      "x": 1837,
+      "y": 0,
+      "w": 628,
+      "h": 661
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 280,
+      "y": 204,
+      "w": 628,
+      "h": 661
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "walk_03",
+     "frame": {
+      "x": 3059,
+      "y": 0,
+      "w": 619,
+      "h": 652
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 283,
+      "y": 207,
+      "w": 619,
+      "h": 652
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "walk_04",
+     "frame": {
+      "x": 1284,
+      "y": 707,
+      "w": 598,
+      "h": 625
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 293,
+      "y": 214,
+      "w": 598,
+      "h": 625
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "walk_05",
+     "frame": {
+      "x": 0,
+      "y": 3235,
+      "w": 574,
+      "h": 616
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 303,
+      "y": 207,
+      "w": 574,
+      "h": 616
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    }
+   ]
+  },
+  {
+   "image": "assassino_hd_1.png",
+   "format": "RGBA8888",
+   "size": {
+    "w": 3997,
+    "h": 2410
+   },
+   "scale": 1,
+   "frames": [
+    {
+     "filename": "attack_04",
+     "frame": {
+      "x": 1736,
+      "y": 0,
+      "w": 562,
+      "h": 611
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 410,
+      "y": 228,
+      "w": 562,
+      "h": 611
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "dying_00",
+     "frame": {
+      "x": 567,
+      "y": 0,
+      "w": 597,
+      "h": 612
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 314,
+      "y": 227,
+      "w": 597,
+      "h": 612
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "dying_01",
+     "frame": {
+      "x": 1731,
+      "y": 1231,
+      "w": 501,
+      "h": 588
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 283,
+      "y": 269,
+      "w": 501,
+      "h": 588
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "dying_02",
+     "frame": {
+      "x": 571,
+      "y": 618,
+      "w": 560,
+      "h": 606
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 235,
+      "y": 259,
+      "w": 560,
+      "h": 606
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "dying_05",
+     "frame": {
+      "x": 667,
+      "y": 1827,
+      "w": 628,
+      "h": 581
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 4,
+      "y": 273,
+      "w": 628,
+      "h": 581
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "dying_06",
+     "frame": {
+      "x": 0,
+      "y": 1827,
+      "w": 663,
+      "h": 583
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 0,
+      "y": 271,
+      "w": 663,
+      "h": 583
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "dying_07",
+     "frame": {
+      "x": 2236,
+      "y": 1231,
+      "w": 753,
+      "h": 585
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 0,
+      "y": 269,
+      "w": 753,
+      "h": 585
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "hurt_01",
+     "frame": {
+      "x": 2993,
+      "y": 1231,
+      "w": 525,
+      "h": 583
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 312,
+      "y": 256,
+      "w": 525,
+      "h": 583
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "hurt_02",
+     "frame": {
+      "x": 0,
+      "y": 0,
+      "w": 563,
+      "h": 614
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 330,
+      "y": 225,
+      "w": 563,
+      "h": 614
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "idle_02",
+     "frame": {
+      "x": 1135,
+      "y": 618,
+      "w": 548,
+      "h": 604
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 365,
+      "y": 233,
+      "w": 548,
+      "h": 604
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "idle_03",
+     "frame": {
+      "x": 2843,
+      "y": 618,
+      "w": 518,
+      "h": 593
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 405,
+      "y": 243,
+      "w": 518,
+      "h": 593
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "idle_04",
+     "frame": {
+      "x": 1687,
+      "y": 618,
+      "w": 548,
+      "h": 604
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 365,
+      "y": 233,
+      "w": 548,
+      "h": 604
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "jump_00",
+     "frame": {
+      "x": 1299,
+      "y": 1827,
+      "w": 587,
+      "h": 568
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 277,
+      "y": 255,
+      "w": 587,
+      "h": 568
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "jump_02",
+     "frame": {
+      "x": 0,
+      "y": 618,
+      "w": 567,
+      "h": 609
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 383,
+      "y": 45,
+      "w": 567,
+      "h": 609
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "jump_03",
+     "frame": {
+      "x": 1143,
+      "y": 1231,
+      "w": 584,
+      "h": 589
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 364,
+      "y": 0,
+      "w": 584,
+      "h": 589
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "jump_04",
+     "frame": {
+      "x": 2880,
+      "y": 0,
+      "w": 533,
+      "h": 610
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 417,
+      "y": 65,
+      "w": 533,
+      "h": 610
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "jump_06",
+     "frame": {
+      "x": 1890,
+      "y": 1827,
+      "w": 595,
+      "h": 560
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 276,
+      "y": 270,
+      "w": 595,
+      "h": 560
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "jump_07",
+     "frame": {
+      "x": 2239,
+      "y": 618,
+      "w": 600,
+      "h": 600
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 292,
+      "y": 233,
+      "w": 600,
+      "h": 600
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "knife_projectile_00",
+     "frame": {
+      "x": 2617,
+      "y": 1827,
+      "w": 180,
+      "h": 60
+     },
+     "rotated": false,
+     "trimmed": false,
+     "spriteSourceSize": {
+      "x": 0,
+      "y": 0,
+      "w": 180,
+      "h": 60
+     },
+     "sourceSize": {
+      "w": 180,
+      "h": 60
+     },
+     "pivot": {
+      "x": 0.5,
+      "y": 0.5
+     }
+    },
+    {
+     "filename": "knife_projectile_01",
+     "frame": {
+      "x": 2489,
+      "y": 1827,
+      "w": 60,
+      "h": 180
+     },
+     "rotated": false,
+     "trimmed": false,
+     "spriteSourceSize": {
+      "x": 0,
+      "y": 0,
+      "w": 60,
+      "h": 180
+     },
+     "sourceSize": {
+      "w": 60,
+      "h": 180
+     },
+     "pivot": {
+      "x": 0.5,
+      "y": 0.5
+     }
+    },
+    {
+     "filename": "knife_projectile_02",
+     "frame": {
+      "x": 2801,
+      "y": 1827,
+      "w": 180,
+      "h": 60
+     },
+     "rotated": false,
+     "trimmed": false,
+     "spriteSourceSize": {
+      "x": 0,
+      "y": 0,
+      "w": 180,
+      "h": 60
+     },
+     "sourceSize": {
+      "w": 180,
+      "h": 60
+     },
+     "pivot": {
+      "x": 0.5,
+      "y": 0.5
+     }
+    },
+    {
+     "filename": "knife_projectile_03",
+     "frame": {
+      "x": 2553,
+      "y": 1827,
+      "w": 60,
+      "h": 180
+     },
+     "rotated": false,
+     "trimmed": false,
+     "spriteSourceSize": {
+      "x": 0,
+      "y": 0,
+      "w": 60,
+      "h": 180
+     },
+     "sourceSize": {
+      "w": 60,
+      "h": 180
+     },
+     "pivot": {
+      "x": 0.5,
+      "y": 0.5
+     }
+    },
+    {
+     "filename": "run_00",
+     "frame": {
+      "x": 3417,
+      "y": 0,
+      "w": 580,
+      "h": 609
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 284,
+      "y": 206,
+      "w": 580,
+      "h": 609
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "run_05",
+     "frame": {
+      "x": 3365,
+      "y": 618,
+      "w": 570,
+      "h": 592
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 287,
+      "y": 198,
+      "w": 570,
+      "h": 592
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "run_06",
+     "frame": {
+      "x": 574,
+      "y": 1231,
+      "w": 565,
+      "h": 590
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 289,
+      "y": 204,
+      "w": 565,
+      "h": 590
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "run_07",
+     "frame": {
+      "x": 0,
+      "y": 1231,
+      "w": 570,
+      "h": 592
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 287,
+      "y": 198,
+      "w": 570,
+      "h": 592
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "walk_06",
+     "frame": {
+      "x": 1168,
+      "y": 0,
+      "w": 564,
+      "h": 611
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 307,
+      "y": 204,
+      "w": 564,
+      "h": 611
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    },
+    {
+     "filename": "walk_07",
+     "frame": {
+      "x": 2302,
+      "y": 0,
+      "w": 574,
+      "h": 610
+     },
+     "rotated": false,
+     "trimmed": true,
+     "spriteSourceSize": {
+      "x": 303,
+      "y": 207,
+      "w": 574,
+      "h": 610
+     },
+     "sourceSize": {
+      "w": 972,
+      "h": 883
+     },
+     "pivot": {
+      "x": 0.61317,
+      "y": 0.95243
+     }
+    }
+   ]
+  }
+ ],
+ "animations": {
+  "idle": {
+   "frames": [
+    "idle_00",
+    "idle_01",
+    "idle_02",
+    "idle_03",
+    "idle_04",
+    "idle_05",
+    "idle_06",
+    "idle_07",
+    "idle_08",
+    "idle_09"
+   ],
+   "frameRate": 12,
+   "loop": true
+  },
+  "walk": {
+   "frames": [
+    "walk_00",
+    "walk_01",
+    "walk_02",
+    "walk_03",
+    "walk_04",
+    "walk_05",
+    "walk_06",
+    "walk_07"
+   ],
+   "frameRate": 12,
+   "loop": true
+  },
+  "run": {
+   "frames": [
+    "run_00",
+    "run_01",
+    "run_02",
+    "run_03",
+    "run_04",
+    "run_05",
+    "run_06",
+    "run_07"
+   ],
+   "frameRate": 16,
+   "loop": true
+  },
+  "attack": {
+   "frames": [
+    "attack_00",
+    "attack_01",
+    "attack_02",
+    "attack_03",
+    "attack_04",
+    "attack_05",
+    "attack_06",
+    "attack_07"
+   ],
+   "frameRate": 18,
+   "loop": false
+  },
+  "throw": {
+   "frames": [
+    "throw_00",
+    "throw_01",
+    "throw_02",
+    "throw_03",
+    "throw_04",
+    "throw_05",
+    "throw_06"
+   ],
+   "frameRate": 14,
+   "loop": false
+  },
+  "jump": {
+   "frames": [
+    "jump_00",
+    "jump_01",
+    "jump_02",
+    "jump_03",
+    "jump_04",
+    "jump_05",
+    "jump_06",
+    "jump_07"
+   ],
+   "frameRate": 12,
+   "loop": false
+  },
+  "hurt": {
+   "frames": [
+    "hurt_00",
+    "hurt_01",
+    "hurt_02",
+    "hurt_03"
+   ],
+   "frameRate": 12,
+   "loop": false
+  },
+  "dying": {
+   "frames": [
+    "dying_00",
+    "dying_01",
+    "dying_02",
+    "dying_03",
+    "dying_04",
+    "dying_05",
+    "dying_06",
+    "dying_07"
+   ],
+   "frameRate": 10,
+   "loop": false
+  },
+  "knife_projectile": {
+   "frames": [
+    "knife_projectile_00",
+    "knife_projectile_01",
+    "knife_projectile_02",
+    "knife_projectile_03"
+   ],
+   "frameRate": 20,
+   "loop": true
+  }
+ },
+ "meta": {
+  "facing": "right",
+  "sourceSize": {
+   "w": 972,
+   "h": 883
+  }
+ }
+}

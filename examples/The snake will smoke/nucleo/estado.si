@@ -1,0 +1,17 @@
+# ============================================================================
+# Nucleo/estado.si — Actor animation & combat state constants
+# ============================================================================
+
+int ST_IDLE    = 0
+int ST_WALK    = 1
+int ST_RUN     = 2
+int ST_SHOOT   = 3
+int ST_MELEE   = 4
+int ST_JUMP    = 5
+int ST_DYING   = 6
+int ST_GRENADE = 7
+
+# Enemy kinds
+int EN_SOLDIER   = 0
+int EN_BOSS_1    = 1   # Level 1 Boss: Assassin (assassino_boss_1)
+int EN_BOSS_2    = 2   # Level 2 Boss: Heavy Commander (boss_spritesheet)

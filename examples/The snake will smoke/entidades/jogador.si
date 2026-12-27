@@ -1,0 +1,75 @@
+# ============================================================================
+# Entidades/jogador.si — Pracinha (Player) entity
+# ============================================================================
+
+class Player {
+    float x
+    float y
+    float vy
+    bool  on_ground
+    bool  facing_left
+    int   state
+    int   frame
+    float anim_t
+    int   hp
+    int   max_hp
+    int   grenades
+    float invuln_t
+    float shoot_cd
+    float gren_cd
+    bool  action_done
+
+    fn init(float sx, float sy) {
+        self.x = sx
+        self.y = sy
+        self.vy = 0.0
+        self.on_ground = false
+        self.facing_left = false
+        self.state = 0
+        self.frame = 0
+        self.anim_t = 0.0
+        self.hp = 100
+        self.max_hp = 100
+        self.grenades = 5
+        self.invuln_t = 0.0
+        self.shoot_cd = 0.0
+        self.gren_cd = 0.0
+        self.action_done = false
+    }
+
+    fn reset(float sx, float sy) {
+        self.x = sx
+        self.y = sy
+        self.vy = 0.0
+        self.on_ground = false
+        self.facing_left = false
+        self.state = 0
+        self.frame = 0
+        self.anim_t = 0.0
+        self.hp = 100
+        self.max_hp = 100
+        self.grenades = 5
+        self.invuln_t = 0.0
+        self.shoot_cd = 0.0
+        self.gren_cd = 0.0
+        self.action_done = false
+    }
+
+    fn set_state(int st) {
+        if self.state == st { return }
+        self.state = st
+        self.frame = 0
+        self.anim_t = 0.0
+        self.action_done = false
+    }
+
+    fn take_damage(int amount) {
+        if self.state == 6 || self.invuln_t > 0.0 { return }
+        self.hp -= amount
+        self.invuln_t = 0.65
+        if self.hp <= 0 {
+            self.hp = 0
+            self.set_state(6)
+        }
+    }
+}
