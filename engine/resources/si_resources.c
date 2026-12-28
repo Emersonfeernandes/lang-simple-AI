@@ -335,7 +335,6 @@ SiHandle si_model_load(const char* filepath) {
         free(fbuf);
         return SI_HANDLE_NULL;
     }
-    free(fbuf);
 
     size_t total_verts = 0, total_inds = 0;
     for (size_t mi = 0; mi < data->meshes_count; mi++) {
@@ -357,6 +356,7 @@ SiHandle si_model_load(const char* filepath) {
 
     if (total_verts == 0 || total_inds == 0) {
         cgltf_free(data);
+        free(fbuf);
         return SI_HANDLE_NULL;
     }
 
@@ -376,6 +376,7 @@ SiHandle si_model_load(const char* filepath) {
         (mdl.has_skin && (!mdl.skinned_pos || !mdl.joints || !mdl.weights))) {
         free_model_data(&mdl);
         cgltf_free(data);
+        free(fbuf);
         return SI_HANDLE_NULL;
     }
 
@@ -517,6 +518,7 @@ SiHandle si_model_load(const char* filepath) {
     }
 
     cgltf_free(data);
+    free(fbuf);
     upload_model_vbos(&mdl);
 
     for (uint16_t i = 0; i < SI_MAX_MODELS; i++) {
@@ -646,12 +648,12 @@ SiHandle si_anim_load(const char* filepath) {
         free(fbuf);
         return SI_HANDLE_NULL;
     }
-    free(fbuf);
 
     int count = (int)data->animations_count;
     SiAnimClipData* clips = (SiAnimClipData*)calloc((size_t)count, sizeof(SiAnimClipData));
     if (!clips) {
         cgltf_free(data);
+        free(fbuf);
         return SI_HANDLE_NULL;
     }
 
@@ -700,6 +702,7 @@ SiHandle si_anim_load(const char* filepath) {
         }
     }
     cgltf_free(data);
+    free(fbuf);
 
     for (uint16_t i = 0; i < SI_MAX_ANIM_SETS; i++) {
         if (!g_anm_pool[i].active) {
