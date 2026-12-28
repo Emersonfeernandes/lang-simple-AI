@@ -41,7 +41,8 @@ typedef struct {
     float*    skinned_pos;  /* Deformed positions (3 floats/vert, if has_skin) */
     float*    normals;      /* 3 floats/vert */
     float*    texcoords;    /* 2 floats/vert */
-    uint16_t* joints;       /* 4 bone indices/vert */
+    uint16_t* joints;       /* 4 bone indices/vert (CPU fallback) */
+    float*    joints_f;     /* 4 float bone indices/vert (GLSL 1.20 GPU skinning) */
     float*    weights;      /* 4 bone weights/vert */
     uint32_t* indices;      /* 3 indices/triangle */
     int       vertex_count;
@@ -53,14 +54,18 @@ typedef struct {
 
     /* Skeletal hierarchy (glTF skin) */
     bool      has_skin;
+    bool      skin_ready;
     int       bone_count;
     float     armature_mat[16]; /* World transform of root bone's parent node */
     SiBoneDef bones[SI_MAX_BONES];
+    float     skin_mats[SI_MAX_BONES * 16]; /* Latest bone palette for GPU skinning */
 
     /* GPU VRAM buffers */
     GLuint    vbo_pos;
     GLuint    vbo_nrm;
     GLuint    vbo_uv;
+    GLuint    vbo_joints;
+    GLuint    vbo_weights;
     GLuint    ebo_idx;
 } SiModelData;
 

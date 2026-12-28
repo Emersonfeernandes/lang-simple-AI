@@ -29,8 +29,14 @@ PFNGLUNIFORM3FPROC               si_glUniform3f          = NULL;
 PFNGLUNIFORM4FPROC               si_glUniform4f          = NULL;
 PFNGLUNIFORMMATRIX4FVPROC        si_glUniformMatrix4fv   = NULL;
 
-static bool g_has_vbos    = false;
-static bool g_has_shaders = false;
+PFNGLGETATTRIBLOCATIONPROC       si_glGetAttribLocation        = NULL;
+PFNGLENABLEVERTEXATTRIBARRAYPROC si_glEnableVertexAttribArray  = NULL;
+PFNGLDISABLEVERTEXATTRIBARRAYPROC si_glDisableVertexAttribArray = NULL;
+PFNGLVERTEXATTRIBPOINTERPROC     si_glVertexAttribPointer      = NULL;
+
+static bool g_has_vbos         = false;
+static bool g_has_shaders      = false;
+static bool g_has_gpu_skinning = false;
 
 #define SI_LOAD_GL(dst, name)                                     \
     do {                                                          \
@@ -68,6 +74,11 @@ void si_gl_load_extensions(void) {
     SI_LOAD_GL(si_glUniform4f,           "glUniform4f");
     SI_LOAD_GL(si_glUniformMatrix4fv,    "glUniformMatrix4fv");
 
+    SI_LOAD_GL(si_glGetAttribLocation,        "glGetAttribLocation");
+    SI_LOAD_GL(si_glEnableVertexAttribArray,  "glEnableVertexAttribArray");
+    SI_LOAD_GL(si_glDisableVertexAttribArray, "glDisableVertexAttribArray");
+    SI_LOAD_GL(si_glVertexAttribPointer,      "glVertexAttribPointer");
+
     g_has_vbos = (si_glGenBuffers && si_glBindBuffer &&
                   si_glBufferData && si_glDeleteBuffers);
 
@@ -78,6 +89,11 @@ void si_gl_load_extensions(void) {
                      si_glGetProgramiv && si_glUseProgram &&
                      si_glDeleteProgram && si_glGetUniformLocation &&
                      si_glUniform1f && si_glUniform3f);
+
+    g_has_gpu_skinning = (g_has_vbos && g_has_shaders &&
+                          si_glUniform1i && si_glUniform4f && si_glUniformMatrix4fv &&
+                          si_glGetAttribLocation && si_glEnableVertexAttribArray &&
+                          si_glDisableVertexAttribArray && si_glVertexAttribPointer);
 }
 
 bool si_gl_has_vbos(void) {
@@ -86,4 +102,8 @@ bool si_gl_has_vbos(void) {
 
 bool si_gl_has_shaders(void) {
     return g_has_shaders;
+}
+
+bool si_gl_has_gpu_skinning(void) {
+    return g_has_gpu_skinning;
 }

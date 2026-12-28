@@ -74,6 +74,19 @@ static void upload_model_vbos(SiModelData* m) {
                         (GLsizeiptr)((size_t)m->vertex_count * 2 * sizeof(float)),
                         m->texcoords, GL_STATIC_DRAW);
     }
+    if (m->has_skin && m->joints_f && m->weights) {
+        si_glGenBuffers(1, &m->vbo_joints);
+        si_glBindBuffer(GL_ARRAY_BUFFER, m->vbo_joints);
+        si_glBufferData(GL_ARRAY_BUFFER,
+                        (GLsizeiptr)((size_t)m->vertex_count * 4 * sizeof(float)),
+                        m->joints_f, GL_STATIC_DRAW);
+
+        si_glGenBuffers(1, &m->vbo_weights);
+        si_glBindBuffer(GL_ARRAY_BUFFER, m->vbo_weights);
+        si_glBufferData(GL_ARRAY_BUFFER,
+                        (GLsizeiptr)((size_t)m->vertex_count * 4 * sizeof(float)),
+                        m->weights, GL_STATIC_DRAW);
+    }
     if (m->indices) {
         si_glGenBuffers(1, &m->ebo_idx);
         si_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m->ebo_idx);
@@ -88,10 +101,12 @@ static void upload_model_vbos(SiModelData* m) {
 static void free_model_data(SiModelData* m) {
     if (!m) return;
     if (si_gl_has_vbos()) {
-        if (m->vbo_pos) si_glDeleteBuffers(1, &m->vbo_pos);
-        if (m->vbo_nrm) si_glDeleteBuffers(1, &m->vbo_nrm);
-        if (m->vbo_uv)  si_glDeleteBuffers(1, &m->vbo_uv);
-        if (m->ebo_idx) si_glDeleteBuffers(1, &m->ebo_idx);
+        if (m->vbo_pos)     si_glDeleteBuffers(1, &m->vbo_pos);
+        if (m->vbo_nrm)     si_glDeleteBuffers(1, &m->vbo_nrm);
+        if (m->vbo_uv)      si_glDeleteBuffers(1, &m->vbo_uv);
+        if (m->vbo_joints)  si_glDeleteBuffers(1, &m->vbo_joints);
+        if (m->vbo_weights) si_glDeleteBuffers(1, &m->vbo_weights);
+        if (m->ebo_idx)     si_glDeleteBuffers(1, &m->ebo_idx);
     }
     for (int i = 0; i < m->submesh_count; i++) {
         GLuint tid = m->submeshes[i].gl_tex;
@@ -108,6 +123,7 @@ static void free_model_data(SiModelData* m) {
     free(m->normals);
     free(m->texcoords);
     free(m->joints);
+    free(m->joints_f);
     free(m->weights);
     free(m->indices);
     memset(m, 0, sizeof(*m));
@@ -364,16 +380,20 @@ SiHandle si_model_load(const char* filepath) {
     memset(&mdl, 0, sizeof(mdl));
     mat4_identity(mdl.armature_mat);
     mdl.has_skin    = (data->skins_count > 0 && data->skins[0].joints_count > 0);
+    for (int bi = 0; bi < SI_MAX_BONES; bi++) {
+        mat4_identity(&mdl.skin_mats[bi * 16]);
+    }
     mdl.positions   = (float*)calloc(total_verts * 3, sizeof(float));
     mdl.skinned_pos = mdl.has_skin ? (float*)calloc(total_verts * 3, sizeof(float)) : NULL;
     mdl.normals     = (float*)calloc(total_verts * 3, sizeof(float));
     mdl.texcoords   = (float*)calloc(total_verts * 2, sizeof(float));
     mdl.joints      = mdl.has_skin ? (uint16_t*)calloc(total_verts * 4, sizeof(uint16_t)) : NULL;
+    mdl.joints_f    = mdl.has_skin ? (float*)calloc(total_verts * 4, sizeof(float)) : NULL;
     mdl.weights     = mdl.has_skin ? (float*)calloc(total_verts * 4, sizeof(float)) : NULL;
     mdl.indices     = (uint32_t*)calloc(total_inds, sizeof(uint32_t));
 
     if (!mdl.positions || !mdl.normals || !mdl.texcoords || !mdl.indices ||
-        (mdl.has_skin && (!mdl.skinned_pos || !mdl.joints || !mdl.weights))) {
+        (mdl.has_skin && (!mdl.skinned_pos || !mdl.joints || !mdl.joints_f || !mdl.weights))) {
         free_model_data(&mdl);
         cgltf_free(data);
         free(fbuf);
@@ -422,8 +442,9 @@ SiHandle si_model_load(const char* filepath) {
                     if (jnt_acc && v < jnt_acc->count) cgltf_accessor_read_uint(jnt_acc, v, j4, 4);
                     if (wgt_acc && v < wgt_acc->count) cgltf_accessor_read_float(wgt_acc, v, w4, 4);
                     for (int k = 0; k < 4; k++) {
-                        mdl.joints[(v_off + v) * 4 + k]  = (uint16_t)j4[k];
-                        mdl.weights[(v_off + v) * 4 + k] = w4[k];
+                        mdl.joints[(v_off + v) * 4 + k]   = (uint16_t)j4[k];
+                        mdl.joints_f[(v_off + v) * 4 + k] = (float)j4[k];
+                        mdl.weights[(v_off + v) * 4 + k]  = w4[k];
                     }
                 }
             }

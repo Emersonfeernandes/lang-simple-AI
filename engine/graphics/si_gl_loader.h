@@ -35,9 +35,16 @@ extern PFNGLUNIFORM3FPROC               si_glUniform3f;
 extern PFNGLUNIFORM4FPROC               si_glUniform4f;
 extern PFNGLUNIFORMMATRIX4FVPROC        si_glUniformMatrix4fv;
 
+/* Vertex Attributes (for GLSL GPU Skinning) */
+extern PFNGLGETATTRIBLOCATIONPROC       si_glGetAttribLocation;
+extern PFNGLENABLEVERTEXATTRIBARRAYPROC si_glEnableVertexAttribArray;
+extern PFNGLDISABLEVERTEXATTRIBARRAYPROC si_glDisableVertexAttribArray;
+extern PFNGLVERTEXATTRIBPOINTERPROC     si_glVertexAttribPointer;
+
 /* Loads modern OpenGL entry points via wglGetProcAddress after context creation. */
 void si_gl_load_extensions(void);
 bool si_gl_has_vbos(void);
 bool si_gl_has_shaders(void);
+bool si_gl_has_gpu_skinning(void);
 
 #endif /* SI_ENGINE_GL_LOADER_H */
