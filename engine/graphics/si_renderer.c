@@ -17,6 +17,8 @@ static bool    g_mode_2d       = false;
 static SiVec3  g_light_dir     = { 0.4f, 0.8f, 0.5f };
 static SiColor g_light_diffuse = { 0.85f, 0.85f, 0.85f, 1.0f };
 static SiColor g_light_ambient = { 0.35f, 0.35f, 0.35f, 1.0f };
+static SiColor g_fog_color     = { 0.78f, 0.78f, 0.78f, 1.0f };
+static float   g_fog_density   = 0.0f;
 
 void si_renderer_set_clear_color(SiColor col) { g_clear_color = col; }
 SiColor si_renderer_get_clear_color(void)     { return g_clear_color; }
@@ -31,6 +33,11 @@ void si_light_set_dir(SiVec3 dir, SiColor col, float intensity) {
 
 void si_light_set_ambient(SiColor col) {
     g_light_ambient = col;
+}
+
+void si_fog_set(SiColor col, float density) {
+    g_fog_color = col;
+    g_fog_density = density > 0.0f ? density : 0.0f;
 }
 
 static void ensure_hud_font(void) {
@@ -168,25 +175,53 @@ void si_renderer_end_frame(void) {
 void si_renderer_render_engine_3d(SiEngineContext* engine) {
     if (!engine) return;
 
+    /* 0. Dynamic Shadow Map Pass (2048x2048 Depth FBO from directional light) */
+    si_renderer3d_render_shadow_pass(engine->cam_target, g_light_dir);
+    glViewport(0, 0, g_si_plat.width > 0 ? g_si_plat.width : 1280,
+               g_si_plat.height > 0 ? g_si_plat.height : 720);
+
     float aspect = (g_si_plat.height > 0)
         ? ((float)g_si_plat.width / (float)g_si_plat.height)
         : (16.0f / 9.0f);
     float fov = engine->cam_fov > 1.0f ? engine->cam_fov : 45.0f;
 
-    float proj[16], view[16];
-    make_perspective(proj, fov, aspect, 0.1f, 500.0f);
+    float proj[16], view[16], vp[16];
+    make_perspective(proj, fov, aspect, 0.35f, 2500.0f);
     make_look_at(view, engine->cam_pos, engine->cam_target, (SiVec3){ 0.0f, 1.0f, 0.0f });
+
+    /* Compute View-Projection matrix for 3D Frustum Culling */
+    for (int c = 0; c < 4; c++) {
+        for (int r = 0; r < 4; r++) {
+            vp[c * 4 + r] =
+                proj[0 * 4 + r] * view[c * 4 + 0] +
+                proj[1 * 4 + r] * view[c * 4 + 1] +
+                proj[2 * 4 + r] * view[c * 4 + 2] +
+                proj[3 * 4 + r] * view[c * 4 + 3];
+        }
+    }
+    si_renderer3d_set_frustum(vp);
 
     glEnable(GL_DEPTH_TEST);
     glDisable(GL_TEXTURE_2D);
+
+    if (g_fog_density > 0.0f) {
+        const float fc[4] = { g_fog_color.r, g_fog_color.g, g_fog_color.b, 1.0f };
+        glEnable(GL_FOG);
+        glFogi(GL_FOG_MODE, GL_EXP2);
+        glFogfv(GL_FOG_COLOR, fc);
+        glFogf(GL_FOG_DENSITY, g_fog_density);
+    } else {
+        glDisable(GL_FOG);
+    }
 
     glMatrixMode(GL_PROJECTION);
     glLoadMatrixf(proj);
     glMatrixMode(GL_MODELVIEW);
     glLoadMatrixf(view);
 
-    /* 1. Ground reference grid */
+    /* 1. Ground reference grid + dynamic shadow receiver */
     draw_grid(10, 1.0f);
+    si_renderer3d_draw_ground_shadow(engine->cam_target);
 
     /* 2. Directional lighting for 3D entities */
     glEnable(GL_LIGHTING);
@@ -233,6 +268,7 @@ void si_renderer_render_engine_3d(SiEngineContext* engine) {
     }
     glEnd();
     glLineWidth(1.0f);
+    glDisable(GL_FOG);
 }
 
 void si_renderer_draw_text(const char* text, int x, int y, int font_size, SiColor col) {

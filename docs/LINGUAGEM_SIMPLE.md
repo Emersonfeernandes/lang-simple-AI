@@ -995,4 +995,32 @@ class Jogador : GameMain {
 
 ---
 
-*Simple v0.3 — compilador, VM, AOT C11 e engine 2D/3D zero-dependências em `src/` e `engine/`, biblioteca padrão em `stdlib/`, exemplos em `examples/`.*
+## Recursos Avançados da Engine 2D/3D (C23 Puro — 205 Funções Nativas)
+
+A versão atual do motor embutido em `simple.exe` (compilado em **C23 estrito** `-std=c23 -Wall -Wextra -Wpedantic -Werror -O3 -march=x86-64 -static`, **zero dependências externas**) inclui:
+
+### 1. Empacotamento VFS (`assets.sipak`)
+Com `simple build jogo.si --pack assets/ -o jogo.exe`, toda a pasta de assets (texturas, áudios, JSONs, `.glb` e `.obj`/`.mtl`) é empacotada em um único arquivo `assets.sipak` ao lado do `.exe`, montado automaticamente em RAM.
+
+### 2. Pipeline Gráfico 2D & 3D
+- **2D Sprite Batching:** fila estática de até 16.384 comandos agrupados em lotes de 2.048 quads por textura via VBO/EBO (`glDrawElements`).
+- **GLSL GPU Skinning:** deformação esquelética diretamente no Vertex Shader (com fallback automático para CPU em drivers OpenGL legados).
+- **3D Frustum Culling (`O(1)`):** descarta automaticamente modelos fora do campo de visão da câmera usando esfera delimitadora pré-calculada.
+- **Shadow Mapping Dinâmico (`2048×2048` com PCF 3×3):** sombras em tempo real projetadas pela luz direcional + névoa atmosférica (`fog_set`).
+- **Modelos `.glb`/`.gltf` e `.obj`/`.mtl`:** até **256 submeshes** por modelo, suporte completo a hierarquia de nós glTF (`cgltf_node_transform_world`), e carregador nativo Wavefront **`.obj` + `.mtl`** via `model_load_obj(obj_path, mtl_path)` (ou automático via `model_load("arquivo.obj")`).
+- **Altura de Terreno 3D (`model_ground_height`):** grid espacial `64×64` pré-computado de triângulos caminháveis para consulta `O(1)` de ruas, calçadas, rampas e pontes.
+
+### 3. Composição Nativa em C23: `ActorController` (`actor_*`) e `Animator` (`animator_*`)
+Em vez de repetir gravidade, colisão e contagem de frames em todo script `.si`, a Simple oferece dois pools estáticos de 64 slots (`zero malloc`) ligados diretamente ao handle `entity`:
+- **`ActorController` (`actor_attach`, `actor_set_ground`, `actor_move`, `actor_jump`, `actor_is_grounded`, `actor_set_gravity`, `actor_get_velocity`, `actor_detach`):** cápsula de colisão sólida com deslize horizontal, subida automática de calçadas/rampas, gravidade e queda natural de bordas.
+- **`Animator` (`animator_attach`, `animator_add_state`, `animator_play`, `animator_set_speed`, `animator_get_state`, `animator_detach`):** máquina de estados esquelética avançada automaticamente pelo motor a cada frame com **crossfade SLERP suave nos quaternions dos ossos**.
+
+### 4. Física 3D (`O(1)` Spatial Hash Grid + JoltC Opcional)
+- Backend padrão em C23 puro com **Spatial Hash Grid 3D** (`256` buckets, `O(1)`, zero `malloc`), `physics_set_radius`, `physics_set_gravity`, `physics_get_gravity` e `physics_set_use_gravity`.
+- Suporte a backend opcional **JoltC** isolado na pasta local `vendor/joltc/` via `make USE_JOLT=1`.
+
+Consulte exemplos prontos de todas as **205 funções nativas** em [`docs/API_REFERENCE.md`](API_REFERENCE.md).
+
+---
+
+*Simple v0.4 — compilador, VM, AOT C23 e engine 2D/3D zero-dependências em `src/` e `engine/`, biblioteca padrão em `stdlib/`, exemplos em `examples/`.*

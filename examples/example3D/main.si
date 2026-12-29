@@ -1,6 +1,6 @@
 # ============================================================================
-# Personagem Mixamo 3D — Ported from C# (Program.cs, Jogador.cs, PersonagemAnimado.cs)
-# to pure Simple (.si) using OOP Level 3 (class + inheritance)!
+# Personagem Mixamo 3D — Cidade — Simple (.si)
+# Uses ActorController (actor_*) + Animator with SLERP crossfade (animator_*)!
 #
 # Controls:
 #   W A S D          : Move relative to camera
@@ -9,132 +9,40 @@
 #   SPACE            : Jump
 #   F1               : Toggle animation clip test mode (PageUp / PageDown)
 #   ESC              : Quit
-#
-# Run from project root:
-#   .\simple.exe play examples\example3D\main.si
-# Or build standalone double-click .exe:
-#   .\simple.exe build examples\example3D\main.si -o examples\example3D\personagem3d.exe
 # ============================================================================
 
-class PersonagemAnimado {
-    int   modelo
-    int   anim_idle
-    int   anim_walk
-    int   anim_run
-    int   anim_jump
-    int   anim_atual      # 0=idle, 1=walk, 2=run, 3=jump
-    int   frame_atual
-    float tempo_anim
-    bool  loop_anim
-    vec3  pos
-    vec3  props           # x = rot_y (deg), y = escala, z = altura
+class Jogador {
+    entity ent
+    int    modelo
+    int    anim_idle
+    int    anim_walk
+    int    anim_run
+    int    anim_jump
+    vec3   props           # x = rot_y (deg), y = escala, z = altura
+    vec3   cam_cfg         # x = distancia, y = altura, z = angulo orbital (deg)
+    vec3   cam_pos
+    vec3   cam_target
+    int    indice_teste    # -1 = normal gameplay, 0..3 = F1 clip test mode
 
-    fn init(str base_dir, float alt_desejada) {
+    fn init(str base_dir, float alt, float dist_cam, float alt_cam) {
         self.modelo    = model_load(base_dir + "ca.glb")
         self.anim_idle = anim_load(base_dir + "idle.glb")
         self.anim_walk = anim_load(base_dir + "walk.glb")
         self.anim_run  = anim_load(base_dir + "run.glb")
         self.anim_jump = anim_load(base_dir + "jump.glb")
-        self.anim_atual  = -1
-        self.frame_atual = 0
-        self.tempo_anim  = 0.0
-        self.loop_anim   = true
-        self.pos         = vec3(0.0, 0.0, 0.0)
-        self.props       = vec3(0.0, 1.0, alt_desejada)
-    }
 
-    fn tocar(int id, bool loop_mode) {
-        if id == self.anim_atual {
-            return
-        }
-        self.anim_atual  = id
-        self.frame_atual = 0
-        self.tempo_anim  = 0.0
-        self.loop_anim   = loop_mode
-    }
+        self.ent = entity_spawn("JogadorCol", vec3(0.0, 0.0, 0.0), quat_euler(0.0, 0.0, 0.0))
+        transform_set_scale(self.ent, vec3(0.0, 0.0, 0.0))
+        actor_attach(self.ent, 0.40, alt)
 
-    fn atualizar_animacao(float dt) {
-        if self.modelo == 0 || self.anim_atual < 0 {
-            return
-        }
+        animator_attach(self.ent, self.modelo)
+        animator_add_state(self.ent, "idle", self.anim_idle, 0, 30.0, true)
+        animator_add_state(self.ent, "walk", self.anim_walk, 0, 30.0, true)
+        animator_add_state(self.ent, "run",  self.anim_run,  3, 30.0, true)
+        animator_add_state(self.ent, "jump", self.anim_jump, 1, 30.0, false)
+        animator_play(self.ent, "idle", 0.0)
 
-        int aset = self.anim_idle
-        int clip_idx = 0
-        int max_frames = 299
-        if self.anim_atual == 1 {
-            aset = self.anim_walk
-            clip_idx = 0
-            max_frames = 30
-        } else if self.anim_atual == 2 {
-            aset = self.anim_run
-            clip_idx = 3
-            max_frames = 17
-            if !anim_is_valid(self.modelo, aset, clip_idx) { clip_idx = 0 }
-        } else if self.anim_atual == 3 {
-            aset = self.anim_jump
-            clip_idx = 1
-            max_frames = 29
-            if !anim_is_valid(self.modelo, aset, clip_idx) { clip_idx = 0 }
-        }
-
-        if !anim_is_valid(self.modelo, aset, clip_idx) {
-            return
-        }
-
-        # O(1) incremental frame counter (never exceeds VM per-frame instruction budget)
-        self.tempo_anim += dt * 30.0
-        while self.tempo_anim >= 1.0 {
-            self.tempo_anim -= 1.0
-            self.frame_atual++
-            if self.frame_atual >= max_frames {
-                if self.loop_anim {
-                    self.frame_atual = 0
-                } else {
-                    self.frame_atual = max_frames - 1
-                }
-            }
-        }
-        anim_update(self.modelo, aset, clip_idx, self.frame_atual)
-    }
-
-    fn desenhar() {
-        if self.modelo != 0 {
-            vec3 pr = self.props
-            model_draw_ex(self.modelo, self.pos, vec3(0.0, 1.0, 0.0), pr.x,
-                          vec3(pr.y, pr.y, pr.y), color(1.0, 1.0, 1.0, 1.0))
-        }
-    }
-
-    fn descarregar() {
-        anim_unload(self.anim_idle)
-        anim_unload(self.anim_walk)
-        anim_unload(self.anim_run)
-        anim_unload(self.anim_jump)
-        model_unload(self.modelo)
-    }
-}
-
-class Jogador : PersonagemAnimado {
-    vec2  fis             # x = vel_y, y = 1.0 (no_chao) / 0.0 (no ar)
-    vec3  cam_cfg         # x = distancia, y = altura, z = angulo orbital (deg)
-    vec3  cam_pos
-    vec3  cam_target
-    int   indice_teste    # -1 = normal gameplay, 0..3 = F1 clip test mode
-
-    fn init(str base_dir, float alt, float dist_cam, float alt_cam) {
-        self.modelo      = model_load(base_dir + "ca.glb")
-        self.anim_idle   = anim_load(base_dir + "idle.glb")
-        self.anim_walk   = anim_load(base_dir + "walk.glb")
-        self.anim_run    = anim_load(base_dir + "run.glb")
-        self.anim_jump   = anim_load(base_dir + "jump.glb")
-        self.anim_atual  = -1
-        self.frame_atual = 0
-        self.tempo_anim  = 0.0
-        self.loop_anim   = true
-        self.pos         = vec3(0.0, 0.0, 0.0)
-        self.props       = vec3(0.0, 0.475, alt)
-
-        self.fis          = vec2(0.0, 1.0)
+        self.props        = vec3(0.0, 0.475, alt)
         self.cam_cfg      = vec3(dist_cam, alt_cam, 0.0)
         self.cam_pos      = vec3(0.0, alt_cam, -dist_cam)
         self.cam_target   = vec3(0.0, alt * 0.9, 0.0)
@@ -143,22 +51,20 @@ class Jogador : PersonagemAnimado {
         camera_set_fov(60.0)
         camera_set_pos(self.cam_pos)
         camera_set_target(self.cam_target)
-        self.tocar(0, true)
     }
 
     fn update(float dt) {
         vec3 cc = self.cam_cfg
         vec3 pr = self.props
-        vec3 p  = self.pos
 
-        # --- 1. Orbital camera rotation (Q/Left = -1, E/Right = +1) ---
+        # 1. Orbital camera rotation (Q/Left = -1, E/Right = +1)
         float giro = 0.0
-        if input_key_down(69) || input_key_down(39) { giro += 1.0 }  # E or Right
-        if input_key_down(81) || input_key_down(37) { giro -= 1.0 }  # Q or Left
+        if input_key_down(69) || input_key_down(39) { giro += 1.0 }
+        if input_key_down(81) || input_key_down(37) { giro -= 1.0 }
         cc.z += giro * 90.0 * dt
         self.cam_cfg = cc
 
-        # --- 2. Camera-relative horizontal directions (derived directly from live camera) ---
+        # 2. Camera-relative movement direction
         float cam_rad = cc.z * 0.0174532925
         vec3 frente = vec3(self.cam_target.x - self.cam_pos.x, 0.0, self.cam_target.z - self.cam_pos.z)
         if vec3_length(frente) > 0.001 {
@@ -166,65 +72,50 @@ class Jogador : PersonagemAnimado {
         } else {
             frente = vec3(0.0, 0.0, 1.0)
         }
-        # OpenGL right-handed cross(frente, up(0,1,0)) = (-frente.z, 0, frente.x)
         vec3 direita = vec3(-frente.z, 0.0, frente.x)
 
         vec3 direcao = vec3(0.0, 0.0, 0.0)
-        if input_key_down(87) { direcao = vec3_add(direcao, frente) }   # W = forward (away from camera)
-        if input_key_down(83) { direcao = vec3_sub(direcao, frente) }   # S = backward (toward camera)
-        if input_key_down(68) { direcao = vec3_add(direcao, direita) }  # D = screen right
-        if input_key_down(65) { direcao = vec3_sub(direcao, direita) }  # A = screen left
+        if input_key_down(87) { direcao = vec3_add(direcao, frente) }   # W
+        if input_key_down(83) { direcao = vec3_sub(direcao, frente) }   # S
+        if input_key_down(68) { direcao = vec3_add(direcao, direita) }  # D
+        if input_key_down(65) { direcao = vec3_sub(direcao, direita) }  # A
 
         bool movendo  = vec3_length(direcao) > 0.01
         bool correndo = movendo && input_key_down(16) # SHIFT
 
+        vec3 vel_vec = vec3(0.0, 0.0, 0.0)
         if movendo {
             direcao = vec3_normalize(direcao)
             float vel = 3.0
             if correndo { vel = 6.0 }
+            vel_vec = vec3_scale(direcao, vel)
 
-            p = vec3_add(p, vec3_scale(direcao, vel * dt))
-
-            # Mixamo glTF faces +Z at rot_y=0, so atan2(x, z) faces movement direction directly
             float alvo = math_atan2(direcao.x, direcao.z) * 57.2957795
             pr.x = math_lerp_angle(pr.x, alvo, math_min(1.0, 12.0 * dt))
             self.props = pr
         }
 
-        # --- 3. Jump & Gravity (SPACE = 32) ---
-        vec2 fs = self.fis
-        if input_key_pressed(32) && fs.y > 0.5 {
-            fs.x = 6.0
-            fs.y = 0.0
+        # 3. Jump & ActorController movement (capsule slide + 3D ground/sidewalks/ramps + gravity)
+        if input_key_pressed(32) && actor_is_grounded(self.ent) {
+            actor_jump(self.ent, 6.0)
         }
+        actor_move(self.ent, vel_vec)
 
-        if fs.y < 0.5 {
-            fs.x -= 18.0 * dt
-            p.y += fs.x * dt
-            if p.y <= 0.0 {
-                p.y = 0.0
-                fs.x = 0.0
-                fs.y = 1.0
-            }
-        }
-        self.fis = fs
-        self.pos = p
-
-        # --- 4. Animation state selection ---
+        # 4. Animator state selection (with smooth SLERP crossfade!)
         if self.indice_teste < 0 {
-            if fs.y < 0.5 {
-                self.tocar(3, false)
+            if !actor_is_grounded(self.ent) {
+                animator_play(self.ent, "jump", 0.08)
             } else if correndo {
-                self.tocar(2, true)
+                animator_play(self.ent, "run", 0.12)
             } else if movendo {
-                self.tocar(1, true)
+                animator_play(self.ent, "walk", 0.12)
             } else {
-                self.tocar(0, true)
+                animator_play(self.ent, "idle", 0.18)
             }
         }
-        self.atualizar_animacao(dt)
 
-        # --- 5. Smooth 3rd-person camera follow ---
+        # 5. Smooth 3rd-person camera follow
+        vec3 p = transform_get_pos(self.ent)
         vec3 alvo_cam = vec3(p.x, p.y + pr.z * 0.9, p.z)
         float ox = -math_sin(cam_rad) * cc.x
         float oz = -math_cos(cam_rad) * cc.x
@@ -237,44 +128,46 @@ class Jogador : PersonagemAnimado {
         camera_set_pos(self.cam_pos)
         camera_set_target(self.cam_target)
     }
+
+    fn desenhar() {
+        if self.modelo != 0 {
+            vec3 p  = transform_get_pos(self.ent)
+            vec3 pr = self.props
+            model_draw_ex(self.modelo, p, vec3(0.0, 1.0, 0.0), pr.x,
+                          vec3(pr.y, pr.y, pr.y), color(1.0, 1.0, 1.0, 1.0))
+        }
+    }
 }
 
 class Monstro {
-    int   modelo
-    int   anim_run
-    int   anim_atack
-    int   estado          # 0 = correndo (perseguindo), 1 = atacando
-    int   frame_atual
-    float tempo_anim
-    vec3  pos
-    float rot_y
-    float escala
-    float velocidade
-    float alcance_ataque
-    float dist_jogador
+    entity ent
+    int    modelo
+    int    anim_run
+    int    anim_atack
+    int    estado          # 0 = correndo (perseguindo), 1 = atacando
+    float  rot_y
+    float  escala
+    float  velocidade
+    float  alcance_ataque
 
     fn init(str base_dir, vec3 pos_inicial) {
         self.modelo         = model_load(base_dir + "monster.glb")
         self.anim_run       = anim_load(base_dir + "monster_run.glb")
         self.anim_atack     = anim_load(base_dir + "monster_atack.glb")
-        self.estado         = -1
-        self.frame_atual    = 0
-        self.tempo_anim     = 0.0
-        self.pos            = pos_inicial
+        self.estado         = 0
         self.rot_y          = 180.0
         self.escala         = 1.0
         self.velocidade     = 4.2
         self.alcance_ataque = 1.35
-        self.dist_jogador   = 0.0
-    }
 
-    fn trocar_estado(int novo) {
-        if novo == self.estado {
-            return
-        }
-        self.estado = novo
-        self.frame_atual = 0
-        self.tempo_anim = 0.0
+        self.ent = entity_spawn("MonstroCol", pos_inicial, quat_euler(0.0, 0.0, 0.0))
+        transform_set_scale(self.ent, vec3(0.0, 0.0, 0.0))
+        actor_attach(self.ent, 0.50, 2.0)
+
+        animator_attach(self.ent, self.modelo)
+        animator_add_state(self.ent, "run",    self.anim_run,   2, 30.0, true)
+        animator_add_state(self.ent, "attack", self.anim_atack, 1, 30.0, true)
+        animator_play(self.ent, "run", 0.0)
     }
 
     fn update(float dt, vec3 alvo_pos) {
@@ -282,80 +175,50 @@ class Monstro {
             return
         }
 
-        vec3 p = self.pos
+        vec3 p    = transform_get_pos(self.ent)
         vec3 diff = vec3(alvo_pos.x - p.x, 0.0, alvo_pos.z - p.z)
         float dist = vec3_length(diff)
-        self.dist_jogador = dist
 
+        vec3 move_vel = vec3(0.0, 0.0, 0.0)
         if dist > 0.05 {
             vec3 dir = vec3_normalize(diff)
-
-            # Rotate smoothly to face the player (Mixamo glTF faces +Z at rot_y=0)
             float alvo_ang = math_atan2(dir.x, dir.z) * 57.2957795
             self.rot_y = math_lerp_angle(self.rot_y, alvo_ang, math_min(1.0, 10.0 * dt))
 
             # Hysteresis: enter attack at <= 1.35m, resume chasing only when > 1.95m
             if self.estado == 1 {
                 if dist > self.alcance_ataque + 0.6 {
-                    self.trocar_estado(0)
+                    self.estado = 0
                 }
             } else {
                 if dist <= self.alcance_ataque {
-                    self.trocar_estado(1)
-                } else {
-                    self.trocar_estado(0)
+                    self.estado = 1
                 }
             }
 
             if self.estado == 0 {
-                p = vec3_add(p, vec3_scale(dir, self.velocidade * dt))
-                self.pos = p
+                move_vel = vec3_scale(dir, self.velocidade)
             }
         } else {
-            self.trocar_estado(1)
+            self.estado = 1
         }
 
-        # Select animation set, clip index & exact keyframe loop count
-        int aset = self.anim_run
-        int clip_idx = 2
-        int max_frames = 17
+        actor_move(self.ent, move_vel)
+
         if self.estado == 1 {
-            aset = self.anim_atack
-            clip_idx = 1
-            max_frames = 80
+            animator_play(self.ent, "attack", 0.15)
+        } else {
+            animator_play(self.ent, "run", 0.15)
         }
-        if !anim_is_valid(self.modelo, aset, clip_idx) {
-            clip_idx = 0
-            max_frames = 2
-        }
-        if !anim_is_valid(self.modelo, aset, clip_idx) {
-            return
-        }
-
-        # O(1) incremental frame counter
-        self.tempo_anim += dt * 30.0
-        while self.tempo_anim >= 1.0 {
-            self.tempo_anim -= 1.0
-            self.frame_atual++
-            if self.frame_atual >= max_frames {
-                self.frame_atual = 0
-            }
-        }
-        anim_update(self.modelo, aset, clip_idx, self.frame_atual)
     }
 
     fn desenhar() {
         if self.modelo != 0 {
-            model_draw_ex(self.modelo, self.pos, vec3(0.0, 1.0, 0.0), self.rot_y,
+            vec3 p = transform_get_pos(self.ent)
+            model_draw_ex(self.modelo, p, vec3(0.0, 1.0, 0.0), self.rot_y,
                           vec3(self.escala, self.escala, self.escala),
                           color(1.0, 1.0, 1.0, 1.0))
         }
-    }
-
-    fn descarregar() {
-        anim_unload(self.anim_run)
-        anim_unload(self.anim_atack)
-        model_unload(self.modelo)
     }
 }
 
@@ -363,13 +226,13 @@ class Monstro {
 # Program Entry Point
 # ============================================================================
 window_set_size(1280, 720)
-window_set_title("Personagem Mixamo 3D — Simple (.si)")
-window_clear(color(0.78, 0.78, 0.78, 1.0))
+window_set_title("Personagem Mixamo 3D — Cidade — Simple (.si)")
+window_clear(color(0.55, 0.74, 0.94, 1.0))
+fog_set(color(0.62, 0.78, 0.94, 1.0), 0.00045)
 
 light_set_dir(vec3(0.4, 0.9, 0.5), color(1.0, 0.98, 0.95, 1.0), 1.0)
-light_set_ambient(color(0.40, 0.40, 0.42, 1.0))
+light_set_ambient(color(0.45, 0.45, 0.48, 1.0))
 
-# Remove default engine demo cube so only our Mixamo 3D character is on stage
 entity demo_player = entity_find("Player")
 if entity_is_valid(demo_player) {
     entity_destroy(demo_player, 0.0)
@@ -384,14 +247,39 @@ if probe != 0 {
     ASSETS = "assets/"
 }
 
+# Load 3D city and bind it as walkable 3D ground for all ActorControllers
+int cidade = model_load(ASSETS + "my_city.glb")
+vec3 city_pos   = vec3(-55.0, -11.33, 4313.0)
+vec3 city_scale = vec3(1.0, 1.0, 1.0)
+if cidade != 0 {
+    actor_set_ground(cidade, city_pos, city_scale)
+}
+
+# Load Wavefront .obj + .mtl props on the street (testing model_load_obj)
+str OBJ_DIR     = ASSETS + "OBJ format/"
+int m_policia   = model_load_obj(OBJ_DIR + "police.obj",    OBJ_DIR + "police.mtl")
+int m_ambulancia = model_load_obj(OBJ_DIR + "ambulance.obj", OBJ_DIR + "ambulance.mtl")
+int m_cone      = model_load_obj(OBJ_DIR + "cone.obj",      OBJ_DIR + "cone.mtl")
+
+vec3 pos_policia    = vec3(4.5, 0.0, 4.0)
+vec3 pos_ambulancia = vec3(-5.0, 0.0, 8.0)
+vec3 pos_cone1      = vec3(2.6, 0.0, 3.2)
+vec3 pos_cone2      = vec3(2.6, 0.0, 5.0)
+if cidade != 0 {
+    pos_policia.y    = model_ground_height(cidade, pos_policia,    city_pos, city_scale)
+    pos_ambulancia.y = model_ground_height(cidade, pos_ambulancia, city_pos, city_scale)
+    pos_cone1.y      = model_ground_height(cidade, pos_cone1,      city_pos, city_scale)
+    pos_cone2.y      = model_ground_height(cidade, pos_cone2,      city_pos, city_scale)
+}
+
 Jogador jogador = Jogador(ASSETS, 1.8, 6.0, 2.0)
 Monstro monstro = Monstro(ASSETS, vec3(0.0, 0.0, 10.0))
 
 str clip_nomes[4]
-clip_nomes[0] = "idle (assets/idle.glb)"
-clip_nomes[1] = "walk (assets/walk.glb)"
-clip_nomes[2] = "run  (assets/run.glb)"
-clip_nomes[3] = "jump (assets/jump.glb)"
+clip_nomes[0] = "idle"
+clip_nomes[1] = "walk"
+clip_nomes[2] = "run"
+clip_nomes[3] = "jump"
 
 while true {
     float dt = time_delta()
@@ -402,27 +290,40 @@ while true {
     if input_key_pressed(112) {
         if jogador.indice_teste < 0 {
             jogador.indice_teste = 0
-            jogador.tocar(0, true)
+            animator_play(jogador.ent, "idle", 0.12)
         } else {
             jogador.indice_teste = -1
         }
     }
     if jogador.indice_teste >= 0 {
-        if input_key_pressed(33) { # PageUp
+        if input_key_pressed(33) {
             jogador.indice_teste++
             if jogador.indice_teste >= 4 { jogador.indice_teste = 0 }
-            jogador.tocar(jogador.indice_teste, true)
+            animator_play(jogador.ent, clip_nomes[jogador.indice_teste], 0.12)
         }
-        if input_key_pressed(34) { # PageDown
+        if input_key_pressed(34) {
             jogador.indice_teste--
             if jogador.indice_teste < 0 { jogador.indice_teste = 3 }
-            jogador.tocar(jogador.indice_teste, true)
+            animator_play(jogador.ent, clip_nomes[jogador.indice_teste], 0.12)
         }
     }
 
     jogador.update(dt)
-    monstro.update(dt, jogador.pos)
+    monstro.update(dt, transform_get_pos(jogador.ent))
 
+    if cidade != 0 {
+        model_draw_ex(cidade, city_pos, vec3(0.0, 1.0, 0.0), 0.0, city_scale, color(1.0, 1.0, 1.0, 1.0))
+    }
+    if m_policia != 0 {
+        model_draw_ex(m_policia, pos_policia, vec3(0.0, 1.0, 0.0), 15.0, vec3(1.35, 1.35, 1.35), color(1.0, 1.0, 1.0, 1.0))
+    }
+    if m_ambulancia != 0 {
+        model_draw_ex(m_ambulancia, pos_ambulancia, vec3(0.0, 1.0, 0.0), -160.0, vec3(1.35, 1.35, 1.35), color(1.0, 1.0, 1.0, 1.0))
+    }
+    if m_cone != 0 {
+        model_draw_ex(m_cone, pos_cone1, vec3(0.0, 1.0, 0.0), 0.0, vec3(1.2, 1.2, 1.2), color(1.0, 1.0, 1.0, 1.0))
+        model_draw_ex(m_cone, pos_cone2, vec3(0.0, 1.0, 0.0), 0.0, vec3(1.2, 1.2, 1.2), color(1.0, 1.0, 1.0, 1.0))
+    }
     jogador.desenhar()
     monstro.desenhar()
 
@@ -435,10 +336,10 @@ while true {
                   16.0, 44.0, 16, color(0.65, 0.25, 0.05, 1.0))
     }
     if jogador.indice_teste >= 0 {
-        draw_text("MODO TESTE (F1 sai) | PageUp/PageDown troca | Clipe: " + clip_nomes[jogador.indice_teste],
+        draw_text("MODO TESTE (F1 sai) | PageUp/PageDown troca | Estado: " + clip_nomes[jogador.indice_teste],
                   16.0, 70.0, 18, color(0.85, 0.1, 0.1, 1.0))
     } else {
-        draw_text("F1 = Modo de teste de clipes | ESC = Sair",
+        draw_text("F1 = Modo de teste | ActorController + Animator (SLERP) | ESC = Sair",
                   16.0, 70.0, 16, color(0.35, 0.35, 0.35, 1.0))
     }
 

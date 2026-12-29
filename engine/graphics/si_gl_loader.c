@@ -34,9 +34,17 @@ PFNGLENABLEVERTEXATTRIBARRAYPROC si_glEnableVertexAttribArray  = NULL;
 PFNGLDISABLEVERTEXATTRIBARRAYPROC si_glDisableVertexAttribArray = NULL;
 PFNGLVERTEXATTRIBPOINTERPROC     si_glVertexAttribPointer      = NULL;
 
+PFNGLGENFRAMEBUFFERSPROC         si_glGenFramebuffers          = NULL;
+PFNGLBINDFRAMEBUFFERPROC         si_glBindFramebuffer          = NULL;
+PFNGLFRAMEBUFFERTEXTURE2DPROC    si_glFramebufferTexture2D     = NULL;
+PFNGLCHECKFRAMEBUFFERSTATUSPROC  si_glCheckFramebufferStatus   = NULL;
+PFNGLDELETEFRAMEBUFFERSPROC      si_glDeleteFramebuffers       = NULL;
+PFNGLACTIVETEXTUREPROC           si_glActiveTexture            = NULL;
+
 static bool g_has_vbos         = false;
 static bool g_has_shaders      = false;
 static bool g_has_gpu_skinning = false;
+static bool g_has_fbo          = false;
 
 #define SI_LOAD_GL(dst, name)                                     \
     do {                                                          \
@@ -79,6 +87,13 @@ void si_gl_load_extensions(void) {
     SI_LOAD_GL(si_glDisableVertexAttribArray, "glDisableVertexAttribArray");
     SI_LOAD_GL(si_glVertexAttribPointer,      "glVertexAttribPointer");
 
+    SI_LOAD_GL(si_glGenFramebuffers,          "glGenFramebuffers");
+    SI_LOAD_GL(si_glBindFramebuffer,          "glBindFramebuffer");
+    SI_LOAD_GL(si_glFramebufferTexture2D,     "glFramebufferTexture2D");
+    SI_LOAD_GL(si_glCheckFramebufferStatus,   "glCheckFramebufferStatus");
+    SI_LOAD_GL(si_glDeleteFramebuffers,       "glDeleteFramebuffers");
+    SI_LOAD_GL(si_glActiveTexture,            "glActiveTexture");
+
     g_has_vbos = (si_glGenBuffers && si_glBindBuffer &&
                   si_glBufferData && si_glDeleteBuffers);
 
@@ -94,6 +109,10 @@ void si_gl_load_extensions(void) {
                           si_glUniform1i && si_glUniform4f && si_glUniformMatrix4fv &&
                           si_glGetAttribLocation && si_glEnableVertexAttribArray &&
                           si_glDisableVertexAttribArray && si_glVertexAttribPointer);
+
+    g_has_fbo = (si_glGenFramebuffers && si_glBindFramebuffer &&
+                 si_glFramebufferTexture2D && si_glCheckFramebufferStatus &&
+                 si_glDeleteFramebuffers && si_glActiveTexture);
 }
 
 bool si_gl_has_vbos(void) {
@@ -106,4 +125,8 @@ bool si_gl_has_shaders(void) {
 
 bool si_gl_has_gpu_skinning(void) {
     return g_has_gpu_skinning;
+}
+
+bool si_gl_has_fbo(void) {
+    return g_has_fbo;
 }

@@ -126,6 +126,8 @@ static void free_model_data(SiModelData* m) {
     free(m->joints_f);
     free(m->weights);
     free(m->indices);
+    free(m->ground_cell_start);
+    free(m->ground_tris);
     memset(m, 0, sizeof(*m));
 }
 
@@ -332,8 +334,734 @@ static void mat4_identity(float m[16]) {
     m[0] = m[5] = m[10] = m[15] = 1.0f;
 }
 
+static void count_mesh_geometry(const cgltf_mesh* mesh, size_t* out_verts, size_t* out_inds) {
+    for (size_t pi = 0; pi < mesh->primitives_count; pi++) {
+        const cgltf_primitive* prim = &mesh->primitives[pi];
+        if (prim->type != cgltf_primitive_type_triangles) continue;
+        const cgltf_accessor* pos_acc = NULL;
+        for (size_t ai = 0; ai < prim->attributes_count; ai++) {
+            if (prim->attributes[ai].type == cgltf_attribute_type_position) {
+                pos_acc = prim->attributes[ai].data;
+                break;
+            }
+        }
+        if (!pos_acc) continue;
+        *out_verts += pos_acc->count;
+        *out_inds  += prim->indices ? prim->indices->count : pos_acc->count;
+    }
+}
+
+static void append_mesh_geometry(const cgltf_data* data, const cgltf_mesh* mesh,
+                                 const float* world_mat, SiModelData* mdl,
+                                 GLuint* img_tex_cache, size_t img_cache_len,
+                                 size_t* v_off, size_t* i_off) {
+    for (size_t pi = 0; pi < mesh->primitives_count; pi++) {
+        const cgltf_primitive* prim = &mesh->primitives[pi];
+        if (prim->type != cgltf_primitive_type_triangles) continue;
+        const cgltf_accessor *pos_acc = NULL, *nrm_acc = NULL, *uv_acc = NULL;
+        const cgltf_accessor *jnt_acc = NULL, *wgt_acc = NULL;
+        for (size_t ai = 0; ai < prim->attributes_count; ai++) {
+            const cgltf_attribute* at = &prim->attributes[ai];
+            if (at->type == cgltf_attribute_type_position) pos_acc = at->data;
+            else if (at->type == cgltf_attribute_type_normal) nrm_acc = at->data;
+            else if (at->type == cgltf_attribute_type_texcoord && at->index == 0) uv_acc = at->data;
+            else if (at->type == cgltf_attribute_type_joints && at->index == 0) jnt_acc = at->data;
+            else if (at->type == cgltf_attribute_type_weights && at->index == 0) wgt_acc = at->data;
+        }
+        if (!pos_acc) continue;
+
+        for (size_t v = 0; v < pos_acc->count; v++) {
+            float p3[3] = { 0, 0, 0 }, n3[3] = { 0, 1, 0 }, uv[2] = { 0, 0 };
+            cgltf_accessor_read_float(pos_acc, v, p3, 3);
+            if (nrm_acc && v < nrm_acc->count) cgltf_accessor_read_float(nrm_acc, v, n3, 3);
+            if (uv_acc  && v < uv_acc->count)  cgltf_accessor_read_float(uv_acc,  v, uv, 2);
+
+            if (world_mat) {
+                float px = world_mat[0] * p3[0] + world_mat[4] * p3[1] + world_mat[8]  * p3[2] + world_mat[12];
+                float py = world_mat[1] * p3[0] + world_mat[5] * p3[1] + world_mat[9]  * p3[2] + world_mat[13];
+                float pz = world_mat[2] * p3[0] + world_mat[6] * p3[1] + world_mat[10] * p3[2] + world_mat[14];
+                p3[0] = px; p3[1] = py; p3[2] = pz;
+
+                float nx = world_mat[0] * n3[0] + world_mat[4] * n3[1] + world_mat[8]  * n3[2];
+                float ny = world_mat[1] * n3[0] + world_mat[5] * n3[1] + world_mat[9]  * n3[2];
+                float nz = world_mat[2] * n3[0] + world_mat[6] * n3[1] + world_mat[10] * n3[2];
+                float nl = sqrtf(nx * nx + ny * ny + nz * nz);
+                if (nl > 1e-6f) { n3[0] = nx / nl; n3[1] = ny / nl; n3[2] = nz / nl; }
+            }
+
+            size_t vi = *v_off + v;
+            mdl->positions[vi * 3 + 0] = p3[0];
+            mdl->positions[vi * 3 + 1] = p3[1];
+            mdl->positions[vi * 3 + 2] = p3[2];
+            mdl->normals[vi * 3 + 0]   = n3[0];
+            mdl->normals[vi * 3 + 1]   = n3[1];
+            mdl->normals[vi * 3 + 2]   = n3[2];
+            mdl->texcoords[vi * 2 + 0] = uv[0];
+            mdl->texcoords[vi * 2 + 1] = uv[1];
+
+            if (mdl->has_skin) {
+                cgltf_uint j4[4] = { 0, 0, 0, 0 };
+                float w4[4] = { 1, 0, 0, 0 };
+                if (jnt_acc && v < jnt_acc->count) cgltf_accessor_read_uint(jnt_acc, v, j4, 4);
+                if (wgt_acc && v < wgt_acc->count) cgltf_accessor_read_float(wgt_acc, v, w4, 4);
+                for (int k = 0; k < 4; k++) {
+                    mdl->joints[vi * 4 + k]   = (uint16_t)j4[k];
+                    mdl->joints_f[vi * 4 + k] = (float)j4[k];
+                    mdl->weights[vi * 4 + k]  = w4[k];
+                }
+            }
+        }
+
+        size_t sub_start = *i_off;
+        if (prim->indices) {
+            for (size_t k = 0; k < prim->indices->count; k++) {
+                mdl->indices[(*i_off)++] = (uint32_t)(*v_off + cgltf_accessor_read_index(prim->indices, k));
+            }
+        } else {
+            for (size_t k = 0; k < pos_acc->count; k++) {
+                mdl->indices[(*i_off)++] = (uint32_t)(*v_off + k);
+            }
+        }
+
+        /* Record per-primitive material texture and base color */
+        if (mdl->submesh_count < SI_MAX_SUBMESHES) {
+            SiSubMesh* sm = &mdl->submeshes[mdl->submesh_count++];
+            sm->index_offset = (int)sub_start;
+            sm->index_count  = (int)(*i_off - sub_start);
+            sm->gl_tex       = 0;
+            sm->base_color   = (SiColor){ 1.0f, 1.0f, 1.0f, 1.0f };
+
+            if (prim->material && prim->material->has_pbr_metallic_roughness) {
+                const cgltf_pbr_metallic_roughness* pbr = &prim->material->pbr_metallic_roughness;
+                sm->base_color = (SiColor){
+                    pbr->base_color_factor[0], pbr->base_color_factor[1],
+                    pbr->base_color_factor[2], pbr->base_color_factor[3]
+                };
+                if (pbr->base_color_texture.texture && pbr->base_color_texture.texture->image) {
+                    const cgltf_image* img = pbr->base_color_texture.texture->image;
+                    ptrdiff_t idx = img - data->images;
+                    if (img_tex_cache && idx >= 0 && (size_t)idx < img_cache_len) {
+                        if (img_tex_cache[idx] == 0) img_tex_cache[idx] = load_gltf_image_tex(img);
+                        sm->gl_tex = img_tex_cache[idx];
+                    } else {
+                        sm->gl_tex = load_gltf_image_tex(img);
+                    }
+                }
+            }
+        }
+
+        *v_off += pos_acc->count;
+    }
+}
+
+static void build_model_ground_grid(SiModelData* m, float minx, float maxx, float minz, float maxz) {
+    if (!m || m->has_skin || !m->positions || !m->indices || m->index_count < 3) return;
+    float span_x = maxx - minx;
+    float span_z = maxz - minz;
+    if (span_x < 1e-4f || span_z < 1e-4f) return;
+
+    const int G = SI_GROUND_GRID_RES;
+    const int num_cells = G * G;
+    int* counts = (int*)calloc((size_t)(num_cells + 1), sizeof(int));
+    if (!counts) return;
+
+    float inv_x = (float)G / span_x;
+    float inv_z = (float)G / span_z;
+    int tri_count = m->index_count / 3;
+
+    /* Pass 1: count walkable (near-horizontal) triangles per XZ grid cell */
+    int total_refs = 0;
+    for (int t = 0; t < tri_count; t++) {
+        uint32_t i0 = m->indices[t * 3 + 0];
+        uint32_t i1 = m->indices[t * 3 + 1];
+        uint32_t i2 = m->indices[t * 3 + 2];
+        const float* p0 = &m->positions[i0 * 3];
+        const float* p1 = &m->positions[i1 * 3];
+        const float* p2 = &m->positions[i2 * 3];
+
+        float e1x = p1[0] - p0[0], e1y = p1[1] - p0[1], e1z = p1[2] - p0[2];
+        float e2x = p2[0] - p0[0], e2y = p2[1] - p0[1], e2z = p2[2] - p0[2];
+        float nx = e1y * e2z - e1z * e2y;
+        float ny = e1z * e2x - e1x * e2z;
+        float nz = e1x * e2y - e1y * e2x;
+        float nlen2 = nx * nx + ny * ny + nz * nz;
+        if (nlen2 < 1e-10f) continue;
+        /* Keep walkable surfaces (slope < ~63 deg, |ny| > 0.45 * |n|) */
+        if (ny * ny < 0.2025f * nlen2) continue;
+
+        float tminx = p0[0] < p1[0] ? (p0[0] < p2[0] ? p0[0] : p2[0]) : (p1[0] < p2[0] ? p1[0] : p2[0]);
+        float tmaxx = p0[0] > p1[0] ? (p0[0] > p2[0] ? p0[0] : p2[0]) : (p1[0] > p2[0] ? p1[0] : p2[0]);
+        float tminz = p0[2] < p1[2] ? (p0[2] < p2[2] ? p0[2] : p2[2]) : (p1[2] < p2[2] ? p1[2] : p2[2]);
+        float tmaxz = p0[2] > p1[2] ? (p0[2] > p2[2] ? p0[2] : p2[2]) : (p1[2] > p2[2] ? p1[2] : p2[2]);
+
+        int cx0 = (int)((tminx - minx) * inv_x); if (cx0 < 0) cx0 = 0; if (cx0 >= G) cx0 = G - 1;
+        int cx1 = (int)((tmaxx - minx) * inv_x); if (cx1 < 0) cx1 = 0; if (cx1 >= G) cx1 = G - 1;
+        int cz0 = (int)((tminz - minz) * inv_z); if (cz0 < 0) cz0 = 0; if (cz0 >= G) cz0 = G - 1;
+        int cz1 = (int)((tmaxz - minz) * inv_z); if (cz1 < 0) cz1 = 0; if (cz1 >= G) cz1 = G - 1;
+
+        for (int cz = cz0; cz <= cz1; cz++) {
+            for (int cx = cx0; cx <= cx1; cx++) {
+                counts[cz * G + cx]++;
+                total_refs++;
+            }
+        }
+    }
+
+    if (total_refs == 0) {
+        free(counts);
+        return;
+    }
+
+    uint32_t* tris = (uint32_t*)malloc((size_t)total_refs * sizeof(uint32_t));
+    int* cursor    = (int*)malloc((size_t)num_cells * sizeof(int));
+    if (!tris || !cursor) {
+        free(counts);
+        free(tris);
+        free(cursor);
+        return;
+    }
+
+    /* Prefix sum into CSR start array */
+    int sum = 0;
+    for (int i = 0; i < num_cells; i++) {
+        int c = counts[i];
+        counts[i] = sum;
+        cursor[i] = sum;
+        sum += c;
+    }
+    counts[num_cells] = sum;
+
+    /* Pass 2: populate CSR triangle list */
+    for (int t = 0; t < tri_count; t++) {
+        uint32_t i0 = m->indices[t * 3 + 0];
+        uint32_t i1 = m->indices[t * 3 + 1];
+        uint32_t i2 = m->indices[t * 3 + 2];
+        const float* p0 = &m->positions[i0 * 3];
+        const float* p1 = &m->positions[i1 * 3];
+        const float* p2 = &m->positions[i2 * 3];
+
+        float e1x = p1[0] - p0[0], e1y = p1[1] - p0[1], e1z = p1[2] - p0[2];
+        float e2x = p2[0] - p0[0], e2y = p2[1] - p0[1], e2z = p2[2] - p0[2];
+        float nx = e1y * e2z - e1z * e2y;
+        float ny = e1z * e2x - e1x * e2z;
+        float nz = e1x * e2y - e1y * e2x;
+        float nlen2 = nx * nx + ny * ny + nz * nz;
+        if (nlen2 < 1e-10f || ny * ny < 0.2025f * nlen2) continue;
+
+        float tminx = p0[0] < p1[0] ? (p0[0] < p2[0] ? p0[0] : p2[0]) : (p1[0] < p2[0] ? p1[0] : p2[0]);
+        float tmaxx = p0[0] > p1[0] ? (p0[0] > p2[0] ? p0[0] : p2[0]) : (p1[0] > p2[0] ? p1[0] : p2[0]);
+        float tminz = p0[2] < p1[2] ? (p0[2] < p2[2] ? p0[2] : p2[2]) : (p1[2] < p2[2] ? p1[2] : p2[2]);
+        float tmaxz = p0[2] > p1[2] ? (p0[2] > p2[2] ? p0[2] : p2[2]) : (p1[2] > p2[2] ? p1[2] : p2[2]);
+
+        int cx0 = (int)((tminx - minx) * inv_x); if (cx0 < 0) cx0 = 0; if (cx0 >= G) cx0 = G - 1;
+        int cx1 = (int)((tmaxx - minx) * inv_x); if (cx1 < 0) cx1 = 0; if (cx1 >= G) cx1 = G - 1;
+        int cz0 = (int)((tminz - minz) * inv_z); if (cz0 < 0) cz0 = 0; if (cz0 >= G) cz0 = G - 1;
+        int cz1 = (int)((tmaxz - minz) * inv_z); if (cz1 < 0) cz1 = 0; if (cz1 >= G) cz1 = G - 1;
+
+        for (int cz = cz0; cz <= cz1; cz++) {
+            for (int cx = cx0; cx <= cx1; cx++) {
+                int cell = cz * G + cx;
+                tris[cursor[cell]++] = (uint32_t)t;
+            }
+        }
+    }
+
+    free(cursor);
+    m->has_ground_grid   = true;
+    m->ground_min_x      = minx;
+    m->ground_min_z      = minz;
+    m->ground_inv_cell_x = inv_x;
+    m->ground_inv_cell_z = inv_z;
+    m->ground_cell_start = counts;
+    m->ground_tris       = tris;
+}
+
+float si_model_ground_height(SiHandle handle, SiVec3 world_pos, SiVec3 model_pos, SiVec3 model_scale) {
+    SiModelData* m = si_res_get_model_ptr(handle);
+    if (!m || !m->has_ground_grid || !m->positions || !m->indices) return world_pos.y;
+
+    float sx = fabsf(model_scale.x) > 1e-5f ? model_scale.x : 1.0f;
+    float sy = fabsf(model_scale.y) > 1e-5f ? model_scale.y : 1.0f;
+    float sz = fabsf(model_scale.z) > 1e-5f ? model_scale.z : 1.0f;
+
+    float lx = (world_pos.x - model_pos.x) / sx;
+    float ly = (world_pos.y - model_pos.y) / sy;
+    float lz = (world_pos.z - model_pos.z) / sz;
+
+    const int G = SI_GROUND_GRID_RES;
+    int cx = (int)((lx - m->ground_min_x) * m->ground_inv_cell_x);
+    int cz = (int)((lz - m->ground_min_z) * m->ground_inv_cell_z);
+    if (cx < 0 || cx >= G || cz < 0 || cz >= G) return world_pos.y;
+
+    int cell = cz * G + cx;
+    int start = m->ground_cell_start[cell];
+    int end   = m->ground_cell_start[cell + 1];
+
+    /* Allow stepping up sidewalks/curbs/stairs up to 1.6 world units above current feet */
+    float max_y = ly + (1.6f / fabsf(sy));
+    float best_y = -1e30f;
+    bool found = false;
+
+    for (int k = start; k < end; k++) {
+        uint32_t t = m->ground_tris[k];
+        const float* p0 = &m->positions[m->indices[t * 3 + 0] * 3];
+        const float* p1 = &m->positions[m->indices[t * 3 + 1] * 3];
+        const float* p2 = &m->positions[m->indices[t * 3 + 2] * 3];
+
+        float x0 = p0[0], z0 = p0[2];
+        float x1 = p1[0], z1 = p1[2];
+        float x2 = p2[0], z2 = p2[2];
+
+        float denom = (z1 - z2) * (x0 - x2) + (x2 - x1) * (z0 - z2);
+        if (fabsf(denom) < 1e-8f) continue;
+        float inv_d = 1.0f / denom;
+        float u = ((z1 - z2) * (lx - x2) + (x2 - x1) * (lz - z2)) * inv_d;
+        if (u < -0.001f || u > 1.001f) continue;
+        float v = ((z2 - z0) * (lx - x2) + (x0 - x2) * (lz - z2)) * inv_d;
+        if (v < -0.001f || v > 1.001f) continue;
+        float w = 1.0f - u - v;
+        if (w < -0.001f || w > 1.001f) continue;
+
+        float hy = u * p0[1] + v * p1[1] + w * p2[1];
+        if (hy <= max_y && hy > best_y) {
+            best_y = hy;
+            found = true;
+        }
+    }
+
+    return found ? (best_y * sy + model_pos.y) : world_pos.y;
+}
+
+/* ============================================================================
+ * Wavefront OBJ + MTL 3D Model Loader (Pure C23, VFS-aware, Zero External Deps)
+ * ============================================================================ */
+
+typedef struct {
+    char    name[64];
+    SiColor base_color;
+    char    tex_path[256];
+    GLuint  gl_tex;
+} SiObjMtl;
+
+static bool str_ends_with_ci(const char* s, const char* suffix) {
+    if (!s || !suffix) return false;
+    size_t ls = strlen(s), lf = strlen(suffix);
+    if (ls < lf) return false;
+    const char* p = s + (ls - lf);
+    for (size_t i = 0; i < lf; i++) {
+        char a = p[i]; if (a >= 'A' && a <= 'Z') a = (char)(a + 32);
+        char b = suffix[i]; if (b >= 'A' && b <= 'Z') b = (char)(b + 32);
+        if (a != b) return false;
+    }
+    return true;
+}
+
+static void obj_join_dir(const char* base_file, const char* rel, char* out, size_t out_sz) {
+    if (!rel || !rel[0]) { out[0] = '\0'; return; }
+    /* If rel looks absolute or already has a matching drive letter, use as-is */
+    if (rel[0] == '/' || rel[0] == '\\' || (rel[1] == ':' && (rel[2] == '/' || rel[2] == '\\'))) {
+        snprintf(out, out_sz, "%s", rel);
+        return;
+    }
+    const char* slash = nullptr;
+    for (const char* p = base_file; p && *p; p++) {
+        if (*p == '/' || *p == '\\') slash = p;
+    }
+    if (!slash) {
+        snprintf(out, out_sz, "%s", rel);
+    } else {
+        size_t dlen = (size_t)(slash - base_file) + 1;
+        snprintf(out, out_sz, "%.*s%s", (int)dlen, base_file, rel);
+    }
+}
+
+static void obj_trim_line(char* s) {
+    size_t len = strlen(s);
+    while (len > 0 && (s[len - 1] == '\r' || s[len - 1] == '\n' || s[len - 1] == ' ' || s[len - 1] == '\t')) {
+        s[--len] = '\0';
+    }
+}
+
+static const char* obj_skip_ws(const char* p) {
+    while (*p == ' ' || *p == '\t') p++;
+    return p;
+}
+
+static int parse_mtl_file(const char* mtl_path, SiObjMtl* mtls, int max_mtls) {
+    if (!mtl_path || !mtl_path[0]) return 0;
+    size_t fsz = 0;
+    unsigned char* raw = si_vfs_read_file(mtl_path, &fsz);
+    if (!raw || fsz == 0) { free(raw); return 0; }
+
+    char* buf = (char*)malloc(fsz + 1);
+    if (!buf) { free(raw); return 0; }
+    memcpy(buf, raw, fsz);
+    buf[fsz] = '\0';
+    free(raw);
+
+    int count = 0;
+    int cur = -1;
+    char* p = buf;
+    while (*p) {
+        char* line = p;
+        while (*p && *p != '\n') p++;
+        if (*p == '\n') *p++ = '\0';
+        obj_trim_line(line);
+        const char* s = obj_skip_ws(line);
+        if (s[0] == '\0' || s[0] == '#') continue;
+
+        if (strncmp(s, "newmtl", 6) == 0 && (s[6] == ' ' || s[6] == '\t')) {
+            const char* name = obj_skip_ws(s + 6);
+            if (count < max_mtls && name[0]) {
+                cur = count++;
+                memset(&mtls[cur], 0, sizeof(mtls[cur]));
+                snprintf(mtls[cur].name, sizeof(mtls[cur].name), "%.*s",
+                         (int)(sizeof(mtls[cur].name) - 1), name);
+                mtls[cur].base_color = (SiColor){ 1.0f, 1.0f, 1.0f, 1.0f };
+            } else {
+                cur = -1;
+            }
+        } else if (cur >= 0 && strncmp(s, "Kd", 2) == 0 && (s[2] == ' ' || s[2] == '\t')) {
+            float r = 1.0f, g = 1.0f, b = 1.0f;
+            if (sscanf(s + 2, "%f %f %f", &r, &g, &b) == 3) {
+                mtls[cur].base_color.r = r;
+                mtls[cur].base_color.g = g;
+                mtls[cur].base_color.b = b;
+            }
+        } else if (cur >= 0 && s[0] == 'd' && (s[1] == ' ' || s[1] == '\t')) {
+            float a = 1.0f;
+            if (sscanf(s + 1, "%f", &a) == 1) mtls[cur].base_color.a = a;
+        } else if (cur >= 0 && strncmp(s, "Tr", 2) == 0 && (s[2] == ' ' || s[2] == '\t')) {
+            float tr = 0.0f;
+            if (sscanf(s + 2, "%f", &tr) == 1) mtls[cur].base_color.a = 1.0f - tr;
+        } else if (cur >= 0 && strncmp(s, "map_Kd", 6) == 0 && (s[6] == ' ' || s[6] == '\t')) {
+            const char* t = obj_skip_ws(s + 6);
+            /* Skip optional MTL texture flags like -s u v w, -o u v w, -bm x */
+            while (t[0] == '-') {
+                while (*t && *t != ' ' && *t != '\t') t++;
+                t = obj_skip_ws(t);
+                while (*t && ((*t >= '0' && *t <= '9') || *t == '.' || *t == '-' || *t == '+')) {
+                    while (*t && *t != ' ' && *t != '\t') t++;
+                    t = obj_skip_ws(t);
+                }
+            }
+            if (t[0]) {
+                obj_join_dir(mtl_path, t, mtls[cur].tex_path, sizeof(mtls[cur].tex_path));
+            }
+        }
+    }
+
+    /* Upload unique diffuse textures (cached by path within this MTL) */
+    for (int i = 0; i < count; i++) {
+        if (!mtls[i].tex_path[0]) continue;
+        bool reused = false;
+        for (int j = 0; j < i; j++) {
+            if (mtls[j].gl_tex && strcmp(mtls[j].tex_path, mtls[i].tex_path) == 0) {
+                mtls[i].gl_tex = mtls[j].gl_tex;
+                reused = true;
+                break;
+            }
+        }
+        if (reused) continue;
+
+        size_t tsz = 0;
+        unsigned char* tbuf = si_vfs_read_file(mtls[i].tex_path, &tsz);
+        if (tbuf && tsz > 0) {
+            int w = 0, h = 0, comp = 0;
+            unsigned char* px = stbi_load_from_memory(tbuf, (int)tsz, &w, &h, &comp, 4);
+            if (px) {
+                mtls[i].gl_tex = upload_rgba_texture(px, w, h);
+                stbi_image_free(px);
+            }
+        }
+        free(tbuf);
+    }
+
+    free(buf);
+    return count;
+}
+
+static bool obj_parse_face_vert(const char* tok, int nv, int nvt, int nvn,
+                                int* out_v, int* out_vt, int* out_vn) {
+    *out_v = -1; *out_vt = -1; *out_vn = -1;
+    char* end = nullptr;
+    long v = strtol(tok, &end, 10);
+    if (end == tok) return false;
+    *out_v = (v > 0) ? (int)(v - 1) : (nv + (int)v);
+
+    if (*end == '/') {
+        const char* p2 = end + 1;
+        if (*p2 != '/' && *p2 != '\0') {
+            long vt = strtol(p2, &end, 10);
+            if (end != p2) *out_vt = (vt > 0) ? (int)(vt - 1) : (nvt + (int)vt);
+        } else {
+            end = (char*)p2;
+        }
+        if (*end == '/') {
+            const char* p3 = end + 1;
+            if (*p3 != '\0') {
+                long vn = strtol(p3, &end, 10);
+                if (end != p3) *out_vn = (vn > 0) ? (int)(vn - 1) : (nvn + (int)vn);
+            }
+        }
+    }
+    return (*out_v >= 0 && *out_v < nv);
+}
+
+SiHandle si_model_load_obj(const char* obj_path, const char* mtl_path) {
+    if (!obj_path || !obj_path[0]) return SI_HANDLE_NULL;
+
+    size_t fsz = 0;
+    unsigned char* raw = si_vfs_read_file(obj_path, &fsz);
+    if (!raw || fsz == 0) { free(raw); return SI_HANDLE_NULL; }
+
+    char* buf = (char*)malloc(fsz + 1);
+    if (!buf) { free(raw); return SI_HANDLE_NULL; }
+    memcpy(buf, raw, fsz);
+    buf[fsz] = '\0';
+    free(raw);
+
+    /* Temporary growing arrays for OBJ parsing (freed before returning) */
+    size_t vp_cnt = 0, vp_cap = 256;
+    size_t vt_cnt = 0, vt_cap = 256;
+    size_t vn_cnt = 0, vn_cap = 256;
+    float* vp = (float*)malloc(vp_cap * 3 * sizeof(float));
+    float* vt = (float*)malloc(vt_cap * 2 * sizeof(float));
+    float* vn = (float*)malloc(vn_cap * 3 * sizeof(float));
+
+    size_t ov_cnt = 0, ov_cap = 512;
+    float*    out_pos = (float*)malloc(ov_cap * 3 * sizeof(float));
+    float*    out_nrm = (float*)malloc(ov_cap * 3 * sizeof(float));
+    float*    out_uv  = (float*)malloc(ov_cap * 2 * sizeof(float));
+    uint32_t* out_idx = (uint32_t*)malloc(ov_cap * sizeof(uint32_t));
+
+    SiObjMtl* mtls = (SiObjMtl*)calloc(SI_MAX_SUBMESHES, sizeof(SiObjMtl));
+    int mtl_count = 0;
+    bool mtl_loaded = false;
+
+    if (!vp || !vt || !vn || !out_pos || !out_nrm || !out_uv || !out_idx || !mtls) {
+        free(buf); free(vp); free(vt); free(vn);
+        free(out_pos); free(out_nrm); free(out_uv); free(out_idx); free(mtls);
+        return SI_HANDLE_NULL;
+    }
+
+    if (mtl_path && mtl_path[0]) {
+        mtl_count = parse_mtl_file(mtl_path, mtls, SI_MAX_SUBMESHES);
+        mtl_loaded = true;
+    }
+
+    SiModelData mdl;
+    memset(&mdl, 0, sizeof(mdl));
+    mat4_identity(mdl.armature_mat);
+    int cur_mtl = -1;
+    int active_sm = -1;
+
+    char* p = buf;
+    while (*p) {
+        char* line = p;
+        while (*p && *p != '\n') p++;
+        if (*p == '\n') *p++ = '\0';
+        obj_trim_line(line);
+        const char* s = obj_skip_ws(line);
+        if (s[0] == '\0' || s[0] == '#') continue;
+
+        if (s[0] == 'v' && (s[1] == ' ' || s[1] == '\t')) {
+            float x = 0, y = 0, z = 0;
+            if (sscanf(s + 1, "%f %f %f", &x, &y, &z) == 3) {
+                if (vp_cnt >= vp_cap) {
+                    vp_cap *= 2;
+                    float* tmp = (float*)realloc(vp, vp_cap * 3 * sizeof(float));
+                    if (!tmp) break;
+                    vp = tmp;
+                }
+                vp[vp_cnt * 3 + 0] = x; vp[vp_cnt * 3 + 1] = y; vp[vp_cnt * 3 + 2] = z;
+                vp_cnt++;
+            }
+        } else if (s[0] == 'v' && s[1] == 't' && (s[2] == ' ' || s[2] == '\t')) {
+            float u = 0, v = 0;
+            if (sscanf(s + 2, "%f %f", &u, &v) >= 2) {
+                if (vt_cnt >= vt_cap) {
+                    vt_cap *= 2;
+                    float* tmp = (float*)realloc(vt, vt_cap * 2 * sizeof(float));
+                    if (!tmp) break;
+                    vt = tmp;
+                }
+                vt[vt_cnt * 2 + 0] = u;
+                vt[vt_cnt * 2 + 1] = 1.0f - v; /* Flip V for OpenGL/stb_image */
+                vt_cnt++;
+            }
+        } else if (s[0] == 'v' && s[1] == 'n' && (s[2] == ' ' || s[2] == '\t')) {
+            float nx = 0, ny = 1, nz = 0;
+            if (sscanf(s + 2, "%f %f %f", &nx, &ny, &nz) == 3) {
+                if (vn_cnt >= vn_cap) {
+                    vn_cap *= 2;
+                    float* tmp = (float*)realloc(vn, vn_cap * 3 * sizeof(float));
+                    if (!tmp) break;
+                    vn = tmp;
+                }
+                vn[vn_cnt * 3 + 0] = nx; vn[vn_cnt * 3 + 1] = ny; vn[vn_cnt * 3 + 2] = nz;
+                vn_cnt++;
+            }
+        } else if (!mtl_loaded && strncmp(s, "mtllib", 6) == 0 && (s[6] == ' ' || s[6] == '\t')) {
+            const char* mname = obj_skip_ws(s + 6);
+            if (mname[0]) {
+                char full_mtl[512];
+                obj_join_dir(obj_path, mname, full_mtl, sizeof(full_mtl));
+                mtl_count = parse_mtl_file(full_mtl, mtls, SI_MAX_SUBMESHES);
+                mtl_loaded = true;
+            }
+        } else if (strncmp(s, "usemtl", 6) == 0 && (s[6] == ' ' || s[6] == '\t')) {
+            const char* mname = obj_skip_ws(s + 6);
+            cur_mtl = -1;
+            for (int i = 0; i < mtl_count; i++) {
+                if (strcmp(mtls[i].name, mname) == 0) { cur_mtl = i; break; }
+            }
+            active_sm = -1;
+        } else if (s[0] == 'f' && (s[1] == ' ' || s[1] == '\t')) {
+            int fv[64], fvt[64], fvn[64];
+            int fc = 0;
+            const char* t = obj_skip_ws(s + 1);
+            while (*t && fc < 64) {
+                const char* start = t;
+                while (*t && *t != ' ' && *t != '\t') t++;
+                char tok[64];
+                size_t tlen = (size_t)(t - start);
+                if (tlen >= sizeof(tok)) tlen = sizeof(tok) - 1;
+                memcpy(tok, start, tlen);
+                tok[tlen] = '\0';
+                if (obj_parse_face_vert(tok, (int)vp_cnt, (int)vt_cnt, (int)vn_cnt,
+                                        &fv[fc], &fvt[fc], &fvn[fc])) {
+                    fc++;
+                }
+                t = obj_skip_ws(t);
+            }
+            if (fc < 3) continue;
+
+            if (active_sm < 0 && mdl.submesh_count < SI_MAX_SUBMESHES) {
+                active_sm = mdl.submesh_count++;
+                SiSubMesh* sm = &mdl.submeshes[active_sm];
+                sm->index_offset = (int)ov_cnt;
+                sm->index_count  = 0;
+                if (cur_mtl >= 0 && cur_mtl < mtl_count) {
+                    sm->gl_tex     = mtls[cur_mtl].gl_tex;
+                    sm->base_color = mtls[cur_mtl].base_color;
+                } else {
+                    sm->gl_tex     = 0;
+                    sm->base_color = (SiColor){ 1.0f, 1.0f, 1.0f, 1.0f };
+                }
+            }
+
+            /* Triangle fan triangulation for triangles, quads, and convex n-gons */
+            for (int k = 1; k + 1 < fc; k++) {
+                int tri_i[3]  = { fv[0],  fv[k],  fv[k + 1]  };
+                int tri_t[3]  = { fvt[0], fvt[k], fvt[k + 1] };
+                int tri_n[3]  = { fvn[0], fvn[k], fvn[k + 1] };
+
+                if (ov_cnt + 3 > ov_cap) {
+                    ov_cap *= 2;
+                    float* tp = (float*)realloc(out_pos, ov_cap * 3 * sizeof(float));
+                    float* tn = (float*)realloc(out_nrm, ov_cap * 3 * sizeof(float));
+                    float* tu = (float*)realloc(out_uv,  ov_cap * 2 * sizeof(float));
+                    uint32_t* ti = (uint32_t*)realloc(out_idx, ov_cap * sizeof(uint32_t));
+                    if (!tp || !tn || !tu || !ti) break;
+                    out_pos = tp; out_nrm = tn; out_uv = tu; out_idx = ti;
+                }
+
+                /* Compute fallback face normal when vn is omitted */
+                float fnx = 0.0f, fny = 1.0f, fnz = 0.0f;
+                if (tri_n[0] < 0 || tri_n[1] < 0 || tri_n[2] < 0) {
+                    const float* a = &vp[tri_i[0] * 3];
+                    const float* b = &vp[tri_i[1] * 3];
+                    const float* c = &vp[tri_i[2] * 3];
+                    float e1x = b[0] - a[0], e1y = b[1] - a[1], e1z = b[2] - a[2];
+                    float e2x = c[0] - a[0], e2y = c[1] - a[1], e2z = c[2] - a[2];
+                    fnx = e1y * e2z - e1z * e2y;
+                    fny = e1z * e2x - e1x * e2z;
+                    fnz = e1x * e2y - e1y * e2x;
+                    float fl = sqrtf(fnx * fnx + fny * fny + fnz * fnz);
+                    if (fl > 1e-6f) { fnx /= fl; fny /= fl; fnz /= fl; }
+                }
+
+                for (int c = 0; c < 3; c++) {
+                    size_t dst = ov_cnt;
+                    out_pos[dst * 3 + 0] = vp[tri_i[c] * 3 + 0];
+                    out_pos[dst * 3 + 1] = vp[tri_i[c] * 3 + 1];
+                    out_pos[dst * 3 + 2] = vp[tri_i[c] * 3 + 2];
+
+                    if (tri_n[c] >= 0 && (size_t)tri_n[c] < vn_cnt) {
+                        out_nrm[dst * 3 + 0] = vn[tri_n[c] * 3 + 0];
+                        out_nrm[dst * 3 + 1] = vn[tri_n[c] * 3 + 1];
+                        out_nrm[dst * 3 + 2] = vn[tri_n[c] * 3 + 2];
+                    } else {
+                        out_nrm[dst * 3 + 0] = fnx;
+                        out_nrm[dst * 3 + 1] = fny;
+                        out_nrm[dst * 3 + 2] = fnz;
+                    }
+
+                    if (tri_t[c] >= 0 && (size_t)tri_t[c] < vt_cnt) {
+                        out_uv[dst * 2 + 0] = vt[tri_t[c] * 2 + 0];
+                        out_uv[dst * 2 + 1] = vt[tri_t[c] * 2 + 1];
+                    } else {
+                        out_uv[dst * 2 + 0] = 0.0f;
+                        out_uv[dst * 2 + 1] = 0.0f;
+                    }
+
+                    out_idx[dst] = (uint32_t)dst;
+                    ov_cnt++;
+                    if (active_sm >= 0) mdl.submeshes[active_sm].index_count++;
+                }
+            }
+        }
+    }
+
+    free(buf); free(vp); free(vt); free(vn); free(mtls);
+
+    if (ov_cnt == 0) {
+        free(out_pos); free(out_nrm); free(out_uv); free(out_idx);
+        return SI_HANDLE_NULL;
+    }
+
+    mdl.positions    = out_pos;
+    mdl.normals      = out_nrm;
+    mdl.texcoords    = out_uv;
+    mdl.indices      = out_idx;
+    mdl.vertex_count = (int)ov_cnt;
+    mdl.index_count  = (int)ov_cnt;
+
+    float minx = out_pos[0], maxx = out_pos[0];
+    float miny = out_pos[1], maxy = out_pos[1];
+    float minz = out_pos[2], maxz = out_pos[2];
+    for (int v = 1; v < mdl.vertex_count; v++) {
+        float x = out_pos[v * 3 + 0], y = out_pos[v * 3 + 1], z = out_pos[v * 3 + 2];
+        if (x < minx) minx = x;
+        if (x > maxx) maxx = x;
+        if (y < miny) miny = y;
+        if (y > maxy) maxy = y;
+        if (z < minz) minz = z;
+        if (z > maxz) maxz = z;
+    }
+    mdl.bound_center = (SiVec3){ (minx + maxx) * 0.5f, (miny + maxy) * 0.5f, (minz + maxz) * 0.5f };
+    float dx = (maxx - minx) * 0.5f, dy = (maxy - miny) * 0.5f, dz = (maxz - minz) * 0.5f;
+    mdl.bound_radius = sqrtf(dx * dx + dy * dy + dz * dz) * 1.15f + 0.5f;
+    build_model_ground_grid(&mdl, minx, maxx, minz, maxz);
+    upload_model_vbos(&mdl);
+
+    for (uint16_t i = 0; i < SI_MAX_MODELS; i++) {
+        if (!g_mdl_pool[i].active) {
+            g_mdl_pool[i].active = true;
+            g_mdl_pool[i].data = mdl;
+            return SI_HANDLE_MAKE(i, g_mdl_pool[i].gen);
+        }
+    }
+    free_model_data(&mdl);
+    return SI_HANDLE_NULL;
+}
+
 SiHandle si_model_load(const char* filepath) {
     if (!filepath || !filepath[0]) return SI_HANDLE_NULL;
+    if (str_ends_with_ci(filepath, ".obj")) {
+        return si_model_load_obj(filepath, nullptr);
+    }
 
     size_t fsz = 0;
     unsigned char* fbuf = si_vfs_read_file(filepath, &fsz);
@@ -352,21 +1080,24 @@ SiHandle si_model_load(const char* filepath) {
         return SI_HANDLE_NULL;
     }
 
+    bool has_skin = (data->skins_count > 0 && data->skins[0].joints_count > 0);
+    bool use_node_transforms = false;
+    if (!has_skin) {
+        for (size_t ni = 0; ni < data->nodes_count; ni++) {
+            if (data->nodes[ni].mesh != NULL) { use_node_transforms = true; break; }
+        }
+    }
+
     size_t total_verts = 0, total_inds = 0;
-    for (size_t mi = 0; mi < data->meshes_count; mi++) {
-        for (size_t pi = 0; pi < data->meshes[mi].primitives_count; pi++) {
-            const cgltf_primitive* prim = &data->meshes[mi].primitives[pi];
-            if (prim->type != cgltf_primitive_type_triangles) continue;
-            const cgltf_accessor* pos_acc = NULL;
-            for (size_t ai = 0; ai < prim->attributes_count; ai++) {
-                if (prim->attributes[ai].type == cgltf_attribute_type_position) {
-                    pos_acc = prim->attributes[ai].data;
-                    break;
-                }
+    if (use_node_transforms) {
+        for (size_t ni = 0; ni < data->nodes_count; ni++) {
+            if (data->nodes[ni].mesh) {
+                count_mesh_geometry(data->nodes[ni].mesh, &total_verts, &total_inds);
             }
-            if (!pos_acc) continue;
-            total_verts += pos_acc->count;
-            total_inds += prim->indices ? prim->indices->count : pos_acc->count;
+        }
+    } else {
+        for (size_t mi = 0; mi < data->meshes_count; mi++) {
+            count_mesh_geometry(&data->meshes[mi], &total_verts, &total_inds);
         }
     }
 
@@ -379,7 +1110,7 @@ SiHandle si_model_load(const char* filepath) {
     SiModelData mdl;
     memset(&mdl, 0, sizeof(mdl));
     mat4_identity(mdl.armature_mat);
-    mdl.has_skin    = (data->skins_count > 0 && data->skins[0].joints_count > 0);
+    mdl.has_skin    = has_skin;
     for (int bi = 0; bi < SI_MAX_BONES; bi++) {
         mat4_identity(&mdl.skin_mats[bi * 16]);
     }
@@ -401,95 +1132,26 @@ SiHandle si_model_load(const char* filepath) {
     }
 
     /* Cache uploaded GL textures per cgltf_image index to avoid duplicate uploads */
-    GLuint img_tex_cache[64];
-    memset(img_tex_cache, 0, sizeof(img_tex_cache));
+    size_t img_cache_len = data->images_count;
+    GLuint* img_tex_cache = img_cache_len > 0 ? (GLuint*)calloc(img_cache_len, sizeof(GLuint)) : NULL;
 
     size_t v_off = 0, i_off = 0;
-    for (size_t mi = 0; mi < data->meshes_count; mi++) {
-        for (size_t pi = 0; pi < data->meshes[mi].primitives_count; pi++) {
-            const cgltf_primitive* prim = &data->meshes[mi].primitives[pi];
-            if (prim->type != cgltf_primitive_type_triangles) continue;
-            const cgltf_accessor *pos_acc = NULL, *nrm_acc = NULL, *uv_acc = NULL;
-            const cgltf_accessor *jnt_acc = NULL, *wgt_acc = NULL;
-            for (size_t ai = 0; ai < prim->attributes_count; ai++) {
-                const cgltf_attribute* at = &prim->attributes[ai];
-                if (at->type == cgltf_attribute_type_position) pos_acc = at->data;
-                else if (at->type == cgltf_attribute_type_normal) nrm_acc = at->data;
-                else if (at->type == cgltf_attribute_type_texcoord && at->index == 0) uv_acc = at->data;
-                else if (at->type == cgltf_attribute_type_joints && at->index == 0) jnt_acc = at->data;
-                else if (at->type == cgltf_attribute_type_weights && at->index == 0) wgt_acc = at->data;
-            }
-            if (!pos_acc) continue;
-
-            for (size_t v = 0; v < pos_acc->count; v++) {
-                float p3[3] = { 0, 0, 0 }, n3[3] = { 0, 1, 0 }, uv[2] = { 0, 0 };
-                cgltf_accessor_read_float(pos_acc, v, p3, 3);
-                if (nrm_acc && v < nrm_acc->count) cgltf_accessor_read_float(nrm_acc, v, n3, 3);
-                if (uv_acc  && v < uv_acc->count)  cgltf_accessor_read_float(uv_acc,  v, uv, 2);
-
-                mdl.positions[(v_off + v) * 3 + 0] = p3[0];
-                mdl.positions[(v_off + v) * 3 + 1] = p3[1];
-                mdl.positions[(v_off + v) * 3 + 2] = p3[2];
-                mdl.normals[(v_off + v) * 3 + 0]   = n3[0];
-                mdl.normals[(v_off + v) * 3 + 1]   = n3[1];
-                mdl.normals[(v_off + v) * 3 + 2]   = n3[2];
-                mdl.texcoords[(v_off + v) * 2 + 0] = uv[0];
-                mdl.texcoords[(v_off + v) * 2 + 1] = uv[1];
-
-                if (mdl.has_skin) {
-                    cgltf_uint j4[4] = { 0, 0, 0, 0 };
-                    float w4[4] = { 1, 0, 0, 0 };
-                    if (jnt_acc && v < jnt_acc->count) cgltf_accessor_read_uint(jnt_acc, v, j4, 4);
-                    if (wgt_acc && v < wgt_acc->count) cgltf_accessor_read_float(wgt_acc, v, w4, 4);
-                    for (int k = 0; k < 4; k++) {
-                        mdl.joints[(v_off + v) * 4 + k]   = (uint16_t)j4[k];
-                        mdl.joints_f[(v_off + v) * 4 + k] = (float)j4[k];
-                        mdl.weights[(v_off + v) * 4 + k]  = w4[k];
-                    }
-                }
-            }
-
-            size_t sub_start = i_off;
-            if (prim->indices) {
-                for (size_t k = 0; k < prim->indices->count; k++) {
-                    mdl.indices[i_off++] = (uint32_t)(v_off + cgltf_accessor_read_index(prim->indices, k));
-                }
-            } else {
-                for (size_t k = 0; k < pos_acc->count; k++) {
-                    mdl.indices[i_off++] = (uint32_t)(v_off + k);
-                }
-            }
-
-            /* Record per-primitive material texture and base color */
-            if (mdl.submesh_count < SI_MAX_SUBMESHES) {
-                SiSubMesh* sm = &mdl.submeshes[mdl.submesh_count++];
-                sm->index_offset = (int)sub_start;
-                sm->index_count  = (int)(i_off - sub_start);
-                sm->gl_tex       = 0;
-                sm->base_color   = (SiColor){ 1.0f, 1.0f, 1.0f, 1.0f };
-
-                if (prim->material && prim->material->has_pbr_metallic_roughness) {
-                    const cgltf_pbr_metallic_roughness* pbr = &prim->material->pbr_metallic_roughness;
-                    sm->base_color = (SiColor){
-                        pbr->base_color_factor[0], pbr->base_color_factor[1],
-                        pbr->base_color_factor[2], pbr->base_color_factor[3]
-                    };
-                    if (pbr->base_color_texture.texture && pbr->base_color_texture.texture->image) {
-                        const cgltf_image* img = pbr->base_color_texture.texture->image;
-                        ptrdiff_t idx = img - data->images;
-                        if (idx >= 0 && idx < 64) {
-                            if (img_tex_cache[idx] == 0) img_tex_cache[idx] = load_gltf_image_tex(img);
-                            sm->gl_tex = img_tex_cache[idx];
-                        } else {
-                            sm->gl_tex = load_gltf_image_tex(img);
-                        }
-                    }
-                }
-            }
-
-            v_off += pos_acc->count;
+    if (use_node_transforms) {
+        for (size_t ni = 0; ni < data->nodes_count; ni++) {
+            const cgltf_node* node = &data->nodes[ni];
+            if (!node->mesh) continue;
+            float wm[16];
+            cgltf_node_transform_world(node, wm);
+            append_mesh_geometry(data, node->mesh, wm, &mdl,
+                                 img_tex_cache, img_cache_len, &v_off, &i_off);
+        }
+    } else {
+        for (size_t mi = 0; mi < data->meshes_count; mi++) {
+            append_mesh_geometry(data, &data->meshes[mi], NULL, &mdl,
+                                 img_tex_cache, img_cache_len, &v_off, &i_off);
         }
     }
+    free(img_tex_cache);
 
     mdl.vertex_count = (int)v_off;
     mdl.index_count  = (int)i_off;
@@ -540,6 +1202,35 @@ SiHandle si_model_load(const char* filepath) {
 
     cgltf_free(data);
     free(fbuf);
+
+    /* Compute local-space bounding sphere for O(1) 3D Frustum Culling */
+    if (mdl.vertex_count > 0 && mdl.positions) {
+        float minx = mdl.positions[0], maxx = mdl.positions[0];
+        float miny = mdl.positions[1], maxy = mdl.positions[1];
+        float minz = mdl.positions[2], maxz = mdl.positions[2];
+        for (int v = 1; v < mdl.vertex_count; v++) {
+            float x = mdl.positions[v * 3 + 0];
+            float y = mdl.positions[v * 3 + 1];
+            float z = mdl.positions[v * 3 + 2];
+            if (x < minx) minx = x;
+            if (x > maxx) maxx = x;
+            if (y < miny) miny = y;
+            if (y > maxy) maxy = y;
+            if (z < minz) minz = z;
+            if (z > maxz) maxz = z;
+        }
+        mdl.bound_center = (SiVec3){ (minx + maxx) * 0.5f, (miny + maxy) * 0.5f, (minz + maxz) * 0.5f };
+        float dx = (maxx - minx) * 0.5f;
+        float dy = (maxy - miny) * 0.5f;
+        float dz = (maxz - minz) * 0.5f;
+        /* Pad radius slightly for skeletal animations extending limbs */
+        mdl.bound_radius = sqrtf(dx * dx + dy * dy + dz * dz) * 1.25f + 0.5f;
+        build_model_ground_grid(&mdl, minx, maxx, minz, maxz);
+    } else {
+        mdl.bound_center = (SiVec3){ 0.0f, 0.0f, 0.0f };
+        mdl.bound_radius = 2.0f;
+    }
+
     upload_model_vbos(&mdl);
 
     for (uint16_t i = 0; i < SI_MAX_MODELS; i++) {
@@ -757,6 +1448,11 @@ bool si_anim_is_valid(SiHandle handle) {
 int si_anim_get_count(SiHandle handle) {
     if (!si_anim_is_valid(handle)) return 0;
     return g_anm_pool[SI_HANDLE_INDEX(handle)].data.clip_count;
+}
+
+int si_anim_get_frame_count(SiHandle handle, int anim_idx) {
+    SiAnimClipData* c = si_res_get_anim_ptr(handle, anim_idx);
+    return c ? c->frame_count : 0;
 }
 
 SiAnimClipData* si_res_get_anim_ptr(SiHandle handle, int anim_idx) {

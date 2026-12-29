@@ -13,8 +13,15 @@ build/
 simple
 motor_si
 
-# Compiled Simple bytecode
+# Compiled Simple bytecode & packed game builds
 *.sic
+*.sipak
+examples/example3D/personagem3d.exe
+examples/example3D/assets.sipak
+examples/example3D/assets/OBJ format/*.obj
+examples/example3D/assets/OBJ format/*.mtl
+examples/The snake will smoke/The snake will smoke.exe
+examples/The snake will smoke/assets.sipak
 
 # Editor & OS files
 .DS_Store

@@ -6,6 +6,11 @@ SRC_DIR      = src
 BLD_DIR      = build
 
 CORE_SRCS    = $(SRC_DIR)/si_lexer.c $(SRC_DIR)/si_compiler.c $(SRC_DIR)/si_vm.c $(SRC_DIR)/si_stdlib.c $(SRC_DIR)/si_physics_default.c $(SRC_DIR)/si_scheduler.c $(SRC_DIR)/si_events.c $(SRC_DIR)/si_disasm.c $(SRC_DIR)/si_package.c $(SRC_DIR)/si_vfs.c $(SRC_DIR)/si_codegen_c.c
+ifeq ($(USE_JOLT),1)
+CFLAGS      += -DSI_USE_JOLT -Ivendor/joltc/include
+CORE_SRCS   += $(SRC_DIR)/si_physics_jolt.c
+LDFLAGS     += -Lvendor/joltc/lib -ljoltc
+endif
 CORE_OBJS    = $(patsubst $(SRC_DIR)/%.c,$(BLD_DIR)/%.o,$(CORE_SRCS))
 
 # On Windows, embed the full 2D/3D OpenGL + Audio + Shader engine directly into simple.exe (zero external deps!)

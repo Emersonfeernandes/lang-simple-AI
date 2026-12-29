@@ -29,6 +29,45 @@ const SiNativeSig* si_stdlib_lookup_sig(const char* name, uint32_t name_len);
 #define SI_ENGINE_MAX_KEYS        512
 #define SI_ENGINE_MAX_MOUSE_BTN   8
 #define SI_ENTITY_MAX_COMPONENTS  8
+#define SI_MAX_ACTORS             64
+#define SI_MAX_ANIMATORS          64
+#define SI_ANIMATOR_MAX_STATES    12
+
+typedef struct {
+    bool     used;
+    SiHandle entity;
+    float    radius;
+    float    height;
+    float    step_height;
+    float    gravity;
+    float    vel_y;
+    bool     grounded;
+    SiVec3   velocity;
+} SiActorSlot;
+
+typedef struct {
+    char     name[32];
+    SiHandle anim_set;
+    int      clip_idx;
+    int      frame_count;
+    float    fps;
+    bool     loop;
+} SiAnimatorState;
+
+typedef struct {
+    bool            used;
+    SiHandle        entity;
+    SiHandle        model;
+    SiAnimatorState states[SI_ANIMATOR_MAX_STATES];
+    int             state_count;
+    int             current_state;
+    int             prev_state;
+    float           time_cur;
+    float           time_prev;
+    float           blend_duration;
+    float           blend_elapsed;
+    float           speed;
+} SiAnimatorSlot;
 
 typedef struct {
     SiVec3  start;
@@ -51,6 +90,7 @@ typedef struct {
     SiVec3   velocity;
     SiColor  tint;
     float    radius;          /* Default collision radius for raycast/overlap */
+    bool     use_gravity;     /* Unity Rigidbody.useGravity equivalent */
     SiHandle parent;
 
     bool     pending_destroy;
@@ -100,10 +140,20 @@ typedef struct SiEngineContext {
     bool             headless_log; /* true in CLI simple.exe; false in Raylib 3D */
 
     /* Pluggable Physics backend (pure-C default; replaceable with JoltC/ODE/Box2D) */
+    SiVec3           gravity; /* Global gravity vector (default: 0, -9.81, 0) */
     SiPhysicsBackend physics;
 
     /* Pluggable Graphics/Window/Resources/2D/3D backend (NULL/zero in headless CLI) */
     SiGfxBackend     gfx;
+
+    /* ActorController static pool (capsule collision + ground/ramp/step-up + gravity, zero malloc) */
+    SiHandle         actor_ground_model;
+    SiVec3           actor_ground_pos;
+    SiVec3           actor_ground_scale;
+    SiActorSlot      actors[SI_MAX_ACTORS];
+
+    /* Animator static pool (named skeletal states + automatic SLERP crossfade, zero malloc) */
+    SiAnimatorSlot   animators[SI_MAX_ANIMATORS];
 } SiEngineContext;
 
 /* Initializes the engine context (zero malloc) */

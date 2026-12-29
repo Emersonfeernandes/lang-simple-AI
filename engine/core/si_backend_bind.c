@@ -22,6 +22,7 @@ void si_engine_attach_gfx_backend(SiEngineContext* ctx) {
     b.camera2d_set                 = si_camera2d_set;
     b.light_set_dir                = si_light_set_dir;
     b.light_set_ambient            = si_light_set_ambient;
+    b.fog_set                      = si_fog_set;
     b.cursor_set_visible           = si_cursor_set_visible;
     b.cursor_set_locked            = si_cursor_set_locked;
     b.input_mouse_delta            = si_input_mouse_delta;
@@ -48,12 +49,16 @@ void si_engine_attach_gfx_backend(SiEngineContext* ctx) {
     b.draw_line_2d                 = si_draw_line_2d;
     b.draw_text_2d                 = si_draw_text_2d;
     b.model_load                   = si_model_load;
+    b.model_load_obj               = si_model_load_obj;
     b.model_unload                 = si_model_unload;
     b.model_draw                   = si_model_draw;
     b.model_draw_ex                = si_model_draw_ex;
+    b.model_ground_height          = si_model_ground_height;
     b.anim_load                    = si_anim_load;
     b.anim_unload                  = si_anim_unload;
     b.anim_update                  = si_anim_update;
+    b.anim_update_blend            = si_anim_update_blend;
+    b.anim_get_frame_count         = si_anim_get_frame_count;
     b.anim_is_valid                = si_anim_is_model_valid;
     b.audio_play_2d                = si_audio_play_2d;
     b.audio_play_3d                = si_audio_play_3d;

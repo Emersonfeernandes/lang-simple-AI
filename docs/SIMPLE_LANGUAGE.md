@@ -981,4 +981,32 @@ class Player : GameMain {
 
 ---
 
-*Simple v0.3 — compiler, VM, AOT C11 & zero-dependency 2D/3D engine in `src/` and `engine/`, standard library in `stdlib/`, examples in `examples/`.*
+## Advanced 2D/3D Engine Subsystems (Pure C23 — 205 Built-in Natives)
+
+The embedded engine inside `simple.exe` (compiled under strict **C23** `-std=c23 -Wall -Wextra -Wpedantic -Werror -O3 -march=x86-64 -static`, **zero external dependencies**) includes:
+
+### 1. Single-File VFS Asset Packaging (`assets.sipak`)
+Run `simple build game.si --pack assets/ -o game.exe` to bundle all textures, audio, JSON, `.glb`, and `.obj`/`.mtl` assets into one `assets.sipak` archive next to the executable, mounted transparently in RAM.
+
+### 2. 2D & 3D Graphics Pipeline
+- **2D Sprite Batching:** static 16,384-command queue batched into 2,048-quad dynamic VBO/EBO draw calls (`glDrawElements`).
+- **GLSL GPU Skinning:** skeletal bone deformation directly in the Vertex Shader (with automatic CPU fallback on legacy OpenGL drivers).
+- **3D Frustum Culling (`O(1)`):** automatically discards off-screen 3D models using precomputed local bounding spheres.
+- **Dynamic Shadow Mapping (`2048×2048` PCF 3×3):** real-time directional shadows + exponential atmospheric fog (`fog_set`).
+- **`.glb`/`.gltf` & `.obj`/`.mtl` Models:** up to **256 submeshes** per model, full glTF node-hierarchy world transforms (`cgltf_node_transform_world`), and a pure-C23 Wavefront **`.obj` + `.mtl`** loader via `model_load_obj(obj_path, mtl_path)` (also auto-detected by `model_load("file.obj")`).
+- **3D Walkable Ground Raycast (`model_ground_height`):** precomputed `64×64` spatial triangle grid for `O(1)` height sampling on roads, sidewalks, ramps, and bridges.
+
+### 3. Native C23 Composition: `ActorController` (`actor_*`) & `Animator` (`animator_*`)
+Instead of repeating gravity, sliding, and frame-counting boilerplate in `.si` scripts, Simple provides two zero-`malloc` 64-slot static pools attached directly to `entity` handles:
+- **`ActorController` (`actor_attach`, `actor_set_ground`, `actor_move`, `actor_jump`, `actor_is_grounded`, `actor_set_gravity`, `actor_get_velocity`, `actor_detach`):** solid capsule slide against entities, automatic sidewalk/ramp step-up, gravity, and ledge falling.
+- **`Animator` (`animator_attach`, `animator_add_state`, `animator_play`, `animator_set_speed`, `animator_get_state`, `animator_detach`):** named skeletal state machine automatically ticked by the engine each frame with smooth **quaternion SLERP bone crossfading**.
+
+### 4. 3D Physics (`O(1)` Spatial Hash Grid + Optional JoltC)
+- Pure-C23 default backend with a **3D Spatial Hash Grid** (`256` buckets, `O(1)`, zero `malloc`), `physics_set_radius`, `physics_set_gravity`, `physics_get_gravity`, and `physics_set_use_gravity`.
+- Optional local **JoltC** backend in `vendor/joltc/` enabled via `make USE_JOLT=1`.
+
+See full Unity-style examples for all **205 built-in functions** in [`docs/API_REFERENCE.md`](API_REFERENCE.md).
+
+---
+
+*Simple v0.4 — compiler, VM, AOT C23 & zero-dependency 2D/3D engine in `src/` and `engine/`, standard library in `stdlib/`, examples in `examples/`.*

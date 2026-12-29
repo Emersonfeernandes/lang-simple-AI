@@ -22,6 +22,7 @@ typedef struct {
     void     (*camera2d_set)(SiVec2 pos, float zoom);
     void     (*light_set_dir)(SiVec3 dir, SiColor col, float intensity);
     void     (*light_set_ambient)(SiColor col);
+    void     (*fog_set)(SiColor col, float density);
 
     /* Cursor & Application Lifecycle */
     void     (*cursor_set_visible)(bool visible);
@@ -58,12 +59,17 @@ typedef struct {
 
     /* 3D Models & Skeletal Animation */
     SiHandle (*model_load)(const char* path);
+    SiHandle (*model_load_obj)(const char* obj_path, const char* mtl_path);
     void     (*model_unload)(SiHandle h);
     void     (*model_draw)(SiHandle mdl, SiVec3 pos, float scale, SiColor tint);
     void     (*model_draw_ex)(SiHandle mdl, SiVec3 pos, SiVec3 axis, float angle, SiVec3 scale, SiColor tint);
+    float    (*model_ground_height)(SiHandle mdl, SiVec3 world_pos, SiVec3 model_pos, SiVec3 model_scale);
     SiHandle (*anim_load)(const char* path);
     void     (*anim_unload)(SiHandle h);
     void     (*anim_update)(SiHandle mdl, SiHandle anim, int anim_idx, int frame);
+    void     (*anim_update_blend)(SiHandle mdl, SiHandle anim_a, int idx_a, int frame_a,
+                                  SiHandle anim_b, int idx_b, int frame_b, float alpha);
+    int      (*anim_get_frame_count)(SiHandle anim, int anim_idx);
     bool     (*anim_is_valid)(SiHandle mdl, SiHandle anim, int anim_idx);
 
     /* Audio */

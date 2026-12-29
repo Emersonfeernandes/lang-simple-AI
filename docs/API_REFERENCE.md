@@ -1,6 +1,6 @@
 # Simple (`.si`) Scripting API Reference
 
-Complete Unity-style reference for all **183 built-in native functions** in the Simple programming language (94 core runtime & game API functions + 58 native engine, 2D/3D graphics, skeletal animation, collision, lighting, shader, audio, and component functions + 18 Game Feel math, FPS cursor, and application lifecycle functions + 10 PlayerPrefs-style local persistence functions + 3 3D debug gizmos).
+Complete Unity-style reference for all **205 built-in native functions** in the Simple programming language (94 core runtime & game API functions + 58 native engine, 2D/3D graphics, skeletal animation, collision, lighting, shader, audio, and component functions + 18 Game Feel math, FPS cursor, and application lifecycle functions + 10 PlayerPrefs-style local persistence functions + 3 3D debug gizmos + 22 3D world/physics/JSON/ActorController/Animator/OBJ functions).
 
 > **Runtime Guarantees:** All built-in functions have arity and argument types validated at compile time and execute via `O(1)` function-pointer dispatch in the VM with **zero heap allocation (`malloc`)** inside the game loop.
 >
@@ -34,7 +34,10 @@ Complete Unity-style reference for all **183 built-in native functions** in the 
 18. [2D Camera, Collisions, 3D Lighting, Character Physics & Music Controls](#18-2d-camera-collisions-3d-lighting-character-physics--music-controls)
 19. [Game Feel Math, FPS Cursor & Application Lifecycle](#19-game-feel-math-fps-cursor--application-lifecycle)
 20. [Simple Persistence (`prefs_*`)](#20-simple-persistence-prefs_)
-21. [Standard Library OOP Classes (`stdlib/`)](#21-standard-library-oop-classes-stdlib)
+21. [3D Models (`.obj`/`.mtl`), Ground Raycast, Fog, Gravity & JSON](#21-3d-models-objmtl-ground-raycast-fog-gravity--json)
+22. [ActorController (`actor_*`)](#22-actorcontroller-actor_)
+23. [Animator (`animator_*` — SLERP Crossfade)](#23-animator-animator_--slerp-crossfade)
+24. [Standard Library OOP Classes (`stdlib/`)](#24-standard-library-oop-classes-stdlib)
 
 ---
 
@@ -3778,7 +3781,414 @@ debug_draw_ray(pos, vec3_scale(forward, 10.0), color(1.0, 0.0, 0.0, 1.0), 0.2)
 
 ---
 
-## 21. Standard Library OOP Classes (`stdlib/`)
+## 21. 3D Models (`.obj`/`.mtl`), Ground Raycast, Fog, Gravity & JSON
+
+### `model_load_obj`
+
+**Declaration**
+```simple
+int model_load_obj(str obj_path, str mtl_path)
+```
+
+**Parameters**
+- `obj_path`: Path to a Wavefront `.obj` file (supports disk and `assets.sipak` VFS).
+- `mtl_path`: Path to the `.mtl` material/texture file, or `""` to auto-load the `mtllib` referenced inside the `.obj`.
+
+**Returns**
+`int` — Generational 3D model handle (`0` on failure).
+
+**Description**
+Loads a Wavefront `.obj` + `.mtl` model in pure C23 (zero external dependencies) with diffuse colors (`Kd`), opacity (`d`/`Tr`), diffuse textures (`map_Kd`), up to 256 submeshes, GPU VBOs/EBOs, 3D Frustum Culling, Shadow Mapping, and a precomputed `64×64` walkable ground grid. `model_load("file.obj")` also routes here automatically.
+
+**Example**
+```simple
+int car = model_load_obj("assets/police.obj", "assets/police.mtl")
+model_draw_ex(car, vec3(4.5, 0.0, 4.0), vec3(0.0, 1.0, 0.0), 15.0, vec3(1.35, 1.35, 1.35), color(1.0, 1.0, 1.0, 1.0))
+```
+
+---
+
+### `model_ground_height`
+
+**Declaration**
+```simple
+float model_ground_height(int mdl, vec3 world_pos, vec3 model_pos, vec3 model_scale)
+```
+
+**Returns**
+`float` — World-space `Y` height of the highest walkable triangle beneath `world_pos` (or `world_pos.y` if outside the mesh).
+
+**Description**
+Samples the exact walkable surface height (roads, sidewalks, curbs, ramps, bridges) of a static 3D model (`.glb`, `.gltf`, or `.obj`) using a precomputed `O(1)` `64×64` spatial triangle grid with zero `malloc` in the game loop.
+
+**Example**
+```simple
+float y = model_ground_height(city_model, player_pos, city_pos, vec3(1.0, 1.0, 1.0))
+```
+
+---
+
+### `fog_set`
+
+**Declaration**
+```simple
+void fog_set(color col, float density)
+```
+
+**Description**
+Enables exponential-squared atmospheric 3D fog (`GL_EXP2`) with color `col` and `density` (`0.0` disables fog).
+
+**Example**
+```simple
+fog_set(color(0.62, 0.78, 0.94, 1.0), 0.00045)
+```
+
+---
+
+### `physics_set_radius`
+
+**Declaration**
+```simple
+void physics_set_radius(entity ent, float radius)
+```
+
+**Description**
+Sets the solid collision sphere/capsule radius of `ent` used by `physics_move_and_slide`, raycasts, and `physics_overlap_sphere` (default `0.5`).
+
+**Example**
+```simple
+physics_set_radius(player, 0.40)
+```
+
+---
+
+### `physics_set_gravity`
+
+**Declaration**
+```simple
+void physics_set_gravity(vec3 gravity)
+```
+
+**Description**
+Sets the global 3D gravity vector applied to entities with gravity enabled (default `vec3(0.0, -9.81, 0.0)`).
+
+**Example**
+```simple
+physics_set_gravity(vec3(0.0, -18.0, 0.0))
+```
+
+---
+
+### `physics_get_gravity`
+
+**Declaration**
+```simple
+vec3 physics_get_gravity()
+```
+
+**Returns**
+`vec3` — Current global gravity vector.
+
+**Example**
+```simple
+vec3 g = physics_get_gravity()
+```
+
+---
+
+### `physics_set_use_gravity`
+
+**Declaration**
+```simple
+void physics_set_use_gravity(entity ent, bool enabled)
+```
+
+**Description**
+Enables or disables automatic gravity integration for `ent` (equivalent to Unity's `Rigidbody.useGravity`).
+
+**Example**
+```simple
+physics_set_use_gravity(crate, true)
+```
+
+---
+
+### `json_get_str`
+
+**Declaration**
+```simple
+str json_get_str(str path, str key, str default_val)
+```
+
+**Returns**
+`str` — UTF-8 string value for `key` (supports `"key"` and `"section.key"`), or `default_val` if missing.
+
+**Description**
+Lightweight static-buffer JSON string lookup (VFS/`assets.sipak` compatible, zero `malloc` in the game loop). Ideal for localization (`i18n/strings.json`) and config files.
+
+**Example**
+```simple
+str title = json_get_str("assets/i18n/strings.json", "en.play", "PLAY")
+```
+
+---
+
+## 22. ActorController (`actor_*`)
+
+Static 64-slot pool (zero `malloc`) providing Unity/Unreal-style character capsule locomotion with solid entity sliding, 3D walkable ground/sidewalk/ramp step-up, and gravity. Slots are automatically released when `entity_destroy(ent)` removes the entity.
+
+### `actor_attach`
+
+**Declaration**
+```simple
+bool actor_attach(entity ent, float radius, float height)
+```
+
+**Description**
+Attaches an `ActorController` capsule (`radius`, `height`) to `ent` and snaps it to the active 3D ground mesh if configured.
+
+**Example**
+```simple
+actor_attach(player, 0.40, 1.80)
+```
+
+---
+
+### `actor_detach`
+
+**Declaration**
+```simple
+void actor_detach(entity ent)
+```
+
+**Description**
+Releases the `ActorController` slot attached to `ent`.
+
+**Example**
+```simple
+actor_detach(player)
+```
+
+---
+
+### `actor_set_ground`
+
+**Declaration**
+```simple
+void actor_set_ground(int model, vec3 model_pos, vec3 model_scale)
+```
+
+**Description**
+Binds a static 3D model (`.glb` or `.obj`) as the walkable ground surface sampled automatically by all `ActorController`s.
+
+**Example**
+```simple
+actor_set_ground(city_model, vec3(-55.0, -11.33, 4313.0), vec3(1.0, 1.0, 1.0))
+```
+
+---
+
+### `actor_move`
+
+**Declaration**
+```simple
+bool actor_move(entity ent, vec3 velocity)
+```
+
+**Returns**
+`bool` — `true` if a horizontal collision occurred against another entity.
+
+**Description**
+Advances the `ActorController` horizontally with capsule slide, samples 3D ground height (`step_height = 0.55`), climbs sidewalks/ramps automatically, applies gravity when airborne, and updates the entity's transform.
+
+**Example**
+```simple
+actor_move(player, vec3_scale(move_dir, 6.0))
+```
+
+---
+
+### `actor_jump`
+
+**Declaration**
+```simple
+bool actor_jump(entity ent, float force)
+```
+
+**Returns**
+`bool` — `true` if the jump was triggered (only when grounded).
+
+**Example**
+```simple
+if input_key_pressed(32) && actor_is_grounded(player) {
+    actor_jump(player, 6.0)
+}
+```
+
+---
+
+### `actor_is_grounded`
+
+**Declaration**
+```simple
+bool actor_is_grounded(entity ent)
+```
+
+**Returns**
+`bool` — `true` when standing on the ground.
+
+**Example**
+```simple
+if !actor_is_grounded(player) {
+    animator_play(player, "jump", 0.08)
+}
+```
+
+---
+
+### `actor_set_gravity`
+
+**Declaration**
+```simple
+void actor_set_gravity(entity ent, float gravity)
+```
+
+**Description**
+Sets the downward gravity acceleration for this `ActorController` (default `18.0`).
+
+**Example**
+```simple
+actor_set_gravity(player, 22.0)
+```
+
+---
+
+### `actor_get_velocity`
+
+**Declaration**
+```simple
+vec3 actor_get_velocity(entity ent)
+```
+
+**Returns**
+`vec3` — Effective velocity vector from the last `actor_move` step.
+
+**Example**
+```simple
+vec3 v = actor_get_velocity(player)
+```
+
+---
+
+## 23. Animator (`animator_*` — SLERP Crossfade)
+
+Static 64-slot skeletal state-machine pool (up to 12 named states per entity, zero `malloc`). Automatically advances animation frames every tick in `si_engine_update(dt)` with smooth **quaternion SLERP bone crossfading** on GPU (GLSL) or CPU.
+
+### `animator_attach`
+
+**Declaration**
+```simple
+bool animator_attach(entity ent, int model)
+```
+
+**Description**
+Attaches an `Animator` slot to `ent` driving skeletal animations on `model`.
+
+**Example**
+```simple
+animator_attach(player, model_hero)
+```
+
+---
+
+### `animator_detach`
+
+**Declaration**
+```simple
+void animator_detach(entity ent)
+```
+
+**Description**
+Releases the `Animator` slot attached to `ent`.
+
+**Example**
+```simple
+animator_detach(player)
+```
+
+---
+
+### `animator_add_state`
+
+**Declaration**
+```simple
+bool animator_add_state(entity ent, str name, int anim_set, int clip_idx, float fps, bool loop)
+```
+
+**Description**
+Registers a named animation state (`"idle"`, `"walk"`, `"run"`, `"attack"`, etc.) on `ent`'s `Animator`. Frame count is auto-detected from the clip.
+
+**Example**
+```simple
+animator_add_state(player, "run", anim_run, 3, 30.0, true)
+```
+
+---
+
+### `animator_play`
+
+**Declaration**
+```simple
+bool animator_play(entity ent, str name, float blend_time)
+```
+
+**Description**
+Transitions the `Animator` to `name` with smooth SLERP bone crossfading over `blend_time` seconds (no-op if already playing `name`).
+
+**Example**
+```simple
+animator_play(player, "run", 0.12)
+```
+
+---
+
+### `animator_set_speed`
+
+**Declaration**
+```simple
+void animator_set_speed(entity ent, float speed)
+```
+
+**Description**
+Sets the playback speed multiplier for `ent`'s `Animator` (default `1.0`).
+
+**Example**
+```simple
+animator_set_speed(player, 1.25)
+```
+
+---
+
+### `animator_get_state`
+
+**Declaration**
+```simple
+str animator_get_state(entity ent)
+```
+
+**Returns**
+`str` — Name of the active animation state (or `""` if none).
+
+**Example**
+```simple
+if animator_get_state(boss) == "attack" {
+    print("Boss is attacking!")
+}
+```
+
+---
+
+## 24. Standard Library OOP Classes (`stdlib/`)
 
 Pure `.si` object-oriented modules built with `class`, `abstract class`, inheritance (`:`), and polymorphic `override` (zero C binary bloat, zero `malloc`).
 

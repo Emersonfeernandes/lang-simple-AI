@@ -180,9 +180,11 @@ static const SiNativeSig k_stdlib_sigs[] = {
     { "draw_rect",                    SI_TYPE_VOID,  5, { SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_COLOR } },
     { "draw_circle",                  SI_TYPE_VOID,  4, { SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_FLOAT, SI_TYPE_COLOR } },
     { "model_load",                   SI_TYPE_INT,   1, { SI_TYPE_STR } },
+    { "model_load_obj",               SI_TYPE_INT,   2, { SI_TYPE_STR, SI_TYPE_STR } },
     { "model_unload",                 SI_TYPE_VOID,  1, { SI_TYPE_INT } },
     { "model_draw",                   SI_TYPE_VOID,  4, { SI_TYPE_INT, SI_TYPE_VEC3, SI_TYPE_FLOAT, SI_TYPE_COLOR } },
     { "model_draw_ex",                SI_TYPE_VOID,  6, { SI_TYPE_INT, SI_TYPE_VEC3, SI_TYPE_VEC3, SI_TYPE_FLOAT, SI_TYPE_VEC3, SI_TYPE_COLOR } },
+    { "model_ground_height",          SI_TYPE_FLOAT, 4, { SI_TYPE_INT, SI_TYPE_VEC3, SI_TYPE_VEC3, SI_TYPE_VEC3 } },
     { "anim_load",                    SI_TYPE_INT,   1, { SI_TYPE_STR } },
     { "anim_unload",                  SI_TYPE_VOID,  1, { SI_TYPE_INT } },
     { "anim_update",                  SI_TYPE_VOID,  4, { SI_TYPE_INT, SI_TYPE_INT, SI_TYPE_INT, SI_TYPE_INT } },
@@ -216,8 +218,13 @@ static const SiNativeSig k_stdlib_sigs[] = {
     { "collide_circle_2d",            SI_TYPE_BOOL,   4, { SI_TYPE_VEC2, SI_TYPE_FLOAT, SI_TYPE_VEC2, SI_TYPE_FLOAT } },
     { "light_set_dir",                SI_TYPE_VOID,   3, { SI_TYPE_VEC3, SI_TYPE_COLOR, SI_TYPE_FLOAT } },
     { "light_set_ambient",            SI_TYPE_VOID,   1, { SI_TYPE_COLOR } },
+    { "fog_set",                      SI_TYPE_VOID,   2, { SI_TYPE_COLOR, SI_TYPE_FLOAT } },
     { "physics_check_sphere",         SI_TYPE_BOOL,   2, { SI_TYPE_VEC3, SI_TYPE_FLOAT } },
     { "physics_move_and_slide",       SI_TYPE_BOOL,   2, { SI_TYPE_ENTITY, SI_TYPE_VEC3 } },
+    { "physics_set_radius",           SI_TYPE_VOID,   2, { SI_TYPE_ENTITY, SI_TYPE_FLOAT } },
+    { "physics_set_gravity",          SI_TYPE_VOID,   1, { SI_TYPE_VEC3 } },
+    { "physics_get_gravity",          SI_TYPE_VEC3,   0, { SI_TYPE_VOID } },
+    { "physics_set_use_gravity",      SI_TYPE_VOID,   2, { SI_TYPE_ENTITY, SI_TYPE_BOOL } },
     { "audio_pause_music",            SI_TYPE_VOID,   0, { SI_TYPE_VOID } },
     { "audio_resume_music",           SI_TYPE_VOID,   0, { SI_TYPE_VOID } },
     { "audio_set_music_volume",       SI_TYPE_VOID,   1, { SI_TYPE_FLOAT } },
@@ -254,7 +261,25 @@ static const SiNativeSig k_stdlib_sigs[] = {
     { "prefs_delete",                 SI_TYPE_VOID,   1, { SI_TYPE_STR } },
     { "prefs_delete_all",             SI_TYPE_VOID,   0, { SI_TYPE_VOID } },
     { "prefs_save",                   SI_TYPE_BOOL,   0, { SI_TYPE_VOID } },
-    { "json_get_str",                 SI_TYPE_STR,    3, { SI_TYPE_STR, SI_TYPE_STR, SI_TYPE_STR } }
+    { "json_get_str",                 SI_TYPE_STR,    3, { SI_TYPE_STR, SI_TYPE_STR, SI_TYPE_STR } },
+
+    /* R. ActorController (Static Pool: Capsule Slide + 3D Ground/Ramp/Step-up + Gravity) */
+    { "actor_attach",                 SI_TYPE_BOOL,   3, { SI_TYPE_ENTITY, SI_TYPE_FLOAT, SI_TYPE_FLOAT } },
+    { "actor_detach",                 SI_TYPE_VOID,   1, { SI_TYPE_ENTITY } },
+    { "actor_set_ground",             SI_TYPE_VOID,   3, { SI_TYPE_INT, SI_TYPE_VEC3, SI_TYPE_VEC3 } },
+    { "actor_move",                   SI_TYPE_BOOL,   2, { SI_TYPE_ENTITY, SI_TYPE_VEC3 } },
+    { "actor_jump",                   SI_TYPE_BOOL,   2, { SI_TYPE_ENTITY, SI_TYPE_FLOAT } },
+    { "actor_is_grounded",            SI_TYPE_BOOL,   1, { SI_TYPE_ENTITY } },
+    { "actor_set_gravity",            SI_TYPE_VOID,   2, { SI_TYPE_ENTITY, SI_TYPE_FLOAT } },
+    { "actor_get_velocity",           SI_TYPE_VEC3,   1, { SI_TYPE_ENTITY } },
+
+    /* S. Animator (Static Pool: Named Skeletal States + Automatic SLERP Crossfade) */
+    { "animator_attach",              SI_TYPE_BOOL,   2, { SI_TYPE_ENTITY, SI_TYPE_INT } },
+    { "animator_detach",              SI_TYPE_VOID,   1, { SI_TYPE_ENTITY } },
+    { "animator_add_state",           SI_TYPE_BOOL,   6, { SI_TYPE_ENTITY, SI_TYPE_STR, SI_TYPE_INT, SI_TYPE_INT, SI_TYPE_FLOAT, SI_TYPE_BOOL } },
+    { "animator_play",                SI_TYPE_BOOL,   3, { SI_TYPE_ENTITY, SI_TYPE_STR, SI_TYPE_FLOAT } },
+    { "animator_set_speed",           SI_TYPE_VOID,   2, { SI_TYPE_ENTITY, SI_TYPE_FLOAT } },
+    { "animator_get_state",           SI_TYPE_STR,    1, { SI_TYPE_ENTITY } }
 };
 
 const SiNativeSig* si_stdlib_lookup_sig(const char* name, uint32_t name_len) {
@@ -434,6 +459,7 @@ void si_engine_init(SiEngineContext* ctx) {
     ctx->screen_width  = 1280.0f;
     ctx->screen_height = 720.0f;
     ctx->headless_log  = true;
+    ctx->gravity       = (SiVec3){ 0.0f, -9.81f, 0.0f };
     ctx->physics       = si_physics_default_backend();
     snprintf(ctx->current_scene, sizeof(ctx->current_scene), "MainScene");
 }
@@ -484,6 +510,76 @@ void si_engine_update(SiEngineContext* ctx, float raw_delta_time) {
             i++;
         }
     }
+
+    /* Auto-release ActorController slots whose entity was destroyed */
+    for (int i = 0; i < SI_MAX_ACTORS; i++) {
+        if (ctx->actors[i].used && !resolve_entity(ctx, ctx->actors[i].entity)) {
+            memset(&ctx->actors[i], 0, sizeof(ctx->actors[i]));
+        }
+    }
+
+    /* Advance all active Animators automatically (with SLERP crossfade on GPU/CPU) */
+    for (int i = 0; i < SI_MAX_ANIMATORS; i++) {
+        SiAnimatorSlot* a = &ctx->animators[i];
+        if (!a->used) continue;
+        if (!resolve_entity(ctx, a->entity)) {
+            memset(a, 0, sizeof(*a));
+            continue;
+        }
+        if (a->current_state < 0 || a->current_state >= a->state_count) continue;
+
+        const SiAnimatorState* cur = &a->states[a->current_state];
+        float step_dt = dt * (a->speed > 0.0f ? a->speed : 1.0f);
+        if (step_dt > 0.05f) step_dt = 0.05f;
+
+        a->time_cur += step_dt * cur->fps;
+        int fc = cur->frame_count > 0 ? cur->frame_count : 1;
+        int frame_cur = (int)a->time_cur;
+        if (cur->loop) {
+            if (frame_cur >= fc) {
+                a->time_cur = fmodf(a->time_cur, (float)fc);
+                frame_cur = (int)a->time_cur;
+            }
+        } else if (frame_cur >= fc) {
+            frame_cur = fc - 1;
+            a->time_cur = (float)frame_cur;
+        }
+
+        if (a->prev_state >= 0 && a->prev_state < a->state_count && a->blend_duration > 1e-4f) {
+            const SiAnimatorState* prev = &a->states[a->prev_state];
+            a->time_prev += step_dt * prev->fps;
+            int pfc = prev->frame_count > 0 ? prev->frame_count : 1;
+            int frame_prev = (int)a->time_prev;
+            if (prev->loop) {
+                if (frame_prev >= pfc) {
+                    a->time_prev = fmodf(a->time_prev, (float)pfc);
+                    frame_prev = (int)a->time_prev;
+                }
+            } else if (frame_prev >= pfc) {
+                frame_prev = pfc - 1;
+                a->time_prev = (float)frame_prev;
+            }
+
+            a->blend_elapsed += dt;
+            float alpha = a->blend_elapsed / a->blend_duration;
+            if (alpha >= 1.0f) {
+                a->prev_state = -1;
+                a->blend_duration = 0.0f;
+                if (ctx->gfx.anim_update) {
+                    ctx->gfx.anim_update(a->model, cur->anim_set, cur->clip_idx, frame_cur);
+                }
+            } else if (ctx->gfx.anim_update_blend) {
+                ctx->gfx.anim_update_blend(a->model,
+                                           prev->anim_set, prev->clip_idx, frame_prev,
+                                           cur->anim_set,  cur->clip_idx,  frame_cur,
+                                           alpha);
+            } else if (ctx->gfx.anim_update) {
+                ctx->gfx.anim_update(a->model, cur->anim_set, cur->clip_idx, frame_cur);
+            }
+        } else if (ctx->gfx.anim_update) {
+            ctx->gfx.anim_update(a->model, cur->anim_set, cur->clip_idx, frame_cur);
+        }
+    }
 }
 
 SiHandle si_engine_create_entity(SiEngineContext* ctx, const char* name,
@@ -502,7 +598,7 @@ SiHandle si_engine_create_entity(SiEngineContext* ctx, const char* name,
             e->scale = (SiVec3){ 1.0f, 1.0f, 1.0f };
             e->velocity = (SiVec3){ 0.0f, 0.0f, 0.0f };
             e->tint = (SiColor){ 0.9f, 0.16f, 0.22f, 1.0f };
-            e->radius = 1.0f;
+            e->radius = 0.5f;
             e->parent = SI_HANDLE_NULL;
             e->pending_destroy = false;
             e->destroy_timer = 0.0f;
@@ -1421,6 +1517,11 @@ static SiValue nat_model_load(SiVM* vm, int, SiValue* argv) {
     return si_val_int((ctx && ctx->gfx.model_load) ? (int64_t)ctx->gfx.model_load(argv[0].as.s) : 0);
 }
 
+static SiValue nat_model_load_obj(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    return si_val_int((ctx && ctx->gfx.model_load_obj) ? (int64_t)ctx->gfx.model_load_obj(argv[0].as.s, argv[1].as.s) : 0);
+}
+
 static SiValue nat_model_unload(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.model_unload) ctx->gfx.model_unload((SiHandle)arg_i(&argv[0]));
@@ -1437,6 +1538,14 @@ static SiValue nat_model_draw_ex(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (ctx && ctx->gfx.model_draw_ex) ctx->gfx.model_draw_ex((SiHandle)arg_i(&argv[0]), argv[1].as.v3, argv[2].as.v3, arg_f(&argv[3]), argv[4].as.v3, argv[5].as.c);
     return si_val_void();
+}
+
+static SiValue nat_model_ground_height(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.model_ground_height) {
+        return si_val_float(ctx->gfx.model_ground_height((SiHandle)arg_i(&argv[0]), argv[1].as.v3, argv[2].as.v3, argv[3].as.v3));
+    }
+    return si_val_float(argv[1].as.v3.y);
 }
 
 static SiValue nat_anim_load(SiVM* vm, int, SiValue* argv) {
@@ -1678,6 +1787,12 @@ static SiValue nat_light_set_ambient(SiVM* vm, int, SiValue* argv) {
     return si_val_void();
 }
 
+static SiValue nat_fog_set(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx && ctx->gfx.fog_set) ctx->gfx.fog_set(argv[0].as.c, arg_f(&argv[1]));
+    return si_val_void();
+}
+
 static SiValue nat_physics_check_sphere(SiVM* vm, int, SiValue* argv) {
     SiEngineContext* ctx = get_ctx(vm);
     if (!ctx || !ctx->physics.overlap_sphere) return si_val_bool(false);
@@ -1720,6 +1835,35 @@ static SiValue nat_physics_move_and_slide(SiVM* vm, int, SiValue* argv) {
         }
     }
     return si_val_bool(collided);
+}
+
+static SiValue nat_physics_set_radius(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    SiEntitySlot* e = si_engine_get_entity(ctx, argv[0].as.handle);
+    if (e) {
+        float r = arg_f(&argv[1]);
+        e->radius = r > 0.05f ? r : 0.05f;
+    }
+    return si_val_void();
+}
+
+static SiValue nat_physics_set_gravity(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx) ctx->gravity = argv[0].as.v3;
+    return si_val_void();
+}
+
+static SiValue nat_physics_get_gravity(SiVM* vm, int, SiValue*) {
+    SiEngineContext* ctx = get_ctx(vm);
+    if (ctx) return si_val_vec3(ctx->gravity.x, ctx->gravity.y, ctx->gravity.z);
+    return si_val_vec3(0.0f, -9.81f, 0.0f);
+}
+
+static SiValue nat_physics_set_use_gravity(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    SiEntitySlot* e = si_engine_get_entity(ctx, argv[0].as.handle);
+    if (e) e->use_gravity = argv[1].as.b;
+    return si_val_void();
 }
 
 static SiValue nat_audio_pause_music(SiVM* vm, int, SiValue*) {
@@ -2257,6 +2401,322 @@ static SiValue nat_json_get_str(SiVM*, int, SiValue* argv) {
 }
 
 /* ============================================================================
+ * R. ActorController (Static Pool — Capsule Slide, 3D Ground/Ramps, Gravity)
+ * ============================================================================ */
+
+static SiActorSlot* actor_find(SiEngineContext* ctx, SiHandle ent) {
+    if (!ctx || ent == SI_HANDLE_NULL) return nullptr;
+    for (int i = 0; i < SI_MAX_ACTORS; i++) {
+        if (ctx->actors[i].used && ctx->actors[i].entity == ent) {
+            return &ctx->actors[i];
+        }
+    }
+    return nullptr;
+}
+
+static SiValue nat_actor_attach(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    SiHandle ent = argv[0].as.handle;
+    SiEntitySlot* e = si_engine_get_entity(ctx, ent);
+    if (!ctx || !e) return si_val_bool(false);
+
+    float radius = arg_f(&argv[1]);
+    float height = arg_f(&argv[2]);
+    if (radius < 0.05f) radius = 0.4f;
+    if (height < 0.1f)  height = 1.8f;
+
+    SiActorSlot* slot = actor_find(ctx, ent);
+    if (!slot) {
+        for (int i = 0; i < SI_MAX_ACTORS; i++) {
+            if (!ctx->actors[i].used) {
+                slot = &ctx->actors[i];
+                break;
+            }
+        }
+    }
+    if (!slot) return si_val_bool(false);
+
+    memset(slot, 0, sizeof(*slot));
+    slot->used        = true;
+    slot->entity      = ent;
+    slot->radius      = radius;
+    slot->height      = height;
+    slot->step_height = 0.55f;
+    slot->gravity     = 18.0f;
+    slot->vel_y       = 0.0f;
+    slot->grounded    = true;
+    e->radius         = radius;
+
+    if (ctx->actor_ground_model != SI_HANDLE_NULL && ctx->gfx.model_ground_height) {
+        e->pos.y = ctx->gfx.model_ground_height(ctx->actor_ground_model, e->pos,
+                                                ctx->actor_ground_pos, ctx->actor_ground_scale);
+    }
+    return si_val_bool(true);
+}
+
+static SiValue nat_actor_detach(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    SiActorSlot* slot = actor_find(ctx, argv[0].as.handle);
+    if (slot) memset(slot, 0, sizeof(*slot));
+    return si_val_void();
+}
+
+static SiValue nat_actor_set_ground(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    if (!ctx) return si_val_void();
+    ctx->actor_ground_model = (SiHandle)arg_i(&argv[0]);
+    ctx->actor_ground_pos   = argv[1].as.v3;
+    ctx->actor_ground_scale = argv[2].as.v3;
+
+    /* Snap any already-attached grounded actors onto the new terrain surface */
+    if (ctx->actor_ground_model != SI_HANDLE_NULL && ctx->gfx.model_ground_height) {
+        for (int i = 0; i < SI_MAX_ACTORS; i++) {
+            if (!ctx->actors[i].used) continue;
+            SiEntitySlot* e = resolve_entity(ctx, ctx->actors[i].entity);
+            if (e && ctx->actors[i].grounded) {
+                e->pos.y = ctx->gfx.model_ground_height(ctx->actor_ground_model, e->pos,
+                                                        ctx->actor_ground_pos, ctx->actor_ground_scale);
+            }
+        }
+    }
+    return si_val_void();
+}
+
+static SiValue nat_actor_move(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    SiHandle ent = argv[0].as.handle;
+    SiEntitySlot* e = si_engine_get_entity(ctx, ent);
+    SiActorSlot* a  = actor_find(ctx, ent);
+    if (!ctx || !e || !a) return si_val_bool(false);
+
+    float dt = ctx->delta_time > 0.0f ? ctx->delta_time : 0.016f;
+    if (dt > 0.05f) dt = 0.05f;
+
+    SiVec3 vel = argv[1].as.v3;
+    SiVec3 old_pos = e->pos;
+
+    /* 1. Horizontal displacement + solid capsule slide against other entities */
+    e->pos.x += vel.x * dt;
+    e->pos.z += vel.z * dt;
+
+    bool collided = false;
+    float r_self = a->radius > 0.05f ? a->radius : 0.4f;
+    for (int i = 0; i < SI_ENGINE_MAX_ENTITIES; i++) {
+        SiEntitySlot* o = &ctx->entities[i];
+        if (!o->occupied || !o->active || o == e) continue;
+        float dx = e->pos.x - o->pos.x;
+        float dz = e->pos.z - o->pos.z;
+        float dy = fabsf(e->pos.y - o->pos.y);
+        if (dy > a->height) continue;
+        float dist_sq = dx * dx + dz * dz;
+        float min_d = r_self + (o->radius > 0.0f ? o->radius : 0.5f);
+        if (dist_sq < min_d * min_d && dist_sq > 1e-8f) {
+            float d = sqrtf(dist_sq);
+            float push = min_d - d;
+            e->pos.x += (dx / d) * push;
+            e->pos.z += (dz / d) * push;
+            collided = true;
+        }
+    }
+
+    /* 2. Sample 3D walkable ground height (roads, sidewalks, curbs, ramps, bridges) */
+    float ground_y = 0.0f;
+    if (ctx->actor_ground_model != SI_HANDLE_NULL && ctx->gfx.model_ground_height) {
+        ground_y = ctx->gfx.model_ground_height(ctx->actor_ground_model, e->pos,
+                                                ctx->actor_ground_pos, ctx->actor_ground_scale);
+    }
+
+    /* 3. Vertical gravity, step-up/down & landing */
+    if (!a->grounded) {
+        a->vel_y -= a->gravity * dt;
+        e->pos.y += a->vel_y * dt;
+        if (e->pos.y <= ground_y) {
+            e->pos.y    = ground_y;
+            a->vel_y    = 0.0f;
+            a->grounded = true;
+        }
+    } else {
+        if (e->pos.y - ground_y > a->step_height) {
+            /* Walked off a tall ledge: start falling naturally */
+            a->vel_y    = 0.0f;
+            a->grounded = false;
+        } else {
+            e->pos.y = ground_y;
+        }
+    }
+
+    a->velocity = (SiVec3){
+        (e->pos.x - old_pos.x) / dt,
+        (e->pos.y - old_pos.y) / dt,
+        (e->pos.z - old_pos.z) / dt
+    };
+    e->velocity = a->velocity;
+    return si_val_bool(collided);
+}
+
+static SiValue nat_actor_jump(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    SiActorSlot* a = actor_find(ctx, argv[0].as.handle);
+    if (!a || !a->grounded) return si_val_bool(false);
+    a->vel_y    = arg_f(&argv[1]);
+    a->grounded = false;
+    return si_val_bool(true);
+}
+
+static SiValue nat_actor_is_grounded(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    SiActorSlot* a = actor_find(ctx, argv[0].as.handle);
+    return si_val_bool(a ? a->grounded : false);
+}
+
+static SiValue nat_actor_set_gravity(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    SiActorSlot* a = actor_find(ctx, argv[0].as.handle);
+    if (a) a->gravity = arg_f(&argv[1]);
+    return si_val_void();
+}
+
+static SiValue nat_actor_get_velocity(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    SiActorSlot* a = actor_find(ctx, argv[0].as.handle);
+    if (!a) return si_val_vec3(0.0f, 0.0f, 0.0f);
+    return si_val_vec3(a->velocity.x, a->velocity.y, a->velocity.z);
+}
+
+/* ============================================================================
+ * S. Animator (Static Pool — Named Skeletal States + Automatic SLERP Crossfade)
+ * ============================================================================ */
+
+static SiAnimatorSlot* animator_find(SiEngineContext* ctx, SiHandle ent) {
+    if (!ctx || ent == SI_HANDLE_NULL) return nullptr;
+    for (int i = 0; i < SI_MAX_ANIMATORS; i++) {
+        if (ctx->animators[i].used && ctx->animators[i].entity == ent) {
+            return &ctx->animators[i];
+        }
+    }
+    return nullptr;
+}
+
+static SiValue nat_animator_attach(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    SiHandle ent = argv[0].as.handle;
+    SiHandle mdl = (SiHandle)arg_i(&argv[1]);
+    if (!ctx || !si_engine_get_entity(ctx, ent) || mdl == SI_HANDLE_NULL) return si_val_bool(false);
+
+    SiAnimatorSlot* slot = animator_find(ctx, ent);
+    if (!slot) {
+        for (int i = 0; i < SI_MAX_ANIMATORS; i++) {
+            if (!ctx->animators[i].used) {
+                slot = &ctx->animators[i];
+                break;
+            }
+        }
+    }
+    if (!slot) return si_val_bool(false);
+
+    memset(slot, 0, sizeof(*slot));
+    slot->used          = true;
+    slot->entity        = ent;
+    slot->model         = mdl;
+    slot->current_state = -1;
+    slot->prev_state    = -1;
+    slot->speed         = 1.0f;
+    return si_val_bool(true);
+}
+
+static SiValue nat_animator_detach(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    SiAnimatorSlot* slot = animator_find(ctx, argv[0].as.handle);
+    if (slot) memset(slot, 0, sizeof(*slot));
+    return si_val_void();
+}
+
+static SiValue nat_animator_add_state(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    SiAnimatorSlot* a = animator_find(ctx, argv[0].as.handle);
+    const char* name = argv[1].as.s ? argv[1].as.s : "";
+    if (!ctx || !a || !name[0]) return si_val_bool(false);
+
+    SiHandle anim_set = (SiHandle)arg_i(&argv[2]);
+    int clip_idx      = (int)arg_i(&argv[3]);
+    float fps         = arg_f(&argv[4]);
+    bool loop         = argv[5].as.b;
+    if (fps <= 0.0f) fps = 30.0f;
+
+    /* Fallback to clip 0 if requested clip_idx is not valid for this model */
+    if (ctx->gfx.anim_is_valid && !ctx->gfx.anim_is_valid(a->model, anim_set, clip_idx)) {
+        clip_idx = 0;
+    }
+
+    int fc = (ctx->gfx.anim_get_frame_count) ? ctx->gfx.anim_get_frame_count(anim_set, clip_idx) : 30;
+    if (fc <= 0) fc = 1;
+
+    /* Overwrite existing state with same name, or append new one */
+    int idx = -1;
+    for (int i = 0; i < a->state_count; i++) {
+        if (strcmp(a->states[i].name, name) == 0) { idx = i; break; }
+    }
+    if (idx < 0) {
+        if (a->state_count >= SI_ANIMATOR_MAX_STATES) return si_val_bool(false);
+        idx = a->state_count++;
+    }
+
+    SiAnimatorState* st = &a->states[idx];
+    snprintf(st->name, sizeof(st->name), "%.*s", (int)(sizeof(st->name) - 1), name);
+    st->anim_set    = anim_set;
+    st->clip_idx    = clip_idx;
+    st->frame_count = fc;
+    st->fps         = fps;
+    st->loop        = loop;
+    return si_val_bool(true);
+}
+
+static SiValue nat_animator_play(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    SiAnimatorSlot* a = animator_find(ctx, argv[0].as.handle);
+    const char* name = argv[1].as.s ? argv[1].as.s : "";
+    float blend_time = arg_f(&argv[2]);
+    if (!a || !name[0]) return si_val_bool(false);
+
+    int target = -1;
+    for (int i = 0; i < a->state_count; i++) {
+        if (strcmp(a->states[i].name, name) == 0) { target = i; break; }
+    }
+    if (target < 0) return si_val_bool(false);
+    if (target == a->current_state) return si_val_bool(true);
+
+    if (a->current_state >= 0 && blend_time > 1e-4f) {
+        a->prev_state     = a->current_state;
+        a->time_prev      = a->time_cur;
+        a->blend_duration = blend_time;
+        a->blend_elapsed  = 0.0f;
+    } else {
+        a->prev_state     = -1;
+        a->blend_duration = 0.0f;
+        a->blend_elapsed  = 0.0f;
+    }
+    a->current_state = target;
+    a->time_cur      = 0.0f;
+    return si_val_bool(true);
+}
+
+static SiValue nat_animator_set_speed(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    SiAnimatorSlot* a = animator_find(ctx, argv[0].as.handle);
+    if (a) a->speed = arg_f(&argv[1]);
+    return si_val_void();
+}
+
+static SiValue nat_animator_get_state(SiVM* vm, int, SiValue* argv) {
+    SiEngineContext* ctx = get_ctx(vm);
+    SiAnimatorSlot* a = animator_find(ctx, argv[0].as.handle);
+    if (a && a->current_state >= 0 && a->current_state < a->state_count) {
+        return si_val_str(a->states[a->current_state].name);
+    }
+    return si_val_str("");
+}
+
+/* ============================================================================
  * Bulk Registration in the VM (via si_register_native)
  * ============================================================================ */
 
@@ -2395,9 +2855,11 @@ bool si_stdlib_register_all(SiVM* vm) {
     ok &= si_register_native(vm, "draw_rect",                    nat_draw_rect);
     ok &= si_register_native(vm, "draw_circle",                  nat_draw_circle);
     ok &= si_register_native(vm, "model_load",                   nat_model_load);
+    ok &= si_register_native(vm, "model_load_obj",               nat_model_load_obj);
     ok &= si_register_native(vm, "model_unload",                 nat_model_unload);
     ok &= si_register_native(vm, "model_draw",                   nat_model_draw);
     ok &= si_register_native(vm, "model_draw_ex",                nat_model_draw_ex);
+    ok &= si_register_native(vm, "model_ground_height",          nat_model_ground_height);
     ok &= si_register_native(vm, "anim_load",                    nat_anim_load);
     ok &= si_register_native(vm, "anim_unload",                  nat_anim_unload);
     ok &= si_register_native(vm, "anim_update",                  nat_anim_update);
@@ -2431,8 +2893,13 @@ bool si_stdlib_register_all(SiVM* vm) {
     ok &= si_register_native(vm, "collide_circle_2d",            nat_collide_circle_2d);
     ok &= si_register_native(vm, "light_set_dir",                nat_light_set_dir);
     ok &= si_register_native(vm, "light_set_ambient",            nat_light_set_ambient);
+    ok &= si_register_native(vm, "fog_set",                      nat_fog_set);
     ok &= si_register_native(vm, "physics_check_sphere",         nat_physics_check_sphere);
     ok &= si_register_native(vm, "physics_move_and_slide",       nat_physics_move_and_slide);
+    ok &= si_register_native(vm, "physics_set_radius",           nat_physics_set_radius);
+    ok &= si_register_native(vm, "physics_set_gravity",          nat_physics_set_gravity);
+    ok &= si_register_native(vm, "physics_get_gravity",          nat_physics_get_gravity);
+    ok &= si_register_native(vm, "physics_set_use_gravity",      nat_physics_set_use_gravity);
     ok &= si_register_native(vm, "audio_pause_music",            nat_audio_pause_music);
     ok &= si_register_native(vm, "audio_resume_music",           nat_audio_resume_music);
     ok &= si_register_native(vm, "audio_set_music_volume",       nat_audio_set_music_volume);
@@ -2470,6 +2937,24 @@ bool si_stdlib_register_all(SiVM* vm) {
     ok &= si_register_native(vm, "prefs_delete_all",             nat_prefs_delete_all);
     ok &= si_register_native(vm, "prefs_save",                   nat_prefs_save);
     ok &= si_register_native(vm, "json_get_str",                 nat_json_get_str);
+
+    /* R. ActorController */
+    ok &= si_register_native(vm, "actor_attach",                 nat_actor_attach);
+    ok &= si_register_native(vm, "actor_detach",                 nat_actor_detach);
+    ok &= si_register_native(vm, "actor_set_ground",             nat_actor_set_ground);
+    ok &= si_register_native(vm, "actor_move",                   nat_actor_move);
+    ok &= si_register_native(vm, "actor_jump",                   nat_actor_jump);
+    ok &= si_register_native(vm, "actor_is_grounded",            nat_actor_is_grounded);
+    ok &= si_register_native(vm, "actor_set_gravity",            nat_actor_set_gravity);
+    ok &= si_register_native(vm, "actor_get_velocity",           nat_actor_get_velocity);
+
+    /* S. Animator (SLERP Crossfade) */
+    ok &= si_register_native(vm, "animator_attach",              nat_animator_attach);
+    ok &= si_register_native(vm, "animator_detach",              nat_animator_detach);
+    ok &= si_register_native(vm, "animator_add_state",           nat_animator_add_state);
+    ok &= si_register_native(vm, "animator_play",                nat_animator_play);
+    ok &= si_register_native(vm, "animator_set_speed",           nat_animator_set_speed);
+    ok &= si_register_native(vm, "animator_get_state",           nat_animator_get_state);
 
     return ok;
 }

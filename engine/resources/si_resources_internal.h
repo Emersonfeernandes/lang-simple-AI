@@ -5,8 +5,9 @@
 #include "../core/si_platform_internal.h"
 #include <stdint.h>
 
-#define SI_MAX_SUBMESHES 16
-#define SI_MAX_BONES     96
+#define SI_MAX_SUBMESHES   256
+#define SI_MAX_BONES       96
+#define SI_GROUND_GRID_RES 64
 
 typedef struct {
     unsigned char* pixels;
@@ -67,6 +68,19 @@ typedef struct {
     GLuint    vbo_joints;
     GLuint    vbo_weights;
     GLuint    ebo_idx;
+
+    /* Local-space bounding sphere (computed once at load for O(1) Frustum Culling) */
+    SiVec3    bound_center;
+    float     bound_radius;
+
+    /* 2D Spatial Grid (XZ) of walkable upward-facing triangles for O(1) ground height queries */
+    bool      has_ground_grid;
+    float     ground_min_x;
+    float     ground_min_z;
+    float     ground_inv_cell_x;
+    float     ground_inv_cell_z;
+    int*      ground_cell_start; /* (SI_GROUND_GRID_RES * SI_GROUND_GRID_RES + 1) entries */
+    uint32_t* ground_tris;       /* Triangle index (0 .. index_count/3 - 1) */
 } SiModelData;
 
 typedef struct {

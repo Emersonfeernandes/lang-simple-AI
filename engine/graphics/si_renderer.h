@@ -17,5 +17,6 @@ void    si_renderer_set_mode_2d(bool enabled);
 bool    si_renderer_is_mode_2d(void);
 void    si_light_set_dir(SiVec3 dir, SiColor col, float intensity);
 void    si_light_set_ambient(SiColor col);
+void    si_fog_set(SiColor col, float density);
 
 #endif /* SI_ENGINE_RENDERER_H */

@@ -21,7 +21,8 @@ An open-source, lightweight, statically typed programming language written in **
   - `stdlib/state_machine.si` (`abstract class State` + `StateMachine`): Unity Animator/FSM-inspired state machine with polymorphic `on_enter()`, `on_update(dt)`, and `on_exit()`.
   - `stdlib/bounds.si` (`Rect` & `Bounds`): 2D/3D Axis-Aligned Bounding Boxes (`contains`, `intersects`, `closest_point`, `expand`, `encapsulate`, `clamp_camera`, `sqr_distance`).
 - **SIMD Acceleration & AOT C23 Backend**: Portable 128-bit SIMD (`x86 SSE` / `ARM NEON` / scalar fallback) + `simple build --aot` transpiling `.si` (including `wait()` stackless coroutines) to native `-std=c23 -O3 -march=native` binaries.
-- **183 Built-in Game Runtime Natives**: `vec2`, `vec3`, `quat`, `color`, `math_*` (including `math_perlin`, deterministic Xoshiro128** `math_random_seed`, `math_smooth_damp`, `math_move_towards`, `math_lerp_angle`, `math_ping_pong`, `math_remap`), `time_*`, `window_*` (including borderless fullscreen `window_get_full`), `cursor_*`, `app_*`, `prefs_*` (PlayerPrefs-style local persistence), `input_*` (keyboard, mouse, mouse delta, scroll wheel, XInput gamepad), `image_*`, `texture_*`, `draw_*` (2D sprites, sprite sheets, text, shapes, `camera2d_set`, 2D collision helpers), `model_*` (`.glb`/`.gltf` with GPU VBOs & PBR textures), `anim_*` (hierarchical CPU skeletal skinning), `shader_*` (GLSL), `light_*`, `entity_*` (tags & components), `transform_*`, `physics_*`, `camera_*`, `audio_*` (`miniaudio.h`), `scene_*`, `debug_*` (`debug_draw_line`, `debug_draw_box`, `debug_draw_sphere`, `debug_draw_ray`), `script_*`, and `event_*`.
+- **205 Built-in Game Runtime Natives**: `vec2`, `vec3`, `quat`, `color`, `math_*` (including `math_perlin`, deterministic Xoshiro128** `math_random_seed`, `math_smooth_damp`, `math_move_towards`, `math_lerp_angle`, `math_ping_pong`, `math_remap`), `time_*`, `window_*` (including borderless fullscreen `window_get_full`), `cursor_*`, `app_*`, `prefs_*` (PlayerPrefs-style local persistence), `json_get_str`, `input_*` (keyboard, mouse, mouse delta, scroll wheel, XInput gamepad), `image_*`, `texture_*`, `draw_*` (2D **Sprite Batching** up to 16,384 commands, sprite sheets, text, shapes, `camera2d_set`, 2D collision helpers), `model_*` (`.glb`/`.gltf` with node hierarchy & 256 submeshes + Wavefront `.obj`/`.mtl` via `model_load_obj`, GPU VBOs, **3D Frustum Culling**, **2048×2048 Shadow Mapping PCF 3×3**, and `O(1)` 3D ground raycast via `model_ground_height`), `anim_*` (**GLSL GPU Skinning** with CPU fallback), `actor_*` (**ActorController** capsule slide + 3D sidewalks/ramps + gravity), `animator_*` (**Animator** state machine with **SLERP bone crossfade**), `shader_*` (GLSL), `light_*`, `fog_set`, `entity_*` (tags & components), `transform_*`, `physics_*` (**O(1) 3D Spatial Hash Grid** default + optional **JoltC** backend via `vendor/` & `make USE_JOLT=1`), `camera_*`, `audio_*` (`miniaudio.h`), `scene_*`, `debug_*` (`debug_draw_line`, `debug_draw_box`, `debug_draw_sphere`, `debug_draw_ray`), `script_*`, and `event_*`.
+- **Single-File VFS Asset Packaging (`assets.sipak`)**: `simple build game.si --pack assets/ -o game.exe` bundles all textures, audio, JSON, `.glb`, and `.obj`/`.mtl` files into one `assets.sipak` archive loaded transparently in RAM.
 
 ### Modern C23 Architecture (ISO/IEC 9899:2024)
 
@@ -77,11 +78,14 @@ gamemain_run(p, 3)
 ```bash
 # Builds unified simple / simple.exe (includes 2D/3D OpenGL + Audio + Shaders on Windows)
 make
+
+# Optional: link local JoltC physics backend from vendor/joltc/
+make USE_JOLT=1
 ```
 
-Manual GCC command (Windows MSYS2/MinGW):
+Manual GCC command (Windows MSYS2/MinGW, portable `-march=x86-64`):
 ```powershell
-gcc -std=c23 -Wall -Wextra -Wpedantic -Werror -O3 -march=native -DSI_ENABLE_ENGINE -Iinclude -I. src/si_lexer.c src/si_compiler.c src/si_vm.c src/si_stdlib.c src/si_physics_default.c src/si_scheduler.c src/si_events.c src/si_disasm.c src/si_package.c src/si_codegen_c.c engine/core/si_window.c engine/core/si_timer.c engine/core/si_backend_bind.c engine/core/si_engine_runner.c engine/input/si_input.c engine/graphics/si_gl_loader.c engine/graphics/si_renderer.c engine/graphics/si_shader.c engine/resources/si_resources.c engine/2d/si_renderer2d.c engine/3d/si_renderer3d.c engine/audio/si_audio.c src/main.c -o simple.exe -static -lopengl32 -lgdi32 -lwinmm -luser32 -lole32 -lm
+gcc -std=c23 -Wall -Wextra -Wpedantic -Werror -O3 -march=x86-64 -DSI_ENABLE_ENGINE -Iinclude -I. src/si_lexer.c src/si_compiler.c src/si_vm.c src/si_stdlib.c src/si_physics_default.c src/si_scheduler.c src/si_events.c src/si_disasm.c src/si_package.c src/si_vfs.c src/si_codegen_c.c engine/core/si_window.c engine/core/si_timer.c engine/core/si_backend_bind.c engine/core/si_engine_runner.c engine/input/si_input.c engine/graphics/si_gl_loader.c engine/graphics/si_renderer.c engine/graphics/si_shader.c engine/resources/si_resources.c engine/2d/si_renderer2d.c engine/3d/si_renderer3d.c engine/audio/si_audio.c src/main.c -o simple.exe -static -lopengl32 -lgdi32 -lwinmm -luser32 -lole32 -lm
 ```
 
 ---
@@ -135,9 +139,10 @@ lang-simple-AI/
 │   └── audio/               # 2D/3D spatialized sound & music streaming (miniaudio.h)
 ├── examples/                # Sample scripts & full 2D/3D games (example2D/, example3D/, oop_demo, gamemain_demo, stdlib_utils_demo)
 ├── include/                 # Public C23 headers + single-header third_party/ libraries
-├── src/                     # Compiler, VM, Stdlib (183 natives), SIMD, AOT C23 Codegen, Physics, Scheduler, EventBus, Packager
+├── src/                     # Compiler, VM, Stdlib (205 natives), VFS, SIMD, AOT C23 Codegen, Spatial Hash Physics, Scheduler, EventBus, Packager
 ├── stdlib/                  # Standard .si libraries (game_main.si, state_machine.si, bounds.si)
-├── vscode-si/               # VS Code syntax highlighting & English snippets extension (183 natives)
+├── vendor/                  # Optional local third-party physics backends (e.g. JoltC via make USE_JOLT=1)
+├── vscode-si/               # VS Code syntax highlighting & English snippets extension (205 natives)
 ├── Makefile
 ├── CONTRIBUTING.md
 ├── CODE_OF_CONDUCT.md
@@ -148,7 +153,7 @@ lang-simple-AI/
 Full language documentation:
 - **English**: [`docs/SIMPLE_LANGUAGE.md`](docs/SIMPLE_LANGUAGE.md)
 - **Português**: [`docs/LINGUAGEM_SIMPLE.md`](docs/LINGUAGEM_SIMPLE.md)
-- **API Reference (all 183 built-ins)**: [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md)
+- **API Reference (all 205 built-ins)**: [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md)
 
 ---
 

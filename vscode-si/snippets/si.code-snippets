@@ -921,7 +921,7 @@
     "body": [
       "model_load(${1:path})"
     ],
-    "description": "int model_load(str path) — Loads a `.glb` or `.gltf` 3D mesh via `cgltf.h` and uploads its vertices, normals, and triangle indices directly to GPU **VBO/EBO** buffers (static 64-slot pool)."
+    "description": "int model_load(str path) — Loads a 3D model (.glb, .gltf, or .obj) into GPU VRAM (VBO + EBO) using static pools (zero external dependencies)."
   },
   "model_unload": {
     "prefix": "model_unload",
@@ -943,6 +943,13 @@
       "model_draw_ex(${1:mdl}, ${2:pos}, ${3:rot_axis}, ${4:rot_angle}, ${5:scale}, ${6:tint})"
     ],
     "description": "void model_draw_ex(int mdl, vec3 pos, vec3 rot_axis, float rot_angle, vec3 scale, color tint) — Draws a 3D model with full position, axis-angle rotation, non-uniform scale, and tint control."
+  },
+  "model_ground_height": {
+    "prefix": "model_ground_height",
+    "body": [
+      "model_ground_height(${1:mdl}, ${2:world_pos}, ${3:model_pos}, ${4:model_scale})"
+    ],
+    "description": "float model_ground_height(int mdl, vec3 world_pos, vec3 model_pos, vec3 model_scale) — Samples the exact walkable surface height (roads, sidewalks, ramps, bridges) directly beneath `world_pos` using a precomputed O(1) 2D spatial triangle grid (zero malloc)."
   },
   "anim_load": {
     "prefix": "anim_load",
@@ -1514,5 +1521,158 @@
       "Bounds ${1:box} = Bounds(vec3(${2:0.0}, ${3:0.0}, ${4:0.0}), vec3(${5:2.0}, ${6:2.0}, ${7:2.0}))"
     ],
     "description": "Create a 3D AABB Bounds(center, size) with contains/intersects/closest_point/sqr_distance/expand/encapsulate (requires stdlib/bounds.si)."
+  },
+  "json_get_str": {
+    "scope": "si",
+    "prefix": "json_get_str",
+    "body": [
+      "json_get_str(\"${1:assets/i18n/strings.json}\", \"${2:en.title}\", \"${3:default}\")"
+    ],
+    "description": "Reads a string value from a 1- or 2-level UTF-8 JSON file (disk or mounted assets.sipak) with static caching (str)."
+  },
+  "fog_set": {
+    "scope": "si",
+    "prefix": "fog_set",
+    "body": [
+      "fog_set(${1:color(0.78, 0.78, 0.78, 1.0)}, ${2:0.015})"
+    ],
+    "description": "Enables exponential 3D distance fog (density <= 0.0 disables fog)."
+  },
+  "physics_set_radius": {
+    "scope": "si",
+    "prefix": "physics_set_radius",
+    "body": [
+      "physics_set_radius(${1:target}, ${2:0.5})"
+    ],
+    "description": "Sets the 3D collision radius of an entity used by physics_move_and_slide, raycast and overlap."
+  },
+  "physics_set_gravity": {
+    "scope": "si",
+    "prefix": "physics_set_gravity",
+    "body": [
+      "physics_set_gravity(vec3(${1:0.0}, ${2:-9.81}, ${3:0.0}))"
+    ],
+    "description": "Sets the global 3D gravity vector applied to entities with use_gravity enabled."
+  },
+  "physics_get_gravity": {
+    "scope": "si",
+    "prefix": "physics_get_gravity",
+    "body": [
+      "physics_get_gravity()"
+    ],
+    "description": "Returns the current global 3D gravity vector (vec3)."
+  },
+  "physics_set_use_gravity": {
+    "scope": "si",
+    "prefix": "physics_set_use_gravity",
+    "body": [
+      "physics_set_use_gravity(${1:target}, ${2:true})"
+    ],
+    "description": "Enables or disables automatic gravity integration and y=0 floor clamping for an entity."
+  },
+  "actor_attach": {
+    "prefix": "actor_attach",
+    "body": [
+      "actor_attach(${1:ent}, ${2:radius}, ${3:height})"
+    ],
+    "description": "bool actor_attach(entity ent, float radius, float height) — Attaches an ActorController capsule slot (static pool, zero malloc) with solid slide, 3D ground/ramp/step-up, and gravity."
+  },
+  "actor_detach": {
+    "prefix": "actor_detach",
+    "body": [
+      "actor_detach(${1:ent})"
+    ],
+    "description": "void actor_detach(entity ent) — Releases the ActorController slot attached to `ent`."
+  },
+  "actor_set_ground": {
+    "prefix": "actor_set_ground",
+    "body": [
+      "actor_set_ground(${1:model}, ${2:model_pos}, ${3:model_scale})"
+    ],
+    "description": "void actor_set_ground(int model, vec3 model_pos, vec3 model_scale) — Sets the walkable 3D terrain/city mesh sampled automatically by all ActorControllers."
+  },
+  "actor_move": {
+    "prefix": "actor_move",
+    "body": [
+      "actor_move(${1:ent}, ${2:velocity})"
+    ],
+    "description": "bool actor_move(entity ent, vec3 velocity) — Moves an ActorController with horizontal capsule slide, automatic sidewalk/ramp step-up, and gravity. Returns true on horizontal collision."
+  },
+  "actor_jump": {
+    "prefix": "actor_jump",
+    "body": [
+      "actor_jump(${1:ent}, ${2:force})"
+    ],
+    "description": "bool actor_jump(entity ent, float force) — Launches the ActorController upward with `force` if grounded. Returns true if jump triggered."
+  },
+  "actor_is_grounded": {
+    "prefix": "actor_is_grounded",
+    "body": [
+      "actor_is_grounded(${1:ent})"
+    ],
+    "description": "bool actor_is_grounded(entity ent) — Returns true when the ActorController is standing on the ground."
+  },
+  "actor_set_gravity": {
+    "prefix": "actor_set_gravity",
+    "body": [
+      "actor_set_gravity(${1:ent}, ${2:gravity})"
+    ],
+    "description": "void actor_set_gravity(entity ent, float gravity) — Sets the downward gravity acceleration for this ActorController (default 18.0)."
+  },
+  "actor_get_velocity": {
+    "prefix": "actor_get_velocity",
+    "body": [
+      "actor_get_velocity(${1:ent})"
+    ],
+    "description": "vec3 actor_get_velocity(entity ent) — Returns the ActorController's effective velocity vector from the last `actor_move` call."
+  },
+  "animator_attach": {
+    "prefix": "animator_attach",
+    "body": [
+      "animator_attach(${1:ent}, ${2:model})"
+    ],
+    "description": "bool animator_attach(entity ent, int model) — Attaches an Animator state-machine slot (static pool, zero malloc) to `ent` driving skeletal animations for `model`."
+  },
+  "animator_detach": {
+    "prefix": "animator_detach",
+    "body": [
+      "animator_detach(${1:ent})"
+    ],
+    "description": "void animator_detach(entity ent) — Releases the Animator slot attached to `ent`."
+  },
+  "animator_add_state": {
+    "prefix": "animator_add_state",
+    "body": [
+      "animator_add_state(${1:ent}, ${2:\"idle\"}, ${3:anim_set}, ${4:0}, ${5:30.0}, ${6:true})"
+    ],
+    "description": "bool animator_add_state(entity ent, str name, int anim_set, int clip_idx, float fps, bool loop) — Registers a named animation state on the entity's Animator (auto-detects frame count)."
+  },
+  "animator_play": {
+    "prefix": "animator_play",
+    "body": [
+      "animator_play(${1:ent}, ${2:\"run\"}, ${3:0.15})"
+    ],
+    "description": "bool animator_play(entity ent, str name, float blend_time) — Transitions the Animator to state `name` using smooth SLERP bone crossfading over `blend_time` seconds."
+  },
+  "animator_set_speed": {
+    "prefix": "animator_set_speed",
+    "body": [
+      "animator_set_speed(${1:ent}, ${2:1.0})"
+    ],
+    "description": "void animator_set_speed(entity ent, float speed) — Sets the playback speed multiplier for the entity's Animator (default 1.0)."
+  },
+  "animator_get_state": {
+    "prefix": "animator_get_state",
+    "body": [
+      "animator_get_state(${1:ent})"
+    ],
+    "description": "str animator_get_state(entity ent) — Returns the name of the currently active Animator state."
+  },
+  "model_load_obj": {
+    "prefix": "model_load_obj",
+    "body": [
+      "model_load_obj(${1:obj_path}, ${2:mtl_path})"
+    ],
+    "description": "int model_load_obj(str obj_path, str mtl_path) — Loads a Wavefront .obj 3D model with its .mtl material/texture file (pass \"\" for mtl_path to auto-load mtllib from the .obj). Supports VFS/assets.sipak, up to 256 submeshes, and 3D ground raycasting."
   }
 }
