@@ -2,13 +2,13 @@
 build/
 *.o
 *.obj
-*.a
+
 *.glb
 *.lib
 *.so
 *.dll
 *.dylib
-*.exe
+
 *.out
 simple
 motor_si

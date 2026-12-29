@@ -38,6 +38,7 @@ typedef struct {
 } SiBoneDef;
 
 typedef struct {
+    char      name[64];     /* Base filename without extension (for 3D Editor / diagnostics) */
     float*    positions;    /* Bind-pose positions (3 floats/vert) */
     float*    skinned_pos;  /* Deformed positions (3 floats/vert, if has_skin) */
     float*    normals;      /* 3 floats/vert */

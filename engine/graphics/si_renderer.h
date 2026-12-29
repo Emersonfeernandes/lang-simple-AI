@@ -16,6 +16,8 @@ SiColor si_renderer_get_clear_color(void);
 void    si_renderer_set_mode_2d(bool enabled);
 bool    si_renderer_is_mode_2d(void);
 void    si_light_set_dir(SiVec3 dir, SiColor col, float intensity);
+SiVec3  si_light_get_dir(void);
+SiColor si_light_get_diffuse(void);
 void    si_light_set_ambient(SiColor col);
 void    si_fog_set(SiColor col, float density);
 

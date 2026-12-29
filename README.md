@@ -118,7 +118,62 @@ gcc -std=c23 -Wall -Wextra -Wpedantic -Werror -O3 -march=x86-64 -DSI_ENABLE_ENGI
 
 # Inspect compiled bytecode with the disassembler
 ./simple --disasm examples/oop_demo.sic
+
+# Open the interactive 3D Scene Editor (position / rotation / scale of models, light and camera)
+./simple edit3d examples/example3D/main.si
 ```
+
+---
+
+## 3D Scene Editor (`simple edit3d`)
+
+An interactive 3D editor built into `simple.exe` (pure C23, **zero external dependencies**, no animation running while editing, borderless fullscreen like `window_get_full()`).
+
+```powershell
+.\simple.exe edit3d examples\example3D\main.si
+```
+
+The editor runs **only the first frame** of your game (following every `use "..."` import), automatically captures every `.glb` / `.gltf` / `.obj` model drawn with `model_draw` / `model_draw_ex` (position, rotation, scale), plus the **directional light** and the **game camera**, then freezes logic and animations and hands control to a free fly camera at a steady 60 FPS.
+
+### Controls
+
+| Action | Keys |
+|---|---|
+| **Exit without saving** | `Esc` |
+| **Save and exit** | `Shift + F4` |
+| **Save (keep editing)** | `Ctrl + S` |
+| Fly camera | Hold **right mouse button** + drag to look, `W A S D` move, `Q` / `E` down / up, `Shift` = 4x faster, `Alt` = fine |
+| Zoom | Mouse scroll (adaptive to distance; `Shift` = 3x faster) |
+| Select object | **Left click** (3D raycast) or `Tab` to cycle |
+| Select light / game camera | `L` / `C` |
+| Move / Rotate / Scale mode | `G` / `R` / `S` |
+| Axis lock | `X` / `Y` / `Z` (press again or `Backspace` = all axes) |
+| Edit values | Arrow keys; `PageUp` / `PageDown` or `U` / `J` for the Y axis (with `Y` locked, `Up` / `Down` move Y) |
+| Snap to ground | `F` (uses `model_ground_height` on the city / terrain model) |
+| Wireframe | `F2` |
+| **Instant views** (Numpad or number row) | `0` scene center, `5` focus selected, `4` left, `6` right, `8` top, `2` bottom |
+
+The 3D gizmo shows the X (red), Y (green) and Z (blue) axes; the light is drawn as a sun with its direction ray and the game camera as a cyan frustum.
+
+### Saved output & Automatic Application
+
+`Shift + F4` / `Ctrl + S` write two files:
+
+1. **`<script>.siscene`** — lightweight text layout file storing both final transforms and relative **deltas** (`dpos`, `drot`, `scale_mul`) plus `light` and `camera`. **Automatically loaded and applied** with zero code changes whenever you run `simple play`, reopen `simple edit3d` (resuming where you left off), or package with `simple build` (which copies `<output>.siscene` next to your `.exe` automatically). Static objects snap to their edited transforms while dynamic actors keep moving normally from their new spawn point.
+2. **`<script folder>/scene_layout.si`** — optional human-readable `.si` reference (`SCENE_LIGHT_DIR`, `SCENE_CAM_POS`, `SCENE_CAM_TARGET`, `SCENE_CAM_FOV`, and `pos_<name>`, `rot_<name>`, `scale_<name>`) ready to import with `use "scene_layout.si"` if desired.
+
+---
+
+## Optional 3D Jolt Physics (`make USE_JOLT=1`)
+
+By default (`make`), Simple compiles with **zero external dependencies** using its built-in pure-C23 **3D Spatial Hash Grid** (`simple.exe` ~1.7 MB). For AAA multithreaded 3D rigid-body simulation (focused on 3D; 2D stays ultra-lightweight/native), you can statically link **Jolt Physics (`JoltC`)** locally from `vendor/joltc/`:
+
+```bash
+# Links vendor/joltc/lib/libjoltc.a + libJolt.a statically (~6.8 MB single .exe, zero external DLLs)
+make USE_JOLT=1
+```
+
+Games packaged with `simple build` inherit the statically linked Jolt backend automatically — players double-click the `.exe` with no Jolt, MinGW, or runtime DLLs required.
 
 ---
 
@@ -131,11 +186,12 @@ lang-simple-AI/
 ├── docs/                    # Full documentation (SIMPLE_LANGUAGE.md, LINGUAGEM_SIMPLE.md, API_REFERENCE.md)
 ├── engine/                  # Zero-dependency modular 2D/3D engine (Win32, OpenGL, VBOs, GLSL, XInput, miniaudio)
 │   ├── core/                # Window (incl. borderless fullscreen), high-res timer, backend binder, engine runner
+│   ├── editor/              # Interactive 3D Scene Editor (simple edit3d, gizmos, .siscene delta auto-apply)
 │   ├── input/               # Keyboard, mouse, scroll wheel, dynamic XInput gamepad
 │   ├── graphics/            # OpenGL extension loader (SDL_opengl_glext.h), 3D renderer, GLSL shaders
-│   ├── resources/           # Generational-handle pools (stb_image, cgltf, GPU VBOs/EBOs)
-│   ├── 2d/                  # 2D orthographic sprites, sprite sheets, text, shapes, 2D camera
-│   ├── 3d/                  # Indexed VBO mesh drawing & glTF hierarchical skeletal skinning
+│   ├── resources/           # Generational-handle pools (stb_image, cgltf, Wavefront .obj/.mtl, GPU VBOs/EBOs)
+│   ├── 2d/                  # 2D orthographic Sprite Batching, sprite sheets, text, shapes, 2D camera
+│   ├── 3d/                  # Indexed VBO mesh drawing, GPU GLSL Skinning, SLERP blending, Frustum Culling & Shadow Mapping
 │   └── audio/               # 2D/3D spatialized sound & music streaming (miniaudio.h)
 ├── examples/                # Sample scripts & full 2D/3D games (example2D/, example3D/, oop_demo, gamemain_demo, stdlib_utils_demo)
 ├── include/                 # Public C23 headers + single-header third_party/ libraries
@@ -153,7 +209,7 @@ lang-simple-AI/
 Full language documentation:
 - **English**: [`docs/SIMPLE_LANGUAGE.md`](docs/SIMPLE_LANGUAGE.md)
 - **Português**: [`docs/LINGUAGEM_SIMPLE.md`](docs/LINGUAGEM_SIMPLE.md)
-- **API Reference (all 205 built-ins)**: [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md)
+- **API Reference (all 205 built-ins + 3D Scene Editor)**: [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md)
 
 ---
 

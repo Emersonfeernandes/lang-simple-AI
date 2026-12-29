@@ -31,6 +31,9 @@ void si_light_set_dir(SiVec3 dir, SiColor col, float intensity) {
     g_light_diffuse = (SiColor){ col.r * s, col.g * s, col.b * s, 1.0f };
 }
 
+SiVec3  si_light_get_dir(void)     { return g_light_dir; }
+SiColor si_light_get_diffuse(void) { return g_light_diffuse; }
+
 void si_light_set_ambient(SiColor col) {
     g_light_ambient = col;
 }

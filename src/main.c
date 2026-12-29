@@ -11,6 +11,7 @@
 #include "si_simd.h"
 #ifdef SI_ENABLE_ENGINE
 #include "engine/core/si_engine_runner.h"
+#include "engine/editor/si_edit3d.h"
 #endif
 
 #include <stdio.h>
@@ -263,6 +264,39 @@ static int handle_build_command(int argc, char** argv) {
                pak_out, packed_count, mount_prefix);
     }
 
+    /* Auto-copy sibling <script>.siscene next to output .exe if present */
+    {
+        char src_sc[600], dst_sc[600];
+        const char* sdot = strrchr(input_path, '.');
+        if (sdot && (strcmp(sdot, ".si") == 0 || strcmp(sdot, ".SI") == 0)) {
+            snprintf(src_sc, sizeof(src_sc), "%.*s.siscene", (int)(sdot - input_path), input_path);
+        } else {
+            snprintf(src_sc, sizeof(src_sc), "%s.siscene", input_path);
+        }
+        FILE* f_in = fopen(src_sc, "rb");
+        if (f_in) {
+            const char* odot = strrchr(out_exe, '.');
+            if (odot && (strcmp(odot, ".exe") == 0 || strcmp(odot, ".EXE") == 0)) {
+                snprintf(dst_sc, sizeof(dst_sc), "%.*s.siscene", (int)(odot - out_exe), out_exe);
+            } else {
+                snprintf(dst_sc, sizeof(dst_sc), "%s.siscene", out_exe);
+            }
+            if (strcmp(src_sc, dst_sc) != 0) {
+                FILE* f_out = fopen(dst_sc, "wb");
+                if (f_out) {
+                    char cbuf[4096];
+                    size_t n = 0;
+                    while ((n = fread(cbuf, 1, sizeof(cbuf), f_in)) > 0) {
+                        fwrite(cbuf, 1, n, f_out);
+                    }
+                    fclose(f_out);
+                    printf("[Build] Layout 3D copiado: '%s'\n", dst_sc);
+                }
+            }
+            fclose(f_in);
+        }
+    }
+
     printf("[Build] Voce ja pode abrir '%s' com dois cliques!\n", out_exe);
     return 0;
 }
@@ -296,6 +330,20 @@ int main(int argc, char** argv) {
         return si_engine_run_window(argv[0], script_path, nullptr);
 #else
         fprintf(stderr, "[SI] Modo janela disponivel apenas em builds com SI_ENABLE_ENGINE.\n");
+        return 1;
+#endif
+    }
+
+    /* Mode 1.3: 'simple edit3d <arquivo.si>' — Interactive 3D Scene Editor */
+    if (argc >= 2 && strcmp(argv[1], "edit3d") == 0) {
+#ifdef SI_ENABLE_ENGINE
+        if (argc < 3) {
+            fprintf(stderr, "[Edit3D] Uso: simple edit3d <caminho/arquivo.si>\n");
+            return 1;
+        }
+        return si_engine_run_edit3d(argv[2]);
+#else
+        fprintf(stderr, "[Edit3D] Editor 3D disponivel apenas em builds com SI_ENABLE_ENGINE.\n");
         return 1;
 #endif
     }

@@ -460,7 +460,11 @@ void si_engine_init(SiEngineContext* ctx) {
     ctx->screen_height = 720.0f;
     ctx->headless_log  = true;
     ctx->gravity       = (SiVec3){ 0.0f, -9.81f, 0.0f };
+#ifdef SI_USE_JOLT
+    ctx->physics       = si_physics_jolt_backend();
+#else
     ctx->physics       = si_physics_default_backend();
+#endif
     snprintf(ctx->current_scene, sizeof(ctx->current_scene), "MainScene");
 }
 

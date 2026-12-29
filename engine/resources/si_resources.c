@@ -808,6 +808,27 @@ static bool obj_parse_face_vert(const char* tok, int nv, int nvt, int nvn,
     return (*out_v >= 0 && *out_v < nv);
 }
 
+static void fill_model_base_name(const char* filepath, char out[64]) {
+    if (!filepath || !filepath[0]) { snprintf(out, 64, "model"); return; }
+    const char* base = filepath;
+    for (const char* p = filepath; *p; p++) {
+        if (*p == '/' || *p == '\\') base = p + 1;
+    }
+    size_t i = 0;
+    while (base[i] && base[i] != '.' && i < 63) {
+        char c = base[i];
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+            (c >= '0' && c <= '9') || c == '_') {
+            out[i] = c;
+        } else {
+            out[i] = '_';
+        }
+        i++;
+    }
+    out[i] = '\0';
+    if (i == 0) snprintf(out, 64, "model");
+}
+
 SiHandle si_model_load_obj(const char* obj_path, const char* mtl_path) {
     if (!obj_path || !obj_path[0]) return SI_HANDLE_NULL;
 
@@ -852,6 +873,7 @@ SiHandle si_model_load_obj(const char* obj_path, const char* mtl_path) {
 
     SiModelData mdl;
     memset(&mdl, 0, sizeof(mdl));
+    fill_model_base_name(obj_path, mdl.name);
     mat4_identity(mdl.armature_mat);
     int cur_mtl = -1;
     int active_sm = -1;
@@ -1109,6 +1131,7 @@ SiHandle si_model_load(const char* filepath) {
 
     SiModelData mdl;
     memset(&mdl, 0, sizeof(mdl));
+    fill_model_base_name(filepath, mdl.name);
     mat4_identity(mdl.armature_mat);
     mdl.has_skin    = has_skin;
     for (int bi = 0; bi < SI_MAX_BONES; bi++) {

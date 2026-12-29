@@ -38,6 +38,7 @@ Complete Unity-style reference for all **205 built-in native functions** in the 
 22. [ActorController (`actor_*`)](#22-actorcontroller-actor_)
 23. [Animator (`animator_*` — SLERP Crossfade)](#23-animator-animator_--slerp-crossfade)
 24. [Standard Library OOP Classes (`stdlib/`)](#24-standard-library-oop-classes-stdlib)
+25. [3D Scene Editor (`simple edit3d`)](#25-3d-scene-editor-simple-edit3d)
 
 ---
 
@@ -4278,3 +4279,55 @@ if trigger.contains(player_pos) {
     print("Player entered trigger zone!")
 }
 ```
+
+
+---
+
+## 25. 3D Scene Editor (`simple edit3d`)
+
+`simple edit3d <path/to/script.si>` opens an interactive 3D editor (pure C23, zero external dependencies, borderless fullscreen) to adjust the **position, rotation and scale** of 3D models, the **directional light** and the **game camera** of any 3D game. It is a CLI command, not a script function.
+
+**Usage**
+```powershell
+.\simple.exe edit3d examples\example3D\main.si
+```
+
+**How it works**
+- Runs **only the first frame** of the script (following every `use "..."` import, so models may be loaded and drawn from any number of `.si` files).
+- Captures every `model_draw` / `model_draw_ex` call (`.glb`, `.gltf` and `.obj` models), the `light_set_dir` light and the `camera_set_*` game camera.
+- Freezes game logic and animations, keeping a steady 60 FPS with many static models (shared GPU buffers, `O(1)` frustum culling).
+
+**Controls**
+
+| Action | Keys |
+|---|---|
+| Exit **without** saving | `Esc` |
+| Save **and** exit | `Shift + F4` |
+| Save (keep editing) | `Ctrl + S` |
+| Fly camera | Right mouse button + drag (look), `W A S D` (move), `Q` / `E` (down / up), `Shift` 4x faster, `Alt` fine |
+| Zoom | Mouse scroll (adaptive to distance, `Shift` = 3x faster) |
+| Select object | Left click (3D raycast) or `Tab` |
+| Select light / game camera | `L` / `C` |
+| Mode: Move / Rotate / Scale | `G` / `R` / `S` |
+| Axis lock | `X` / `Y` / `Z`, `Backspace` = all axes |
+| Edit values | Arrow keys; `PageUp` / `PageDown` or `U` / `J` for Y (with `Y` locked, `Up` / `Down` move Y); `Shift` = faster, `Alt` = finer |
+| Snap to ground | `F` (uses `model_ground_height` on the largest walkable model) |
+| Wireframe | `F2` |
+| Instant views (Numpad or number row) | `0` scene center, `5` focus on selection, `4` left, `6` right, `8` top, `2` bottom |
+
+**Saved files** (`Shift + F4` or `Ctrl + S`)
+
+1. `<script folder>/scene_layout.si` — import it with `use "scene_layout.si"`:
+```simple
+vec3  SCENE_LIGHT_DIR  = vec3(0.4000, 0.9000, 0.5000)
+vec3  SCENE_CAM_POS    = vec3(0.0000, 2.0000, -6.0000)
+vec3  SCENE_CAM_TARGET = vec3(0.0000, 1.6000, 0.0000)
+float SCENE_CAM_FOV    = 60.00
+
+vec3  pos_police   = vec3(4.5000, 0.0000, 4.0000)
+float rot_police   = 15.00
+vec3  scale_police = vec3(1.3500, 1.3500, 1.3500)
+```
+2. `<script>.siscene` — lightweight text file with the full scene layout (`light`, `camera` and one `obj` line per model).
+
+Object names come from the model file name (duplicates get a `_2`, `_3` suffix).

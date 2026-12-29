@@ -122,6 +122,17 @@ int si_engine_run_window(const char* argv0, const char* script_path,
     si_renderer_set_mode_2d(false);
     si_camera2d_set((SiVec2){ 0.0f, 0.0f }, 1.0f);
 
+    /* Automatically load sibling .siscene layout (if created by 'simple edit3d') */
+    si_scene_layout_clear();
+    if (script_path && script_path[0]) {
+        si_scene_layout_load(script_path);
+    } else if (embedded_chunk) {
+        char self_path[1024];
+        if (si_get_self_exe_path(argv0, self_path, sizeof(self_path))) {
+            si_scene_layout_load(self_path);
+        }
+    }
+
     const SiColor text_dark = { 0.31f, 0.31f, 0.31f, 1.0f };
     const SiColor text_red  = { 0.75f, 0.13f, 0.22f, 1.0f };
 
@@ -151,6 +162,12 @@ int si_engine_run_window(const char* argv0, const char* script_path,
         si_engine_update(&engine, dt);
         si_event_bus_dispatch(&event_bus, &scheduler);
         si_scheduler_update(&scheduler, engine.delta_time);
+
+        /* Apply saved directional light override from .siscene if present */
+        SiVec3 ov_light_dir;
+        if (si_scene_layout_get_light(&ov_light_dir)) {
+            si_light_set_dir(ov_light_dir, si_light_get_diffuse(), 1.0f);
+        }
 
         si_renderer_begin_frame(si_renderer_get_clear_color());
             if (!si_renderer_is_mode_2d()) {

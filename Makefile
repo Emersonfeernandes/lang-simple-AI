@@ -9,17 +9,20 @@ CORE_SRCS    = $(SRC_DIR)/si_lexer.c $(SRC_DIR)/si_compiler.c $(SRC_DIR)/si_vm.c
 ifeq ($(USE_JOLT),1)
 CFLAGS      += -DSI_USE_JOLT -Ivendor/joltc/include
 CORE_SRCS   += $(SRC_DIR)/si_physics_jolt.c
-LDFLAGS     += -Lvendor/joltc/lib -ljoltc
+JOLT_LIBS    = -Wno-error=maybe-uninitialized -Lvendor/joltc/lib -ljoltc -lJolt -lstdc++
+else
+JOLT_LIBS    =
 endif
 CORE_OBJS    = $(patsubst $(SRC_DIR)/%.c,$(BLD_DIR)/%.o,$(CORE_SRCS))
 
 # On Windows, embed the full 2D/3D OpenGL + Audio + Shader engine directly into simple.exe (zero external deps!)
 ifeq ($(OS),Windows_NT)
 CFLAGS      += -DSI_ENABLE_ENGINE
-ENGINE_OBJS  = $(BLD_DIR)/eng_window.o $(BLD_DIR)/eng_timer.o $(BLD_DIR)/eng_bind.o $(BLD_DIR)/eng_runner.o $(BLD_DIR)/eng_input.o $(BLD_DIR)/eng_gl_loader.o $(BLD_DIR)/eng_renderer.o $(BLD_DIR)/eng_shader.o $(BLD_DIR)/eng_resources.o $(BLD_DIR)/eng_renderer2d.o $(BLD_DIR)/eng_renderer3d.o $(BLD_DIR)/eng_audio.o
-LDFLAGS      = -static -lopengl32 -lgdi32 -lwinmm -luser32 -lole32 -lm
+ENGINE_OBJS  = $(BLD_DIR)/eng_window.o $(BLD_DIR)/eng_timer.o $(BLD_DIR)/eng_bind.o $(BLD_DIR)/eng_runner.o $(BLD_DIR)/eng_edit3d.o $(BLD_DIR)/eng_input.o $(BLD_DIR)/eng_gl_loader.o $(BLD_DIR)/eng_renderer.o $(BLD_DIR)/eng_shader.o $(BLD_DIR)/eng_resources.o $(BLD_DIR)/eng_renderer2d.o $(BLD_DIR)/eng_renderer3d.o $(BLD_DIR)/eng_audio.o
+LDFLAGS      = $(JOLT_LIBS) -static -lopengl32 -lgdi32 -lwinmm -luser32 -lole32 -lm
 else
 ENGINE_OBJS  =
+LDFLAGS     += $(JOLT_LIBS)
 endif
 
 all: simple
@@ -45,6 +48,10 @@ $(BLD_DIR)/eng_bind.o: engine/core/si_backend_bind.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(BLD_DIR)/eng_runner.o: engine/core/si_engine_runner.c
+	@mkdir -p $(BLD_DIR)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BLD_DIR)/eng_edit3d.o: engine/editor/si_edit3d.c
 	@mkdir -p $(BLD_DIR)
 	$(CC) $(CFLAGS) -c $< -o $@
 

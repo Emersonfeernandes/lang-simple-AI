@@ -36,4 +36,7 @@ typedef struct {
 /* Returns the default pure-C physics backend (zero external dependencies) */
 SiPhysicsBackend si_physics_default_backend(void);
 
+/* Returns the optional Jolt Physics (JoltC) backend (delegates to default unless -DSI_USE_JOLT) */
+SiPhysicsBackend si_physics_jolt_backend(void);
+
 #endif /* SI_PHYSICS_H */

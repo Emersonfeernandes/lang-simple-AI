@@ -1,23 +1,153 @@
 #include "si_renderer3d.h"
+#include "si_vfs.h"
 #include "../core/si_platform_internal.h"
 #include "../graphics/si_gl_loader.h"
 #include "../resources/si_resources_internal.h"
 #include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
-#define SI_MAX_3D_CMDS 256
+#define SI_MAX_3D_CMDS   256
+#define SI_MAX_SCENE_OV  128
 
 typedef struct {
-    SiHandle model;
-    SiVec3   pos;
-    SiVec3   rot_axis;
-    float    rot_angle;
-    SiVec3   scale;
-    SiColor  tint;
-} SiDraw3DCmd;
+    char   name[64];
+    SiVec3 dpos;
+    float  drot;
+    SiVec3 rot_axis;
+    SiVec3 scale_mul;
+} SiSceneOverride;
 
-static SiDraw3DCmd g_cmd3d_queue[SI_MAX_3D_CMDS];
-static int         g_cmd3d_count = 0;
+static SiDraw3DCmd     g_cmd3d_queue[SI_MAX_3D_CMDS];
+static int             g_cmd3d_count = 0;
+
+static SiSceneOverride g_scene_ov[SI_MAX_SCENE_OV];
+static int             g_scene_ov_count = 0;
+static bool            g_scene_ov_has_light = false;
+static SiVec3          g_scene_ov_light_dir = { 0.4f, 0.9f, 0.5f };
+
+/* Per-frame occurrence tracker so duplicate models (cone, cone_2...) match deterministically */
+static char g_frame_names[SI_MAX_3D_CMDS][64];
+static int  g_frame_name_count = 0;
+
+void si_scene_layout_clear(void) {
+    g_scene_ov_count = 0;
+    g_scene_ov_has_light = false;
+}
+
+bool si_scene_layout_get_light(SiVec3* out_dir) {
+    if (!g_scene_ov_has_light) return false;
+    if (out_dir) *out_dir = g_scene_ov_light_dir;
+    return true;
+}
+
+bool si_scene_layout_find_obj(const char* name, SiVec3* out_dpos, float* out_drot,
+                              SiVec3* out_rot_axis, SiVec3* out_scale_mul) {
+    if (!name || !name[0]) return false;
+    for (int i = 0; i < g_scene_ov_count; i++) {
+        if (strcmp(g_scene_ov[i].name, name) == 0) {
+            if (out_dpos)      *out_dpos      = g_scene_ov[i].dpos;
+            if (out_drot)      *out_drot      = g_scene_ov[i].drot;
+            if (out_rot_axis)  *out_rot_axis  = g_scene_ov[i].rot_axis;
+            if (out_scale_mul) *out_scale_mul = g_scene_ov[i].scale_mul;
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool try_parse_siscene_file(const char* path) {
+    if (!path || !path[0]) return false;
+    size_t sz = 0;
+    unsigned char* raw = si_vfs_read_file(path, &sz);
+    if (!raw || sz == 0) { free(raw); return false; }
+
+    char* buf = (char*)malloc(sz + 1);
+    if (!buf) { free(raw); return false; }
+    memcpy(buf, raw, sz);
+    buf[sz] = '\0';
+    free(raw);
+
+    si_scene_layout_clear();
+    char* p = buf;
+    while (*p) {
+        char* line = p;
+        while (*p && *p != '\n') p++;
+        if (*p == '\n') *p++ = '\0';
+        if (line[0] == '#' || line[0] == '\0' || line[0] == '\r') continue;
+
+        if (strncmp(line, "light ", 6) == 0) {
+            float lx = 0, ly = 1, lz = 0;
+            if (sscanf(line + 6, "%f %f %f", &lx, &ly, &lz) == 3) {
+                g_scene_ov_light_dir = (SiVec3){ lx, ly, lz };
+                g_scene_ov_has_light = true;
+            }
+        } else if (strncmp(line, "obj ", 4) == 0 && g_scene_ov_count < SI_MAX_SCENE_OV) {
+            char name[64];
+            float px, py, pz, ax, ay, az, rot, sx, sy, sz_v;
+            float dpx = 0, dpy = 0, dpz = 0, drot = 0, msx = 1, msy = 1, msz = 1;
+            int n = sscanf(line + 4,
+                           "%63s %f %f %f %f %f %f %f %f %f %f | %f %f %f %f %f %f %f",
+                           name, &px, &py, &pz, &ax, &ay, &az, &rot, &sx, &sy, &sz_v,
+                           &dpx, &dpy, &dpz, &drot, &msx, &msy, &msz);
+            if (n >= 18) {
+                SiSceneOverride* ov = &g_scene_ov[g_scene_ov_count++];
+                snprintf(ov->name, sizeof(ov->name), "%s", name);
+                ov->dpos      = (SiVec3){ dpx, dpy, dpz };
+                ov->drot      = drot;
+                ov->rot_axis  = (SiVec3){ ax, ay, az };
+                ov->scale_mul = (SiVec3){ msx, msy, msz };
+            }
+        }
+    }
+
+    free(buf);
+    if (g_scene_ov_count > 0 || g_scene_ov_has_light) {
+        printf("[Scene] Layout carregado automaticamente: '%s' (%d objetos)\n", path, g_scene_ov_count);
+        return true;
+    }
+    return false;
+}
+
+bool si_scene_layout_load(const char* path_hint) {
+    if (!path_hint || !path_hint[0]) return false;
+
+    /* 1. Try direct <path_without_ext>.siscene */
+    char cand[600];
+    const char* dot = strrchr(path_hint, '.');
+    if (dot && (strcmp(dot, ".si") == 0 || strcmp(dot, ".SI") == 0 ||
+                strcmp(dot, ".exe") == 0 || strcmp(dot, ".EXE") == 0)) {
+        size_t blen = (size_t)(dot - path_hint);
+        snprintf(cand, sizeof(cand), "%.*s.siscene", (int)blen, path_hint);
+    } else if (dot && strcmp(dot, ".siscene") == 0) {
+        snprintf(cand, sizeof(cand), "%s", path_hint);
+    } else {
+        snprintf(cand, sizeof(cand), "%s.siscene", path_hint);
+    }
+    if (try_parse_siscene_file(cand)) return true;
+
+    /* 2. Try sibling main.siscene next to script/exe */
+    const char* sep = nullptr;
+    for (const char* p = path_hint; *p; p++) {
+        if (*p == '/' || *p == '\\') sep = p;
+    }
+    if (sep) {
+        snprintf(cand, sizeof(cand), "%.*s/main.siscene", (int)(sep - path_hint), path_hint);
+        if (try_parse_siscene_file(cand)) return true;
+    }
+
+    /* 3. Try inside assets.sipak VFS */
+    if (try_parse_siscene_file("assets/main.siscene")) return true;
+    return false;
+}
+
+int si_renderer3d_get_queue(SiDraw3DCmd* out_buf, int max_count) {
+    if (!out_buf || max_count <= 0) return 0;
+    int n = g_cmd3d_count < max_count ? g_cmd3d_count : max_count;
+    if (n > 0) memcpy(out_buf, g_cmd3d_queue, (size_t)n * sizeof(SiDraw3DCmd));
+    return n;
+}
 
 /* Static scratch matrices for zero-malloc bone hierarchy */
 static float g_world_mats[SI_MAX_BONES][16];
@@ -322,6 +452,7 @@ static bool frustum_sphere_visible(SiVec3 center, float radius) {
 
 void si_renderer3d_begin_queue(void) {
     g_cmd3d_count = 0;
+    g_frame_name_count = 0;
     g_shadow_pass_ok = false;
 }
 
@@ -499,6 +630,38 @@ void si_model_draw(SiHandle model, SiVec3 pos, float scale, SiColor tint) {
 void si_model_draw_ex(SiHandle model, SiVec3 pos, SiVec3 rot_axis, float rot_angle,
                       SiVec3 scale, SiColor tint) {
     if (g_cmd3d_count >= SI_MAX_3D_CMDS) return;
+
+    if (g_scene_ov_count > 0) {
+        SiModelData* md = si_res_get_model_ptr(model);
+        const char* base = (md && md->name[0]) ? md->name : "model";
+        size_t blen = strlen(base);
+        int dup = 0;
+        for (int i = 0; i < g_frame_name_count; i++) {
+            if (strncmp(g_frame_names[i], base, blen) == 0 &&
+                (g_frame_names[i][blen] == '\0' || g_frame_names[i][blen] == '_')) {
+                dup++;
+            }
+        }
+        char inst_name[64];
+        if (dup == 0) {
+            snprintf(inst_name, sizeof(inst_name), "%.*s", (int)(sizeof(inst_name) - 1), base);
+        } else {
+            snprintf(inst_name, sizeof(inst_name), "%.50s_%d", base, dup + 1);
+        }
+        if (g_frame_name_count < SI_MAX_3D_CMDS) {
+            snprintf(g_frame_names[g_frame_name_count++], 64, "%s", inst_name);
+        }
+
+        SiVec3 dpos, ov_axis, smul;
+        float drot = 0.0f;
+        if (si_scene_layout_find_obj(inst_name, &dpos, &drot, &ov_axis, &smul)) {
+            pos.x += dpos.x; pos.y += dpos.y; pos.z += dpos.z;
+            rot_angle += drot;
+            if (fabsf(drot) > 1e-4f) rot_axis = ov_axis;
+            scale.x *= smul.x; scale.y *= smul.y; scale.z *= smul.z;
+        }
+    }
+
     SiDraw3DCmd* c = &g_cmd3d_queue[g_cmd3d_count++];
     c->model     = model;
     c->pos       = pos;
